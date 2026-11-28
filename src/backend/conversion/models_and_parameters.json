@@ -23,6 +23,9 @@
    "licence": "Apache-2.0", "weights": "the PaddleOCR-VL-1.6 pipeline's layout model", "quantization": "none"},
   {"id": "mineru2.5-pro-2605-1.2b", "vendor": "OpenDataLab", "family": "MinerU", "size": "1.2B",
    "licence": null, "licence_note": "not checked yet", "weights": "MinerU2.5-Pro (2605) on Hugging Face", "quantization": "none (bfloat16)"},
+  {"id": "glm-4.5v-q4_k_m", "vendor": "Zhipu AI", "family": "GLM-4.5V", "size": "106B total, 12B active (mixture of experts)",
+   "licence": null, "licence_note": "not checked yet", "weights": "ggml-org/GLM-4.5V-GGUF: GLM-4.5V-Q4_K_M (two parts, 59.3 GiB) and mmproj-GLM-4.5V-Q8_0",
+   "quantization": "Q4_K_M (vision projector Q8_0)"},
   {"id": "glm-ocr", "vendor": "Zhipu AI", "family": "GLM-OCR", "size": "0.9B",
    "licence": "MIT", "weights": "GLM-OCR on Hugging Face", "quantization": "none (bfloat16)"}
  ],
@@ -144,6 +147,18 @@
               {"stage": "describe and read again", "model": "qwen3-vl-30b-a3b-instruct-q4_k_m", "what": "as paddleocr-vl-qwen/7"},
               {"stage": "assemble", "model": null, "what": "paddle-blocks-to-page1/6"}],
    "limits": ["as paddleocr-vl-qwen/7: the formulas chosen by a judge's findings on these same pages"],
-   "used_by_cells": ["LAB-PADDLE-V7-MP"], "run": "paddle_pipeline_2026-11-28", "decision": "61.a, iteration 3, corrected"}
+   "used_by_cells": ["LAB-PADDLE-V7-MP"], "run": "paddle_pipeline_2026-11-28", "decision": "61.a, iteration 3, corrected"},
+  {"version": "paddleocr-vl-glm45v/1", "state": "prototype", "model": "paddleocr-vl-1.6", "host": "finiex-compute",
+   "runtime": "as paddleocr-vl-pipeline/8, then GLM-4.5V Q4_K_M on the llama.cpp server 1.1.0-dev (commit 9fa7a33), every layer on the GPU but the experts of the first layers in the CPU's memory (--n-cpu-moe, the number the run log names), 16k context, --jinja",
+   "parameters": {"as": "paddleocr-vl-qwen/10",
+                  "second_reader": {"model": "glm-4.5v-q4_k_m", "prompts": ["glm45v-second/figure-1", "glm45v-second/formula-1"],
+                                    "regions": "the same 7 as paddleocr-vl-qwen/10: the figure region, and the formulas a judge flagged",
+                                    "temperature": 0, "max_tokens": {"figure": 400, "formula": 1024}}},
+   "stages": [{"stage": "layout", "model": "pp-doclayoutv3", "what": "as paddleocr-vl-pipeline/1"},
+              {"stage": "read", "model": "paddleocr-vl-1.6", "what": "as paddleocr-vl-pipeline/1"},
+              {"stage": "describe and read again", "model": "glm-4.5v-q4_k_m", "what": "as paddleocr-vl-qwen/10, by GLM-4.5V"},
+              {"stage": "assemble", "model": null, "what": "paddle-blocks-to-page1/6 (its fields are named for Qwen, the first second reader)"}],
+   "limits": ["as paddleocr-vl-qwen/7: the formulas chosen by a judge's findings on these same pages"],
+   "used_by_cells": ["LAB-PADDLE-V8-MP"], "run": "paddle_pipeline_2026-11-28", "decision": "63.a, lever 6"}
  ]
 }

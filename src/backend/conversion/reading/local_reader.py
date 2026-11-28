@@ -72,6 +72,10 @@ MODELS = {
     'paddleocr-vl-v7': {'cell': 'LAB-PADDLE-V7-MP', 'adapter': 'PaddleOCR 3.7 pipeline v1.6, then Qwen3-VL (llama.cpp)',
                         'answer': 'blocks', 'prompt': None, 'parameter_set': 'paddleocr-vl-qwen/10', 'repair': True,
                         'second': True},
+    # lever 6 (28 Nov): GLM-4.5V in Qwen's place as the second stage, on the same regions with the same prompts
+    'paddleocr-vl-v8': {'cell': 'LAB-PADDLE-V8-MP', 'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V (llama.cpp)',
+                        'answer': 'blocks', 'prompt': None, 'parameter_set': 'paddleocr-vl-glm45v/1', 'repair': True,
+                        'second': True},
 }
 STOP_REASONS = {'stop': 'end_turn', 'length': 'max_tokens', None: 'end_turn'}
 BOX = re.compile(r'bbox="(\d+) (\d+) (\d+) (\d+)"')

@@ -207,6 +207,23 @@ step was kept only where it gained at least two formulas or one clean page and l
 | vLLM | what PyPI would install | a CUDA build replacing the ROCm one; AMD's route is its Docker image, and the machine has no Docker |
 | a larger second reader | llama.cpp and the weights | our build reads GLM-4.5V's vision part (`tools/mtmd/models/glm4v.cpp`); `ggml-org/GLM-4.5V-GGUF` Q4_K_M is 59.3 GiB with a 0.9 GiB projector; 184 GB free on the models volume; not downloaded |
 
+**GLM-4.5V as the second stage (lever 6, the same evening; V8, set `paddleocr-vl-glm45v/1`):** downloaded at full speed
+(61 GB, 90 min), served with the experts of 38 of its layers in the CPU's memory. With the file mapped, memory filled
+and one request ran past 10 minutes; with `--load-mode none` it read 40 to 76 image tokens and 13 output tokens a second,
+23 to 83 s a region. It thinks before it answers: on one formula the thinking used the whole budget of 1,024 tokens and
+the answer stayed empty (Paddle's formula stayed). On the same 7 regions as Qwen, judged on the 4 pages they touch:
+
+| page | Qwen3-VL 30B (V7) | GLM-4.5V (V8) |
+|---|---|---|
+| finance p. 405, the figure's description | bad: invented an axis label | **ok**: the axes as printed, the unlabelled one said so |
+| finance p. 179, two formulas | ok | ok |
+| finance p. 204, three formulas | **ok** | bad: an exponent without braces, the row labels "3 years:" dropped |
+| finance p. 486, one formula | **ok** | bad: no answer (its thinking ran out) |
+| formulas exact against gold | 101 of 112 | 100 of 112 |
+
+The two complement each other: Qwen reads formulas again better, GLM describes a figure without inventing. Taking
+each page's better text (every one of them already judged): **16 ok, 4 bad**; the 4 are the first reader's.
+
 The night's settings are reproducible: the same server settings gave every answer byte for byte again. Any change to
 the server's numerics changes some answers, so it belongs in the parameter set. A loop stop must allow a table's
 honestly repeated rows (that page prints fifteen equal coupons); four repeats is a test, not a setting.
