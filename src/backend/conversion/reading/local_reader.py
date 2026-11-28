@@ -89,6 +89,11 @@ MODELS = {
                                    'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V (llama.cpp)',
                                    'parameter_set': version, 'repair': True, 'second': True, 'layout': True}
        for number, version in ((13, 'paddleocr-vl-glm45v/4'), (14, 'paddleocr-vl-glm45v/5'))},
+    # 65.a (28 Nov): V14's blocks with the formulas' form mended as gold showed it (assembly /8)
+    'paddleocr-vl-v15': {'cell': 'LAB-PADDLE-V15-MP', 'answer': 'blocks', 'prompt': None, 'folder': 'paddleocr-vl-v14',
+                         'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V (llama.cpp)',
+                         'parameter_set': 'paddleocr-vl-glm45v/6', 'repair': True, 'second': True, 'layout': True,
+                         'formulas': True},
 }
 STOP_REASONS = {'stop': 'end_turn', 'length': 'max_tokens', None: 'end_turn'}
 BOX = re.compile(r'bbox="(\d+) (\d+) (\d+) (\d+)"')
@@ -207,9 +212,13 @@ BLOCKS_CONVERTER = 'paddle-blocks-to-page1/2'  # /1 on 28 Nov: equation numbers 
 # pair them from the left (`DOLLAR_PAIR`). /7 (iteration 4) also mends the layout stage's own faults (`laid_out`): a block
 # the vendor's order puts after one it stands above, a printed line no region covered, two prose regions over the same
 # lines; it writes a cell's line break the table converter kept as `\n` as <br> (`_cell_breaks`); and it takes a table the
-# second reader read again as HTML (`second_html`). Keyed (repair, second, layout).
-ASSEMBLIES = {(False, False, False): 'paddle-blocks-to-page1/2', (True, False, False): 'paddle-blocks-to-page1/5',
-              (True, True, False): 'paddle-blocks-to-page1/6', (True, True, True): 'paddle-blocks-to-page1/7'}
+# second reader read again as HTML (`second_html`). /8 (65.a) also mends the formulas' form, each fault found against gold:
+# a derivation the layout stage cut into one region per line joined into one aligned block (`_joined_lines`), as page/1
+# asks; an equation number read as a power of an amount taken out as the label (`AMOUNT_POWER`); money around math in
+# prose kept as money (`MONEY_PAIR`). Keyed (repair, second, layout, formulas).
+ASSEMBLIES = {(False, False, False, False): 'paddle-blocks-to-page1/2', (True, False, False, False): 'paddle-blocks-to-page1/5',
+              (True, True, False, False): 'paddle-blocks-to-page1/6', (True, True, True, False): 'paddle-blocks-to-page1/7',
+              (True, True, True, True): 'paddle-blocks-to-page1/8'}
 # The layout model's labels as page/1 classes. Read as text: every label the vendor reads with "OCR:". A label not listed
 # becomes `other`, its label said in why=, so nothing is dropped unseen.
 PROSE_LABELS = {'text', 'content', 'abstract', 'reference', 'reference_content', 'algorithm', 'vertical_text', 'aside_text',
@@ -308,8 +317,45 @@ def laid_out(blocks: list[dict], counts: Counter) -> list[dict]:
     return order
 
 
+# An amount written with thousands separators raised to a dotted power is an equation number the reader took into the
+# formula: no amount of money is raised to the power 16.2 (finance p. 486, "\$16,000^{16.2}", which the judge passed).
+AMOUNT_POWER = re.compile(r'((?:\\\$)?\d{1,3}(?:(?:,|\{,\})\d{3})+(?:\.\d+)?)\^\{(\d{1,2}\.\d{1,3})\}')
+LINE_GAP = 20  # px between two formula regions of one derivation, cut by the layout stage line by line (finance p. 204: 7)
+
+
+def _formula_body(block: dict, second: bool) -> str:
+    again = (block.get('qwen_latex') or '').strip() if second else ''
+    return _strip_display(again or (block.get('raw') or '').strip())
+
+
+def _joined_lines(blocks: list[dict], labels: dict[int, str], second: bool, counts: Counter) -> list[dict]:
+    """Formula regions that follow each other in one column, under LINE_GAP apart, with at most one label among them and
+    none an environment of its own: one derivation the layout stage cut line by line (finance p. 204, the 3, 10 and 50
+    years; p. 343, 11.26's two lines), joined into one aligned block as page/1 asks, the one label on the whole."""
+    out: list[dict] = []
+    for block in blocks:
+        last = out[-1] if out else None
+        lines = (last.get('_lines') or [_formula_body(last, second)]) if last is not None else []
+        if (last is not None and block['label'] in FORMULA_LABELS and last['label'] in FORMULA_LABELS
+                and 0 <= block['box'][1] - last['box'][3] <= LINE_GAP and _same_column(last, block)
+                and not (id(last) in labels and id(block) in labels)
+                and not any('\\begin' in line for line in lines + [_formula_body(block, second)])):
+            joined = {**last, 'label': 'display_formula', '_lines': lines + [_formula_body(block, second)],
+                      'box': [min(last['box'][0], block['box'][0]), last['box'][1], max(last['box'][2], block['box'][2]),
+                              block['box'][3]], 'qwen_latex': None}
+            joined['raw'] = '\\begin{aligned}' + ' \\\\ '.join(joined['_lines']) + '\\end{aligned}'
+            for member in (last, block):
+                if id(member) in labels:
+                    labels[id(joined)] = labels.pop(id(member))
+            out[-1] = joined
+            counts['formula lines joined'] += 1
+        else:
+            out.append(block)
+    return out
+
+
 def blocks_page(result: dict, page: dict, repair: bool = False, second: bool = False,
-                layout: bool = False) -> tuple[str, dict]:
+                layout: bool = False, formulas: bool = False) -> tuple[str, dict]:
     """A document pipeline's blocks, in its reading order, as a page/1 file (`BLOCKS_CONVERTER`): each block's raw model
     output, its box as the layout model drew it, its label as a page/1 class. An equation number joins the formula just
     before it in reading order where the two share a row, as the vendor's own pipeline joins them; only where that one
@@ -342,7 +388,9 @@ def blocks_page(result: dict, page: dict, repair: bool = False, second: bool = F
         if chosen is not None:
             labels[id(chosen)] = number['raw'].strip().strip('()').strip()
             bound.add(id(number))
-    floats = [block for block in blocks if block['label'] in FLOAT_LABELS or block['label'] == 'table']
+    if formulas:  # the bound numbers left out first: one may stand between two lines of its derivation
+        blocks = _joined_lines([block for block in blocks if id(block) not in bound], labels, second, counts)
+    floats =[block for block in blocks if block['label'] in FLOAT_LABELS or block['label'] == 'table']
     printed, position, out = None, 'none', []
     written = []
     for block in blocks:
@@ -380,6 +428,11 @@ def blocks_page(result: dict, page: dict, repair: bool = False, second: bool = F
             if tag:
                 labels.setdefault(id(block), tag.group(1).strip().strip('()').strip())
                 body = TAG.sub('', body).strip()
+            powers = AMOUNT_POWER.findall(body) if formulas and id(block) not in labels else []
+            if len(powers) == 1:  # an equation number read as a power of an amount (/8)
+                body = AMOUNT_POWER.sub(r'\1', body)
+                labels[id(block)] = powers[0][1]
+                counts['number taken out of a power'] += 1
             if id(block) in labels:
                 attrs.append(f'label="{labels[id(block)]}"')
         elif label == 'formula_number':  # one no formula's row took: kept as text, never lost
@@ -421,13 +474,13 @@ def blocks_page(result: dict, page: dict, repair: bool = False, second: bool = F
     front = ['---', 'contract: page/1', f"work: {page['work']}", f"pdf_page: {page['pdf_page']}",
              f'image_size: "{width}x{height}"', f'printed_label: "{printed}"' if printed else 'printed_label: null',
              f'label_position: {position}', 'page_kind: body', '---', '']
-    notes = {'converter': ASSEMBLIES[(repair, second, layout)], 'boxes': "the layout model's", 'front_filled': ['page_kind'],
+    notes = {'converter': ASSEMBLIES[(repair, second, layout, formulas)], 'boxes': "the layout model's", 'front_filled': ['page_kind'],
              'blocks': dict(counts), 'numbers_bound': len(bound), 'layout_labels': dict(Counter(b['label'] for b in blocks)),
              # each written block's region in the pipeline's answer, so a judge's finding on a block finds its region
              'source_index': {ids[id(block)]: block.get('index') for block in written if block['label'] != '_description'},
              **({'repaired': 'the form mended: a bare $ in a formula, $…$ math in prose'} if repair else {})}
     text = '\n'.join(front) + '\n'.join(out)
-    return (form_repaired(text) if repair else text), notes
+    return (form_repaired(text, money=formulas) if repair else text), notes
 
 
 # ---------------------------------------------------------------- a run into the store
@@ -481,7 +534,7 @@ def import_run(run: Path, store=None) -> Counter:
             answer_sha = store.put_input(raw.encode('utf-8'), suffix)
             if model['answer'] == 'blocks':
                 text, notes = blocks_page(json.loads(raw), page, model.get('repair', False), model.get('second', False),
-                                          model.get('layout', False))
+                                          model.get('layout', False), model.get('formulas', False))
                 system_sha = user_sha = None
                 converter = notes['converter']
             elif model['answer'] == 'page1':
@@ -582,6 +635,19 @@ DOLLAR_PAIR = re.compile(r'(?<!\\)\$([^$\n]*?)(?<!\\)\$')
 MATH_CHARACTER = re.compile(r'[\\^_{}]')
 
 
+# /8 (65.a): a pair whose opening `$` stands before a digit and whose closing `$` too is money around math, as the first
+# reader wrote "$5.91 \times 10 = $59.10" (finance p. 457): the pair above took it for math and dropped both signs. Kept as
+# math with its two dollar signs and the amount after the second.
+MONEY_PAIR = re.compile(r'(?<!\\)\$(\d[^$\n]*?)(?<!\\)\$(\d[\d,]*(?:\.\d+)?)')
+
+
+def _money_pair(match: re.Match) -> str:
+    inside = match.group(1)
+    if MATH_CHARACTER.search(inside) and '\\(' not in inside and '\\)' not in inside:
+        return f'\\(\\${inside}\\${match.group(2)}\\)'
+    return match.group(0)
+
+
 def _math_pair(match: re.Match) -> str:
     inside = match.group(1)
     if MATH_CHARACTER.search(inside) and '\\(' not in inside and '\\)' not in inside:
@@ -589,7 +655,7 @@ def _math_pair(match: re.Match) -> str:
     return match.group(0)
 
 
-def form_repaired(text: str) -> str:
+def form_repaired(text: str, money: bool = False) -> str:
     """A reading with the two form faults a local model makes most mended, for a score counted apart from the raw one
     (the review's I7, 28 Nov): a bare `$` inside a formula becomes `\\$`, and `$…$` math in any other block becomes
     `\\( \\)`, as the page/1 validator's own pattern finds it. Nothing else is touched, and the stored reading stays as read."""
@@ -603,7 +669,7 @@ def form_repaired(text: str) -> str:
         elif cls == 'formula':
             line = BARE_DOLLAR_IN_MATH.sub(r'\\$', line)
         elif cls is not None:
-            line = DOLLAR_PAIR.sub(_math_pair, line)
+            line = DOLLAR_PAIR.sub(_math_pair, MONEY_PAIR.sub(_money_pair, line) if money else line)
         lines.append(line)
     return '\n'.join(lines)
 

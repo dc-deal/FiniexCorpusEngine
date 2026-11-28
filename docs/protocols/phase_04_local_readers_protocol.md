@@ -134,3 +134,9 @@ The record of how this phase came about, mistakes included.
   only the table the judge flagged is taken from GLM. Result: 19 ok, 1 bad, where the bad page's journal went from three
   findings to one. The gap finder's thresholds were set on these pages, and the table prompt was written after seeing
   the journal; both are said in the parameter set's limits.
+- **The formulas gold still missed (65.a), the same evening:** each of the 12 looked at against its page. Three were
+  ours: the form repair of iteration 2 had taken "$5.91 \times 10 = $59.10" for math and dropped both dollar signs.
+  One was a reader's error the judge had passed: an equation number read as a power of an amount. Three were one
+  derivation cut into a region per line. Three rules by code (assembly /8) brought 100 to 107; the four changed pages were
+  judged, all ok. Writing the money rule, a Python script passed through a shell heredoc lost its backslashes once more
+  (the known trap); it was rewritten with the editor and the tests caught nothing left of it.

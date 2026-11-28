@@ -158,6 +158,59 @@ def test_a_cells_written_line_break_becomes_br_outside_math_only():
                                                       PAGE, True, True)[0]  # /6 keeps it as it was
 
 
+def _formulas(result):
+    text, notes = local_reader.blocks_page(result, PAGE, True, True, True, True)
+    page = parse(text, 'markdown')
+    assert page.valid, page.errors
+    return [(one.body, one.attrs.get('label')) for one in page.blocks if one.cls == 'formula'], notes
+
+
+def test_a_derivation_cut_line_by_line_is_one_aligned_block_with_its_one_label():
+    # finance p. 204: three lines, the number printed beside the middle one and read as a region between them
+    lines = {'blocks': [
+        block('display_formula', [196, 853, 973, 892], '\\[3\\text{ years: } FV = 1.12\\]', index=1),
+        block('display_formula', [192, 899, 984, 937], '\\[10\\text{ years: } FV = 1.48\\]', index=2),
+        block('formula_number', [930, 900, 990, 930], '7.10', index=3),
+        block('display_formula', [191, 944, 998, 982], '\\[50\\text{ years: } FV = 7.10\\]', index=4),
+        block('display_formula', [191, 1100, 998, 1140], '\\[a = b\\]', index=5),  # far below: its own
+    ]}
+    found, notes = _formulas(lines)
+    assert found[0] == ('\\begin{aligned}3\\text{ years: } FV = 1.12 \\\\ 10\\text{ years: } FV = 1.48 \\\\ '
+                        '50\\text{ years: } FV = 7.10\\end{aligned}', '7.10')
+    assert found[1] == ('a = b', None) and notes['blocks']['formula lines joined'] == 2
+    assert notes['converter'] == 'paddle-blocks-to-page1/8'
+
+
+def test_two_numbered_formulas_close_together_stay_two():
+    numbered = {'blocks': [
+        block('display_formula', [300, 100, 700, 140], '\\[a = b\\]', index=1),
+        block('formula_number', [880, 105, 920, 135], '(1)', index=2),
+        block('display_formula', [300, 150, 700, 190], '\\[c = d\\]', index=3),
+        block('formula_number', [880, 155, 920, 185], '(2)', index=4),
+    ]}
+    assert _formulas(numbered)[0] == [('a = b', '1'), ('c = d', '2')]
+
+
+def test_an_equation_number_read_as_a_power_of_an_amount_becomes_the_label():
+    # finance p. 486: "- \$16,000^{16.2} = \$2,835.63"; a power of a bare number or a bracket is the formula's own
+    powered = {'blocks': [
+        block('display_formula', [53, 371, 978, 511], '\\[NPV = \\$5,000 - \\$16,000^{16.2} = \\$2,835.63\\]', index=1),
+        block('display_formula', [53, 600, 978, 640], '\\[FV = (1.04)^{10} \\times 1.09^{2.5} = x^{16.2}\\]', index=2),
+    ]}
+    found, notes = _formulas(powered)
+    assert found == [('NPV = \\$5,000 - \\$16,000 = \\$2,835.63', '16.2'), ('FV = (1.04)^{10} \\times 1.09^{2.5} = x^{16.2}', None)]
+    assert notes['blocks']['number taken out of a power'] == 1
+
+
+def test_money_around_math_keeps_its_two_dollar_signs():
+    # finance p. 457: "$5.91 \times 10 = $59.10" was made "\(5.91 \times 10 = \)59.10", both signs gone
+    prose = '::: {#b01 .paragraph bbox="0 0 1 1"}\nyou received $5.91 \\times 10 = $59.10 in dividends, $5 and $10 stay.\n:::\n'
+    mended = local_reader.form_repaired(prose, money=True)
+    assert 'you received \\(\\$5.91 \\times 10 = \\$59.10\\) in dividends, $5 and $10 stay.' in mended
+    assert local_reader.form_repaired(mended, money=True) == mended
+    assert 'received \\(5.91 \\times 10 = \\)59.10' in local_reader.form_repaired(prose)  # /5 to /7 as they were
+
+
 def test_prose_keeps_its_money_sign_and_an_unknown_label_is_kept_as_other():
     text, _ = local_reader.blocks_page(RESULT, PAGE)
     page = parse(text, 'markdown', Expected('w', 3, (1000, 1400)))

@@ -284,6 +284,22 @@ GLM wrote both accounts in one row. 19 regions took 8 minutes on the bench machi
 finder's thresholds were set on these 20 pages, where it finds nothing else, and are untested on others; the table
 prompt's sentence on dated entries was written after looking at accounting p. 455.
 
+**The formulas gold still missed (65.a; V15, assembly `paddle-blocks-to-page1/8`, no model run of its own).** Of V14's
+12 formulas not exact against gold, looked at one by one:
+
+| what | formulas | pages | done |
+|---|---|---|---|
+| our form repair made money around math into math and dropped both `$` ("$5.91 × 10 = $59.10") | 3 | finance p. 457 | money kept: `\(\$5.91 \times 10 = \$59.10\)` |
+| an equation number read as a power ("\$16,000^{16.2}"), which the judge had passed | 1 | finance p. 486 | an amount with thousands separators raised to a dotted power: the power is the label |
+| one derivation cut into one region per line | 3 | finance p. 204 (twice), p. 343 | joined into one aligned block, as page/1 asks, its one label on the whole |
+| prose lines the layout stage took for formulas | 3 | finance p. 457 | open: a second reader could read them as text |
+| an equation number the reader left out (11.27) | 1 | finance p. 343 | open |
+| a scoring artefact: two inline formulas where gold has one | 1 | carta p. 5 | none needed |
+
+V15: **formulas 107 of 112** (V14: 100), clean against gold 9 of 14 (7), valid 20 of 20, tables 224 of 224, judge
+**19 ok / 1 bad** (the four changed pages judged, all ok). Each rule was written for a fault gold showed on these pages;
+none is tested on others.
+
 The night's settings are reproducible: the same server settings gave every answer byte for byte again. Any change to
 the server's numerics changes some answers, so it belongs in the parameter set. A loop stop must allow a table's
 honestly repeated rows (that page prints fifteen equal coupons); four repeats is a test, not a setting.
