@@ -350,6 +350,19 @@ the layout stage calls headings and formulas), and the formula rules gained noth
 first reader's errors (a slashed zero read as ∅, a column head read as a CJK character, "For example" as "or example")
 and one is ours: GLM invented a figure's description.
 
+**HO2: the judge's flagged regions read again, as on the mini pilot.** Every region a finding names on the 8 bad pages,
+read by the reader chosen for its kind (formulas and prose by GLM-4.5V, tables by Qwen3.8 thinking; the invented
+description dropped, being derived): 6 regions by GLM in 7 to 13 s, 5 tables by Qwen3.8 in 2.5 to 11.5 minutes. The 8
+pages judged again: **HO2, 19 ok and 1 bad** (HO1: 12 and 8). The one left, finance p. 503, misses the text of a dialog
+printed as a screenshot, which the default reader writes out and our chain only describes. Against the served readings
+HO2 holds 199 of 231 formulas and 2,982 of 3,105 cells; on one page Qwen3.8's table matched the served one less well
+while the judge passed it.
+
+What the day shows, in short: the first reader alone passes about 12 pages in 20, on the pages the rules were written
+on and on new ones alike; the deterministic repairs and the second readers for gaps, figures and flagged regions bring
+both sets to 19 or 20. The loop that gets there needs a judge on every page first, which a local reader does not
+replace: on these 40 pages the judge, not the reader, was the cost.
+
 The night's settings are reproducible: the same server settings gave every answer byte for byte again. Any change to
 the server's numerics changes some answers, so it belongs in the parameter set. A loop stop must allow a table's
 honestly repeated rows (that page prints fifteen equal coupons); four repeats is a test, not a setting.

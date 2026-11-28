@@ -155,3 +155,6 @@ The record of how this phase came about, mistakes included.
   dropped from the rule before it ran. The instrument was checked on the mini pilot first. The result is the plainest
   one of the day: what was a general fault (the cell breaks, the missed lines) carried over; what was fitted to two R
   pages (the code rule) did not. The held-out set is now spent: a rule written after seeing it is measured on new pages.
+- **HO2:** the flagged regions of the held-out set read again by the chosen second readers; 7 of the 8 bad pages passed.
+  The judge's prompt files were handed to two agents of four and two of ten pages, the same text with the folders split,
+  since one agent for twenty pages with tables of up to 988 cells would have run out of room.
