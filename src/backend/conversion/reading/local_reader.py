@@ -98,6 +98,10 @@ MODELS = {
     'paddleocr-vl-v16': {'cell': 'LAB-PADDLE-V16-MP', 'answer': 'blocks', 'prompt': None, 'folder': 'paddleocr-vl-v14',
                          'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V (llama.cpp)',
                          'parameter_set': 'paddleocr-vl-glm45v/7', 'assembly': 9},
+    # the held-out set (28 Nov): the optimised chain on 20 new pages, its run folder `heldout_2026-11-28`
+    'paddleocr-vl-ho1': {'cell': 'LAB-PADDLE-HO1', 'answer': 'blocks', 'prompt': None,
+                         'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V (llama.cpp)',
+                         'parameter_set': 'paddleocr-vl-glm45v/8', 'assembly': 9},
 }
 STOP_REASONS = {'stop': 'end_turn', 'length': 'max_tokens', None: 'end_turn'}
 BOX = re.compile(r'bbox="(\d+) (\d+) (\d+) (\d+)"')
@@ -552,8 +556,13 @@ def import_run(run: Path, store=None) -> Counter:
     system_text = (gold / 'system_page1_markdown.txt').read_bytes().decode('utf-8')
     if reader_requests.sha256_text(system_text) != reader_requests.sha256_text(reader_requests.system_prompt('markdown')):
         raise ValueError(f'{gold.name}: the system prompt differs from page/1 as the pipeline holds it')
-    pilot = {f"{page['work']}_p{page['pdf_page']:04d}": page
-             for page in json.loads(reading_cells.MINI_PILOT.read_text(encoding='utf-8'))['pages']}
+    listed_in: dict[Path, dict] = {}  # each cell's own page list: the mini pilot's, or the held-out set's
+
+    def listed_pages(source: Path) -> dict:
+        if source not in listed_in:
+            listed_in[source] = {f"{page['work']}_p{page['pdf_page']:04d}": page
+                                 for page in json.loads(Path(source).read_text(encoding='utf-8'))['pages']}
+        return listed_in[source]
     outcome = Counter()
     for folder, model in MODELS.items():
         model_dir = run / 'results' / model.get('folder', folder)  # a variant may assemble another's answers
@@ -563,7 +572,7 @@ def import_run(run: Path, store=None) -> Counter:
         parameters = parameter_sets.require(model['parameter_set'])  # refused before anything is stored (53.a)
         suffix = '.json' if model['answer'] == 'blocks' else '.md'
         for page_id, said in sorted(answers(model_dir, suffix).items()):
-            page, listed = manifest[page_id], pilot[page_id]
+            page, listed = manifest[page_id], listed_pages(cell.page_source)[page_id]
             raw = (model_dir / f'{page_id}{suffix}').read_bytes().decode('utf-8')
             image_sha = store.put_input((gold / f'{page_id}.png').read_bytes(), '.png')
             if image_sha != page['image_sha256']:

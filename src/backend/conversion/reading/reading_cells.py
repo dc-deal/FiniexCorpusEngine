@@ -23,6 +23,9 @@ import pymupdf
 from backend.configuration import data_paths
 
 MINI_PILOT = Path(__file__).resolve().parent / 'mini_pilot_pages.json'
+# the held-out set (the operator, 28 Nov 2026): 20 free pages no rule of the local readers' optimisation was written on,
+# chosen by a fixed rule before any was read (its `about` names the rule's script)
+HELDOUT = Path(__file__).resolve().parent / 'heldout_pages.json'
 PROVENANCE = data_paths.LICENSED_WORKING / 'provenance.json'
 LICENSED_ARCHIVE = data_paths.LICENSED_ARCHIVE
 FREE_ARCHIVE = data_paths.FREE_RAW
@@ -111,6 +114,10 @@ TEST_READING_CELLS = {cell.name: cell for cell in [
     # decision 61.a (28 Nov): the optimisation's variants, one cell each so none displaces another (parameter sets /3 on)
     *[Cell(f'LAB-PADDLE-V{number}-MP', 'paddleocr-vl-1.6', 'hi', 'markdown', MINI_PILOT, max_tokens=4096, mode=LOCAL,
            reader_version='paddleocr-vl/pipeline') for number in range(3, 17)],
+    # the held-out set: the optimised chain on new pages, before (HO1) and after (HO2) the judge's flagged regions are read
+    # again; its readings are measured against the served ones, since these pages have no publisher gold
+    *[Cell(f'LAB-PADDLE-HO{number}', 'paddleocr-vl-1.6', 'hi', 'markdown', HELDOUT, max_tokens=4096, mode=LOCAL,
+           reader_version='paddleocr-vl/pipeline') for number in (1, 2)],
 ]}
 
 
