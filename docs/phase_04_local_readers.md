@@ -310,6 +310,46 @@ code lines as code, none extra**; only the two R pages changed, both judged ok. 
 its number (2, 5 to 9), each doing all the ones before it do; every stored reading of /2 to /8 was built again from its
 stored answer, byte for byte the same.
 
+**Which second reader reads a table best (65.b).** Six second readers, the same prompt, all 17 tables, against
+publisher gold (the first reader, with its cell breaks mended: 224 of 224):
+
+| second reader | cells exact | the journal (accounting p. 455) complete | seconds, 17 tables |
+|---|---|---|---|
+| Qwen3-VL-30B-A3B Q4 | 220 | yes (but tabs in its HTML, refused) | 52 |
+| GLM-4.5V Q4 | 215 | no: the row of account 106 merged | 515 |
+| GLM-4.5V Q4, the crop enlarged twice | 215 | no | 679 |
+| GLM-4.5V Q4, thinking | 216 | no | 2,315 |
+| Qwen3.8-27B Q8 | 216 | yes | 835 |
+| **Qwen3.8-27B Q8, thinking** | **221** | **yes** | 2,313 |
+
+None reads tables better than the first reader, which keeps them; a table a judge flags is read again by Qwen3.8 with
+thinking (V17). With it accounting p. 455 passed: **V17, 20 of 20 pages ok**, formulas 107 of 112, cells 224 of 224,
+20 valid. Thinking hurt GLM's transcriptions, yet helped Qwen3.8's tables: a setting is measured per reader and task.
+One more finding for the judge's calibration: it called the first reader's journal "rows merged", where the default
+reader's served journal has the same one-row form and was passed; the first reader's real faults there were omissions.
+
+**The held-out set (the operator's word: "nimm ein paar neue schwere Leseseiten").** Every rule above was written on
+the 20 pages it was measured on. So 20 new free pages were chosen by a fixed rule before any was read (the most formulas,
+table cells, code lines and figures among pages whose served reading the judge passed; `reading/heldout_pages.json`):
+tables of up to 988 cells, pages of up to 67 formulas, R and spreadsheet code, two-column papers. They have no publisher
+gold, so a reading is measured against the served one with the gold score's own instruments (formulas by their KaTeX
+tokens, cells by its row alignment, code lines, prose words); on the mini pilot that instrument gives V16 163 of 182
+formulas, 391 of 419 cells, 29 of 29 code lines. On the held-out set:
+
+| against the served reading | the pipeline alone (/5) | HO1: assembly /9, GLM on figures, gaps, unions |
+|---|---|---|
+| valid | 16 of 20 | **18** |
+| formulas | 198 of 231 | 198 |
+| table cells | 2,989 of 3,105 | 2,990 |
+| code lines | 0 of 10 | 1 |
+| judge | | **12 ok, 8 bad** |
+
+What carried over: the cell breaks (two pages valid), the gap finder (2 found, both real: a boxed section number and a
+spreadsheet line). What did not: the code rule (1 of 10 lines: the new pages hold spreadsheet formulas and an R console
+the layout stage calls headings and formulas), and the formula rules gained nothing here. Of the 8 bad pages, 7 are the
+first reader's errors (a slashed zero read as ∅, a column head read as a CJK character, "For example" as "or example")
+and one is ours: GLM invented a figure's description.
+
 The night's settings are reproducible: the same server settings gave every answer byte for byte again. Any change to
 the server's numerics changes some answers, so it belongs in the parameter set. A loop stop must allow a table's
 honestly repeated rows (that page prints fifteen equal coupons); four repeats is a test, not a setting.

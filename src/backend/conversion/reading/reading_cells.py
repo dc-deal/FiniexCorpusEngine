@@ -113,7 +113,7 @@ TEST_READING_CELLS = {cell.name: cell for cell in [
          reader_version='paddleocr-vl/pipeline'),
     # decision 61.a (28 Nov): the optimisation's variants, one cell each so none displaces another (parameter sets /3 on)
     *[Cell(f'LAB-PADDLE-V{number}-MP', 'paddleocr-vl-1.6', 'hi', 'markdown', MINI_PILOT, max_tokens=4096, mode=LOCAL,
-           reader_version='paddleocr-vl/pipeline') for number in range(3, 17)],
+           reader_version='paddleocr-vl/pipeline') for number in range(3, 18)],
     # the held-out set: the optimised chain on new pages, before (HO1) and after (HO2) the judge's flagged regions are read
     # again; its readings are measured against the served ones, since these pages have no publisher gold
     *[Cell(f'LAB-PADDLE-HO{number}', 'paddleocr-vl-1.6', 'hi', 'markdown', HELDOUT, max_tokens=4096, mode=LOCAL,

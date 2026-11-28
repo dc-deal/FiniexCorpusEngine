@@ -98,10 +98,18 @@ MODELS = {
     'paddleocr-vl-v16': {'cell': 'LAB-PADDLE-V16-MP', 'answer': 'blocks', 'prompt': None, 'folder': 'paddleocr-vl-v14',
                          'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V (llama.cpp)',
                          'parameter_set': 'paddleocr-vl-glm45v/7', 'assembly': 9},
+    # 65.b (28 Nov): the table a judge flagged read again by the best second reader of tables, Qwen3.8-27B thinking
+    # (221 of 224 cells over all 17 tables, the journal complete), in GLM-4.5V's place for that table (V17)
+    'paddleocr-vl-v17': {'cell': 'LAB-PADDLE-V17-MP', 'answer': 'blocks', 'prompt': None,
+                         'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V and Qwen3.8-27B (llama.cpp)',
+                         'parameter_set': 'paddleocr-vl-glm45v/9', 'assembly': 9},
     # the held-out set (28 Nov): the optimised chain on 20 new pages, its run folder `heldout_2026-11-28`
     'paddleocr-vl-ho1': {'cell': 'LAB-PADDLE-HO1', 'answer': 'blocks', 'prompt': None,
                          'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V (llama.cpp)',
                          'parameter_set': 'paddleocr-vl-glm45v/8', 'assembly': 9},
+    'paddleocr-vl-ho2': {'cell': 'LAB-PADDLE-HO2', 'answer': 'blocks', 'prompt': None,
+                         'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V and Qwen3.8-27B (llama.cpp)',
+                         'parameter_set': 'paddleocr-vl-glm45v/10', 'assembly': 9},
 }
 STOP_REASONS = {'stop': 'end_turn', 'length': 'max_tokens', None: 'end_turn'}
 BOX = re.compile(r'bbox="(\d+) (\d+) (\d+) (\d+)"')

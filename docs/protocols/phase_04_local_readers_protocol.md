@@ -145,3 +145,13 @@ The record of how this phase came about, mistakes included.
   the fifth flag the assembly became one number; every stored reading was rebuilt from its stored answer to show the
   change moved nothing (191 of 191 the same). On the operator's word, the next step is a held-out set: new hard free
   pages no rule was written on.
+- **Tables by a second reader (65.b), the same night:** six readers on all 17 tables; none beat the first reader over
+  all of them, Qwen3.8 thinking came nearest (221 of 224) and alone with Qwen3-VL read the hard journal completely. So
+  the first reader keeps its tables and Qwen3.8 thinking reads a flagged one; with it the last bad page passed (V17:
+  20 of 20). Two slips of ours: the run script's error line split a file name at a space (harmless, its fallback held),
+  and a judge left a stray file in its base folder, which we looked at and deleted.
+- **The held-out set:** chosen before any of its pages was read, by a rule written down first; publisher gold turned out
+  to exist for the mini pilot's pages only, so the served readings became the reference and the gold condition was
+  dropped from the rule before it ran. The instrument was checked on the mini pilot first. The result is the plainest
+  one of the day: what was a general fault (the cell breaks, the missed lines) carried over; what was fitted to two R
+  pages (the code rule) did not. The held-out set is now spent: a rule written after seeing it is measured on new pages.
