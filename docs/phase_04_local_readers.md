@@ -224,6 +224,28 @@ the answer stayed empty (Paddle's formula stayed). On the same 7 regions as Qwen
 The two complement each other: Qwen reads formulas again better, GLM describes a figure without inventing. Taking
 each page's better text (every one of them already judged): **16 ok, 4 bad**; the 4 are the first reader's.
 
+**Thinking or not, and a dense Qwen in 8 bit (the same evening, the operator's free hand).** The same 7 regions, the same
+prompts; each variant judged over all 20 pages by text identity (a page's text that a judge has seen keeps its verdict;
+every new text was judged):
+
+| second stage (V) | thinking | budget | seconds a region | judge over 20 pages | formulas exact |
+|---|---|---|---|---|---|
+| Qwen3-VL-30B-A3B Q4 (V7) | no | 400 / 1,024 | 0.5–1.8 | 15 ok / 5 bad | 101 |
+| GLM-4.5V Q4 (V8) | yes | 400 / 1,024 | 23–83 | 14 / 6 | 100 |
+| **GLM-4.5V Q4 (V9)** | **no** | 400 / 1,024 | 6–17 | **16 / 4** | 100 |
+| GLM-4.5V Q4 (V10) | yes | 4,096 | 23–200 | 15 / 5 | 100 |
+| Qwen3.8-27B Q8 (V11) | no | 400 / 1,024 | 6–44 | 15 / 5 | 100 |
+| Qwen3.8-27B Q8 (V12) | yes | 4,096 | 23–506 | 15 / 5 | 100 |
+
+- **Thinking hurts a transcription.** GLM-4.5V thinking dropped the printed row labels ("3 years:") and an exponent's
+  braces on finance p. 204, with 1,024 tokens and with 4,096 alike; without thinking it wrote them as printed, and five to
+  ten times faster. Qwen3.8 thinking ran out of 4,096 tokens on two formulas.
+- **8 bit alone did not lift Qwen3.8 above GLM:** without thinking it kept the content but wrapped formulas in `$$…$$`
+  or mixed `$…$` into a label, against the prompt, and missed finance p. 486.
+- **The best single second stage is GLM-4.5V without thinking: 16 ok, 4 bad.** The 4 are the first reader's own errors
+  outside formulas and figures (a journal table's rows merged, a sentence read twice, a code output's order, a dropped
+  line), which no second stage was asked to read.
+
 The night's settings are reproducible: the same server settings gave every answer byte for byte again. Any change to
 the server's numerics changes some answers, so it belongs in the parameter set. A loop stop must allow a table's
 honestly repeated rows (that page prints fifteen equal coupons); four repeats is a test, not a setting.

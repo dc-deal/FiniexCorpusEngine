@@ -76,6 +76,13 @@ MODELS = {
     'paddleocr-vl-v8': {'cell': 'LAB-PADDLE-V8-MP', 'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V (llama.cpp)',
                         'answer': 'blocks', 'prompt': None, 'parameter_set': 'paddleocr-vl-glm45v/1', 'repair': True,
                         'second': True},
+    # the second stage's next iterations (28 Nov evening): GLM-4.5V without thinking (V9) and with thinking and a larger
+    # budget (V10); Qwen3.8-27B in 8 bit without thinking (V11) and with it (V12)
+    **{f'paddleocr-vl-v{number}': {'cell': f'LAB-PADDLE-V{number}-MP', 'answer': 'blocks', 'prompt': None,
+                                   'adapter': f'PaddleOCR 3.7 pipeline v1.6, then {reader} (llama.cpp)',
+                                   'parameter_set': version, 'repair': True, 'second': True}
+       for number, reader, version in ((9, 'GLM-4.5V', 'paddleocr-vl-glm45v/2'), (10, 'GLM-4.5V', 'paddleocr-vl-glm45v/3'),
+                                       (11, 'Qwen3.8-27B', 'paddleocr-vl-qwen38/1'), (12, 'Qwen3.8-27B', 'paddleocr-vl-qwen38/2'))},
 }
 STOP_REASONS = {'stop': 'end_turn', 'length': 'max_tokens', None: 'end_turn'}
 BOX = re.compile(r'bbox="(\d+) (\d+) (\d+) (\d+)"')
