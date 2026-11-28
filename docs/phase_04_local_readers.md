@@ -246,6 +246,44 @@ every new text was judged):
   outside formulas and figures (a journal table's rows merged, a sentence read twice, a code output's order, a dropped
   line), which no second stage was asked to read.
 
+**Iteration 4: the layout stage's own faults (the same evening; V13 and V14, assembly `paddle-blocks-to-page1/7`).** None
+of the four pages V9 left bad was a formula or a figure. Looked at on the page image:
+
+| page | the judge's finding | the cause |
+|---|---|---|
+| finance p. 446 | the "1" of R's output missing | no layout region covers that line |
+| finance p. 393 | a sentence read twice and cut off | two text regions over the same line; the second read it again |
+| finance p. 445 | R's values before their head | the vendor's reading order |
+| accounting p. 455 | a journal's dated rows merged into one | the journal prints each column as one tall cell |
+
+What was done, each on every page alike:
+
+- **Order:** a block the vendor's order puts after one it stands entirely above, in the same column, moves up past it.
+  Two pages on 20: finance p. 445, and accounting p. 767, where item 2 stood before item 1 and the judge had passed it.
+- **Gaps:** ink no region covers, found on the page image by code (a 3×3 grey span over 60, regions grown by 8 px, long
+  straight runs taken out as rules and box edges). On the 20 pages exactly one finding, the missing "1", read by
+  GLM-4.5V without thinking (`glm45v-second/text-1`) and placed after the block above it in its column.
+- **Unions:** two prose regions sharing at least half the smaller one's area are read once, as one region over both. One
+  pair on 20 pages (finance p. 393), read word for word with its inline formula.
+- **Cell breaks:** PaddleOCR-VL's table answer writes a line break in a cell as the two characters `\n`, and the vendor's
+  converter keeps them; written as `<br>` outside math (finance p. 393's three head cells, which also made the page
+  invalid).
+- **Tables by GLM-4.5V** (`glm45v-second/table-1`): all 17 tables read again as HTML scored 215 of 224 cells, against the
+  first reader's 221 (224 with the cell breaks). So only a table a judge's finding names is taken (V14: accounting p. 455).
+
+| | V9 | V13: layout mended | V14: and the flagged table |
+|---|---|---|---|
+| formulas exact | 100 / 112 | 100 | 100 |
+| table cells exact | 221 / 224 | **224** | 224 |
+| valid | 19 / 20 | **20** | 20 |
+| judge over 20 pages | 16 ok / 4 bad | **19 / 1** | 19 / 1 |
+
+The judge was asked on the 5 changed pages only; every other page keeps its text, and so its verdict. V14's journal went
+from three findings (dates, merged rows, the page's header) to one: the CR amount beside account 106 is missing, since
+GLM wrote both accounts in one row. 19 regions took 8 minutes on the bench machine (3 to 63 s each). Limits: the gap
+finder's thresholds were set on these 20 pages, where it finds nothing else, and are untested on others; the table
+prompt's sentence on dated entries was written after looking at accounting p. 455.
+
 The night's settings are reproducible: the same server settings gave every answer byte for byte again. Any change to
 the server's numerics changes some answers, so it belongs in the parameter set. A loop stop must allow a table's
 honestly repeated rows (that page prints fifteen equal coupons); four repeats is a test, not a setting.

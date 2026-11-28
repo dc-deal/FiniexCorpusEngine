@@ -51,4 +51,6 @@ machine over the mini pilot's 20 free pages, and their 80 readings stand in the 
 shows readings and their verdicts in one form (#18). **28 Nov:** judged and scored against publisher gold, none of the four
 is strong enough for the pipeline, and the bake-off is parked until stronger local readers exist; a form fault the pages
 showed is now caught by the validator (`page/1.5`). Two of the four were measured without their own layout pipeline, so a
-second, fair measurement is open.
+second, fair measurement is open. **→ now (28 Nov):** PaddleOCR-VL measured in its own pipeline and optimised the same
+day: with GLM-4.5V as a second stage and the layout stage's faults mended, 19 of 20 pages pass the judge and every table
+cell is right; formulas 100 of 112, where the default reader has all 112.

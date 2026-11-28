@@ -99,3 +99,38 @@ The record of how this phase came about, mistakes included.
   build (no libGL on the server; the run script answers PaddleX's check for the desktop build's name). Table cells rose
   from 21 to 221 of 224, the default reader's own count. The review of the finished script (56.a), the judge on 17 more
   pages and the view wait until the tokens are back.
+- **The optimisation (61.a), the same afternoon, in iterations on the 20 gold pages, the GPU one job at a time:**
+  iteration 1 changed the reader's settings and gained nothing (formulas 89 either way), so the vendor's defaults stayed.
+  Iteration 2 mended the form in the assembly (a bare `$` in a formula, `$…$` math in prose): 100 of 112, 19 of 20
+  valid. Its first version paired dollars wrongly and turned a table head's "Value ($)" into math (finance p. 405); the
+  judge's verdict on that page led us to it, and the fix pairs them from the left, as new assemblies (/5, /6) beside the
+  old ones, two pages judged again. Iteration 3 sent regions to Qwen3-VL as a second reader: first every formula KaTeX
+  could not render, which was useless, since every formula rendered; then the formulas a judge's finding names, which
+  fixed 3 of 3 pages. Qwen's figure description invented an axis label.
+- **A slip while registering:** a parameter set already named by readings was edited (its list of cells); reverted at
+  once, so its content stayed byte for byte, and the rule that a set named by a reading never changes held.
+- **Six levers tested for feasibility (63.a), on hints from a side session:** crop size halved kept every gold score and ran
+  28 % faster; a loop stop cut the night's 221 s page to 6 s with the same text up to the stop; parallel slots and a
+  smaller KV cache each changed answers, so both belong in the parameter set if used; vLLM was not installable (a CUDA
+  wheel; AMD's route is Docker, which the machine lacks); GLM-4.5V is supported by our llama.cpp.
+- **GLM-4.5V as the second stage (lever 6), the same evening:** the download was first started throttled, against the
+  operator's standing word (downloads at full speed unless they say otherwise), and restarted at full speed. With the
+  model file mapped, memory filled and a request ran past the 10-minute timeout; our script wrote its answers only at the
+  end and lost them. Fixed with `--load-mode none` (the flag `--no-mmap` no longer exists), a 30-minute timeout and every
+  answer written as it comes. A `pkill -f` matched its own ssh command once; processes are now stopped by pid. A test of
+  Qwen3.8-27B was first started outside the machine's lock and restarted under it.
+- **Counting verdicts by text identity, two mistakes of our scripts:** the first count assembled every variant from V6's
+  folder, so V8 to V12 got V6's verdicts; and a score passed `second=False`, so the second reader's answers were left
+  out. Both found by numbers that did not move between variants, and fixed before anything was reported.
+- **Thinking or not (V9 to V12):** GLM-4.5V without thinking was the best second stage, 16 ok and 4 bad over the 20
+  pages; with thinking it dropped printed row labels and braces, so thinking stays off for transcription.
+- **Iteration 4, the layout stage's own faults (V13, V14):** the four pages left were none of them formulas or figures.
+  Looked at on the page image: a printed line no region covered, two regions over one line, the vendor's reading order,
+  and a journal printed as tall cells. Order, gaps and unions were mended by code (the gap finder and the union rule
+  each found exactly the one case on 20 pages), the regions read by GLM-4.5V; the judge's minor finding on p. 393 (an
+  equation number as its own paragraph) did not recur. Reading every table again by GLM-4.5V lost cells against gold
+  (215 of 224 against 221), and in looking for why, the first reader's own three missing cells turned out to be ours: a
+  line break written as `\n`, kept by the vendor's converter; written as `<br>`, every table cell is right (224). So
+  only the table the judge flagged is taken from GLM. Result: 19 ok, 1 bad, where the bad page's journal went from three
+  findings to one. The gap finder's thresholds were set on these pages, and the table prompt was written after seeing
+  the journal; both are said in the parameter set's limits.

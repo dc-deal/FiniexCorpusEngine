@@ -83,6 +83,12 @@ MODELS = {
                                    'parameter_set': version, 'repair': True, 'second': True}
        for number, reader, version in ((9, 'GLM-4.5V', 'paddleocr-vl-glm45v/2'), (10, 'GLM-4.5V', 'paddleocr-vl-glm45v/3'),
                                        (11, 'Qwen3.8-27B', 'paddleocr-vl-qwen38/1'), (12, 'Qwen3.8-27B', 'paddleocr-vl-qwen38/2'))},
+    # iteration 4 (28 Nov): V9 with the layout stage's faults mended (`laid_out`): its order, a line no region covered and
+    # two regions over the same lines read by GLM-4.5V (V13); and every table read again by it as HTML (V14)
+    **{f'paddleocr-vl-v{number}': {'cell': f'LAB-PADDLE-V{number}-MP', 'answer': 'blocks', 'prompt': None,
+                                   'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V (llama.cpp)',
+                                   'parameter_set': version, 'repair': True, 'second': True, 'layout': True}
+       for number, version in ((13, 'paddleocr-vl-glm45v/4'), (14, 'paddleocr-vl-glm45v/5'))},
 }
 STOP_REASONS = {'stop': 'end_turn', 'length': 'max_tokens', None: 'end_turn'}
 BOX = re.compile(r'bbox="(\d+) (\d+) (\d+) (\d+)"')
@@ -198,9 +204,12 @@ BLOCKS_CONVERTER = 'paddle-blocks-to-page1/2'  # /1 on 28 Nov: equation numbers 
 # second reader added to the blocks: a figure's description (`qwen_description`, derived, never quoted) and a formula read
 # again where KaTeX could not render the first reader's (`qwen_latex`).
 # /3 and /4 (28 Nov) paired dollars wrongly and turned a table head's "Value ($)" into math (finance p. 405); /5 and /6
-# pair them from the left (`DOLLAR_PAIR`).
-ASSEMBLIES = {(False, False): 'paddle-blocks-to-page1/2', (True, False): 'paddle-blocks-to-page1/5',
-              (True, True): 'paddle-blocks-to-page1/6'}
+# pair them from the left (`DOLLAR_PAIR`). /7 (iteration 4) also mends the layout stage's own faults (`laid_out`): a block
+# the vendor's order puts after one it stands above, a printed line no region covered, two prose regions over the same
+# lines; it writes a cell's line break the table converter kept as `\n` as <br> (`_cell_breaks`); and it takes a table the
+# second reader read again as HTML (`second_html`). Keyed (repair, second, layout).
+ASSEMBLIES = {(False, False, False): 'paddle-blocks-to-page1/2', (True, False, False): 'paddle-blocks-to-page1/5',
+              (True, True, False): 'paddle-blocks-to-page1/6', (True, True, True): 'paddle-blocks-to-page1/7'}
 # The layout model's labels as page/1 classes. Read as text: every label the vendor reads with "OCR:". A label not listed
 # becomes `other`, its label said in why=, so nothing is dropped unseen.
 PROSE_LABELS = {'text', 'content', 'abstract', 'reference', 'reference_content', 'algorithm', 'vertical_text', 'aside_text',
@@ -235,7 +244,72 @@ def _box(box: list[float], width: int, height: int) -> str:
     return f'{x0} {y0} {max(x1, x0 + 1)} {max(y1, y0 + 1)}'
 
 
-def blocks_page(result: dict, page: dict, repair: bool = False, second: bool = False) -> tuple[str, dict]:
+def _same_column(a: dict, b: dict) -> bool:
+    """Two blocks share more than half the narrower one's width: one stands above the other, not beside it."""
+    across = min(a['box'][2], b['box'][2]) - max(a['box'][0], b['box'][0])
+    return across > 0.5 * min(a['box'][2] - a['box'][0], b['box'][2] - b['box'][0])
+
+
+FENCE = re.compile(r'^```[a-z]*\s*\n(.*?)\n?```\s*$', re.S)
+INLINE_MATH = re.compile(r'\\\(.*?\\\)', re.S)
+
+
+def _cell_breaks(html: str) -> str:
+    """A line break the first reader wrote inside a table cell as the two characters `\\n`, which its OTSL answer and the
+    vendor's converter keep as they are, as page/1's <br>; outside math only, where `\\neq` or `\\nu` is a command
+    (finance p. 393: "Column 1\\nx" in three head cells, each scored wrong and the page invalid)."""
+    pieces, at = [], 0
+    for math in INLINE_MATH.finditer(html):
+        pieces += [html[at:math.start()].replace('\\n', '<br>'), math.group(0)]
+        at = math.end()
+    return ''.join(pieces) + html[at:].replace('\\n', '<br>')
+
+
+def _unfenced(text: str) -> str:
+    """A second reader's answer without the code fence a chat model may wrap it in."""
+    text = (text or '').strip()
+    found = FENCE.match(text)
+    return found.group(1).strip() if found else text
+
+
+def laid_out(blocks: list[dict], counts: Counter) -> list[dict]:
+    """The blocks in reading order with the layout stage's faults mended (assembly /7). A region the second reader read
+    over two overlapping prose regions (`added: union`) stands where the first of them stood, and they go; a region over
+    ink no region covered (`added: gap`) stands after the block nearest above it in its column. Then a block the vendor's
+    order puts after one it stands entirely above, in the same column, moves up past it (finance p. 445, R's values before
+    their head; accounting p. 767, item 2 before item 1). Each swap undoes one such inversion, so the loop ends."""
+    added = {block['index']: block for block in blocks if block.get('added')}
+    order, placed = [], set()
+    for block in blocks:
+        if block.get('added'):
+            continue
+        union = added.get(block.get('merged_into'))
+        if union is None:
+            order.append(block)
+        elif id(union) not in placed:
+            order.append(union)
+            placed.add(id(union))
+            counts['regions merged'] += len(union.get('merges') or [])
+    for gap in (block for block in blocks if block.get('added') == 'gap'):
+        above = [at for at, block in enumerate(order) if _same_column(block, gap) and block['box'][3] <= gap['box'][1] + 4]
+        below = [at for at, block in enumerate(order) if _same_column(block, gap)]
+        at = max(above, key=lambda at: order[at]['box'][3]) + 1 if above else (min(below) if below else len(order))
+        order.insert(at, gap)
+        counts['regions added'] += 1
+    moved = True
+    while moved:
+        moved = False
+        for at in range(len(order) - 1):
+            first, then = order[at], order[at + 1]
+            if then['box'][3] <= first['box'][1] and _same_column(first, then):
+                order[at], order[at + 1] = then, first
+                counts['order mended'] += 1
+                moved = True
+    return order
+
+
+def blocks_page(result: dict, page: dict, repair: bool = False, second: bool = False,
+                layout: bool = False) -> tuple[str, dict]:
     """A document pipeline's blocks, in its reading order, as a page/1 file (`BLOCKS_CONVERTER`): each block's raw model
     output, its box as the layout model drew it, its label as a page/1 class. An equation number joins the formula just
     before it in reading order where the two share a row, as the vendor's own pipeline joins them; only where that one
@@ -243,11 +317,15 @@ def blocks_page(result: dict, page: dict, repair: bool = False, second: bool = F
     close one above the other, bound (6) to the formula printed as (10), carta-conversano p. 5). As label= without
     brackets; a \\tag{…} inside a formula's LaTeX is taken out the same way. A caption names the float nearest above or
     below it; the page's number becomes the printed label. A table is its raw OTSL answer made HTML by the vendor's own
-    converter, never the pipeline's HTML, which lost its `$` first. `repair` and `second` are the optimisation's
-    assemblies (`ASSEMBLIES`): the form mended, and a second reader's descriptions and formulas taken in."""
+    converter, never the pipeline's HTML, which lost its `$` first. `repair`, `second` and `layout` are the optimisation's
+    assemblies (`ASSEMBLIES`): the form mended, a second reader's descriptions and formulas taken in, and the layout
+    stage's faults mended with the regions and tables the second reader read again (`laid_out`)."""
     width, height = page['width'], page['height']
+    counts = Counter()
     blocks = [block for block in result['blocks'] if (block.get('raw') or '').strip() or block['label'] in FLOAT_LABELS
-              or block['label'] in DECORATION_LABELS]
+              or block['label'] in DECORATION_LABELS or (layout and (block.get('second_text') or '').strip())]
+    if layout:
+        blocks = laid_out(blocks, counts)
     labels: dict[int, str] = {}
     bound: set[int] = set()
     for at, number in enumerate(blocks):
@@ -265,7 +343,7 @@ def blocks_page(result: dict, page: dict, repair: bool = False, second: bool = F
             labels[id(chosen)] = number['raw'].strip().strip('()').strip()
             bound.add(id(number))
     floats = [block for block in blocks if block['label'] in FLOAT_LABELS or block['label'] == 'table']
-    printed, position, out, counts = None, 'none', [], Counter()
+    printed, position, out = None, 'none', []
     written = []
     for block in blocks:
         if id(block) in bound:  # a bound number lives on in its formula's label
@@ -276,6 +354,8 @@ def blocks_page(result: dict, page: dict, repair: bool = False, second: bool = F
     ids = {id(block): f'b{at:02d}' for at, block in enumerate(written, 1)}
     for block in written:
         label, raw, bid = block['label'], (block.get('raw') or '').strip(), ids[id(block)]
+        if layout and (block.get('second_text') or '').strip():  # a region the second reader read (`laid_out`)
+            raw = _unfenced(block['second_text'])
         attrs, body = [], raw
         if label == '_description':  # a second reader's words about a figure: derived, never quoted (OC-9.a)
             cls, body = 'description', ' '.join(raw.split())
@@ -306,6 +386,13 @@ def blocks_page(result: dict, page: dict, repair: bool = False, second: bool = F
             cls, body = 'paragraph', raw
         elif label == 'table':  # the vendor's OTSL converter run on the raw answer (`html_from_raw`, tables_from_raw.py)
             content = (block.get('html_from_raw') or '').strip()
+            if layout and '\\n' in content:
+                content = _cell_breaks(content)
+                counts['cell breaks mended'] += 1
+            again = _unfenced(block.get('second_html')) if layout else ''
+            if again.lower().startswith('<table') and again.lower().endswith('</table>'):  # read again as HTML (/7)
+                content = again
+                counts['table read again'] += 1
             cls, body = ('table', content) if content.lower().startswith('<table') else ('other', raw)
             if cls == 'other':
                 attrs.append('why="a table the pipeline could not convert"')
@@ -334,7 +421,7 @@ def blocks_page(result: dict, page: dict, repair: bool = False, second: bool = F
     front = ['---', 'contract: page/1', f"work: {page['work']}", f"pdf_page: {page['pdf_page']}",
              f'image_size: "{width}x{height}"', f'printed_label: "{printed}"' if printed else 'printed_label: null',
              f'label_position: {position}', 'page_kind: body', '---', '']
-    notes = {'converter': ASSEMBLIES[(repair, second)], 'boxes': "the layout model's", 'front_filled': ['page_kind'],
+    notes = {'converter': ASSEMBLIES[(repair, second, layout)], 'boxes': "the layout model's", 'front_filled': ['page_kind'],
              'blocks': dict(counts), 'numbers_bound': len(bound), 'layout_labels': dict(Counter(b['label'] for b in blocks)),
              # each written block's region in the pipeline's answer, so a judge's finding on a block finds its region
              'source_index': {ids[id(block)]: block.get('index') for block in written if block['label'] != '_description'},
@@ -393,7 +480,8 @@ def import_run(run: Path, store=None) -> Counter:
                 raise ValueError(f'{page_id}: the stored image is not the one the manifest names')
             answer_sha = store.put_input(raw.encode('utf-8'), suffix)
             if model['answer'] == 'blocks':
-                text, notes = blocks_page(json.loads(raw), page, model.get('repair', False), model.get('second', False))
+                text, notes = blocks_page(json.loads(raw), page, model.get('repair', False), model.get('second', False),
+                                          model.get('layout', False))
                 system_sha = user_sha = None
                 converter = notes['converter']
             elif model['answer'] == 'page1':

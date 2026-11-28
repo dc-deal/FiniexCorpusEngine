@@ -86,6 +86,78 @@ def test_the_repair_pairs_dollars_from_the_left_and_leaves_money_and_written_mat
     assert local_reader.form_repaired(mended) == mended
 
 
+def _bodies(result, layout=True):
+    text, notes = local_reader.blocks_page(result, PAGE, True, True, layout)
+    return [one.body for one in parse(text, 'markdown').blocks], notes
+
+
+def test_the_layout_assembly_puts_a_block_after_one_it_stands_above_back_in_place():
+    # finance p. 445: R's values came before their head; accounting p. 767: item 2 before item 1
+    swapped = {'blocks': [
+        block('text', [100, 100, 600, 130], 'Coefficients:', index=1),
+        block('algorithm', [100, 300, 400, 330], '-0.3453 0.8641', index=2),
+        block('text', [100, 220, 450, 250], '(Intercept) SP500', index=3),
+        block('text', [600, 200, 900, 230], 'a column beside', index=4),
+    ]}
+    bodies, notes = _bodies(swapped)
+    assert bodies == ['Coefficients:', '(Intercept) SP500', '-0.3453 0.8641', 'a column beside']
+    assert notes['converter'] == 'paddle-blocks-to-page1/7' and notes['blocks']['order mended'] == 1
+    assert _bodies(swapped, layout=False)[0][1] == '-0.3453 0.8641'  # /6 keeps the vendor's order
+
+
+def test_a_gap_region_stands_after_the_block_above_it_in_its_column():
+    # finance p. 446: the "1" of R's output, which no layout region covered
+    gapped = {'blocks': [
+        block('text', [190, 1620, 480, 1660], '> predict(model, a)', index=10),
+        block('text', [190, 1770, 320, 1806], '4.839062', index=11),
+        block('text', [900, 1500, 1400, 1540], 'beside, above', index=12),
+        block('text', [194, 1701, 219, 1733], '', index=1000, second_text='1', added='gap'),
+    ]}
+    bodies, notes = _bodies(gapped)
+    assert bodies == ['> predict(model, a)', '1', '4.839062', 'beside, above']
+    assert notes['blocks']['regions added'] == 1 and notes['source_index']['b02'] == 1000
+
+
+def test_a_union_replaces_the_two_regions_it_covers_where_the_first_stood():
+    # finance p. 393: two text regions over the same line; the second read it again and broke off
+    doubled = {'blocks': [
+        block('text', [100, 50, 900, 80], 'Before.', index=6),
+        block('text', [197, 576, 1441, 609], 'Now take the square root.', index=7, merged_into=1001),
+        block('text', [188, 579, 1178, 683], 'Now take the sq. Thus, the formula', index=8, merged_into=1001),
+        block('text', [100, 700, 900, 740], 'After.', index=9),
+        block('text', [188, 576, 1441, 683], '', index=1001, added='union', merges=[7, 8],
+              second_text='Now take the square root. Thus, the formula is \\(s = \\sqrt{x}\\).'),
+    ]}
+    bodies, notes = _bodies(doubled)
+    assert bodies == ['Before.', 'Now take the square root. Thus, the formula is \\(s = \\sqrt{x}\\).', 'After.']
+    assert notes['blocks']['regions merged'] == 2
+    assert 'Now take the sq.' in ' '.join(_bodies(doubled, layout=False)[0])
+
+
+def test_a_table_read_again_as_html_replaces_the_first_readers_and_loses_its_fence():
+    tabled = {'blocks': [block('table', [100, 400, 900, 600], '<fcel>a<nl>', index=1,
+                               html_from_raw='<table><tr><td>a b</td></tr></table>',
+                               second_html='```html\n<table><tr><td>a</td></tr><tr><td>b</td></tr></table>\n```')]}
+    text, notes = local_reader.blocks_page(tabled, PAGE, True, True, True)
+    table = next(one for one in parse(text, 'markdown').blocks if one.cls == 'table')
+    assert [[cell.text for cell in row] for row in table.rows] == [['a'], ['b']] and notes['blocks']['table read again'] == 1
+    broken = {'blocks': [{**tabled['blocks'][0], 'second_html': 'I cannot read this table.'}]}
+    text, _ = local_reader.blocks_page(broken, PAGE, True, True, True)
+    assert '<td>a b</td>' in text  # an answer that is no table leaves the first reader's
+
+
+def test_a_cells_written_line_break_becomes_br_outside_math_only():
+    # finance p. 393: OTSL kept "Column 1\nx" as two characters; inside math \neq is a command and stays
+    cell = '<table><tr><td>Column 1\\nx</td><td>Column 2\\n\\((x \\neq \\nu)\\)</td></tr></table>'
+    text, notes = local_reader.blocks_page({'blocks': [block('table', [100, 400, 900, 600], '<fcel>', html_from_raw=cell)]},
+                                           PAGE, True, True, True)
+    table = next(one for one in parse(text, 'markdown').blocks if one.cls == 'table')
+    assert '<td>Column 1<br>x</td>' in table.body and '\\((x \\neq \\nu)\\)' in table.body
+    assert notes['blocks']['cell breaks mended'] == 1
+    assert 'Column 1\\nx' in local_reader.blocks_page({'blocks': [block('table', [100, 400, 900, 600], '<fcel>', html_from_raw=cell)]},
+                                                      PAGE, True, True)[0]  # /6 keeps it as it was
+
+
 def test_prose_keeps_its_money_sign_and_an_unknown_label_is_kept_as_other():
     text, _ = local_reader.blocks_page(RESULT, PAGE)
     page = parse(text, 'markdown', Expected('w', 3, (1000, 1400)))
