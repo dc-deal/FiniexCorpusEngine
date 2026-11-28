@@ -64,36 +64,40 @@ MODELS = {
     # iteration 2: the vendor's defaults (iteration 1 gained nothing), the form repaired in the assembly
     'paddleocr-vl-v5': {'cell': 'LAB-PADDLE-V5-MP', 'adapter': 'PaddleOCR 3.7 pipeline v1.6 (transformers)',
                         'answer': 'blocks', 'prompt': None, 'parameter_set': 'paddleocr-vl-pipeline/8',
-                        'folder': 'paddleocr-vl-pipeline', 'repair': True},
+                        'folder': 'paddleocr-vl-pipeline', 'assembly': 5},
     # iteration 3: Qwen3-VL as a second stage on V5: figures described (V6), and formulas a judge flagged read again (V7)
     'paddleocr-vl-v6': {'cell': 'LAB-PADDLE-V6-MP', 'adapter': 'PaddleOCR 3.7 pipeline v1.6, then Qwen3-VL (llama.cpp)',
-                        'answer': 'blocks', 'prompt': None, 'parameter_set': 'paddleocr-vl-qwen/9', 'repair': True,
-                        'second': True},
+                        'answer': 'blocks', 'prompt': None, 'parameter_set': 'paddleocr-vl-qwen/9',
+                        'assembly': 6},
     'paddleocr-vl-v7': {'cell': 'LAB-PADDLE-V7-MP', 'adapter': 'PaddleOCR 3.7 pipeline v1.6, then Qwen3-VL (llama.cpp)',
-                        'answer': 'blocks', 'prompt': None, 'parameter_set': 'paddleocr-vl-qwen/10', 'repair': True,
-                        'second': True},
+                        'answer': 'blocks', 'prompt': None, 'parameter_set': 'paddleocr-vl-qwen/10',
+                        'assembly': 6},
     # lever 6 (28 Nov): GLM-4.5V in Qwen's place as the second stage, on the same regions with the same prompts
     'paddleocr-vl-v8': {'cell': 'LAB-PADDLE-V8-MP', 'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V (llama.cpp)',
-                        'answer': 'blocks', 'prompt': None, 'parameter_set': 'paddleocr-vl-glm45v/1', 'repair': True,
-                        'second': True},
+                        'answer': 'blocks', 'prompt': None, 'parameter_set': 'paddleocr-vl-glm45v/1',
+                        'assembly': 6},
     # the second stage's next iterations (28 Nov evening): GLM-4.5V without thinking (V9) and with thinking and a larger
     # budget (V10); Qwen3.8-27B in 8 bit without thinking (V11) and with it (V12)
     **{f'paddleocr-vl-v{number}': {'cell': f'LAB-PADDLE-V{number}-MP', 'answer': 'blocks', 'prompt': None,
                                    'adapter': f'PaddleOCR 3.7 pipeline v1.6, then {reader} (llama.cpp)',
-                                   'parameter_set': version, 'repair': True, 'second': True}
+                                   'parameter_set': version, 'assembly': 6}
        for number, reader, version in ((9, 'GLM-4.5V', 'paddleocr-vl-glm45v/2'), (10, 'GLM-4.5V', 'paddleocr-vl-glm45v/3'),
                                        (11, 'Qwen3.8-27B', 'paddleocr-vl-qwen38/1'), (12, 'Qwen3.8-27B', 'paddleocr-vl-qwen38/2'))},
     # iteration 4 (28 Nov): V9 with the layout stage's faults mended (`laid_out`): its order, a line no region covered and
     # two regions over the same lines read by GLM-4.5V (V13); and every table read again by it as HTML (V14)
     **{f'paddleocr-vl-v{number}': {'cell': f'LAB-PADDLE-V{number}-MP', 'answer': 'blocks', 'prompt': None,
                                    'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V (llama.cpp)',
-                                   'parameter_set': version, 'repair': True, 'second': True, 'layout': True}
+                                   'parameter_set': version, 'assembly': 7}
        for number, version in ((13, 'paddleocr-vl-glm45v/4'), (14, 'paddleocr-vl-glm45v/5'))},
     # 65.a (28 Nov): V14's blocks with the formulas' form mended as gold showed it (assembly /8)
     'paddleocr-vl-v15': {'cell': 'LAB-PADDLE-V15-MP', 'answer': 'blocks', 'prompt': None, 'folder': 'paddleocr-vl-v14',
                          'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V (llama.cpp)',
-                         'parameter_set': 'paddleocr-vl-glm45v/6', 'repair': True, 'second': True, 'layout': True,
-                         'formulas': True},
+                         'parameter_set': 'paddleocr-vl-glm45v/6', 'assembly': 8},
+    # 66.a (28 Nov): V15 with code written as code: an `algorithm` region, a line after a console prompt, and the short
+    # output lines after code (assembly /9)
+    'paddleocr-vl-v16': {'cell': 'LAB-PADDLE-V16-MP', 'answer': 'blocks', 'prompt': None, 'folder': 'paddleocr-vl-v14',
+                         'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V (llama.cpp)',
+                         'parameter_set': 'paddleocr-vl-glm45v/7', 'assembly': 9},
 }
 STOP_REASONS = {'stop': 'end_turn', 'length': 'max_tokens', None: 'end_turn'}
 BOX = re.compile(r'bbox="(\d+) (\d+) (\d+) (\d+)"')
@@ -215,10 +219,9 @@ BLOCKS_CONVERTER = 'paddle-blocks-to-page1/2'  # /1 on 28 Nov: equation numbers 
 # second reader read again as HTML (`second_html`). /8 (65.a) also mends the formulas' form, each fault found against gold:
 # a derivation the layout stage cut into one region per line joined into one aligned block (`_joined_lines`), as page/1
 # asks; an equation number read as a power of an amount taken out as the label (`AMOUNT_POWER`); money around math in
-# prose kept as money (`MONEY_PAIR`). Keyed (repair, second, layout, formulas).
-ASSEMBLIES = {(False, False, False, False): 'paddle-blocks-to-page1/2', (True, False, False, False): 'paddle-blocks-to-page1/5',
-              (True, True, False, False): 'paddle-blocks-to-page1/6', (True, True, True, False): 'paddle-blocks-to-page1/7',
-              (True, True, True, True): 'paddle-blocks-to-page1/8'}
+# prose kept as money (`MONEY_PAIR`). /9 (66.a) writes code as code (`_code_kinds`). Each assembly does all that the
+# ones before it do; a model names its number (`assembly` in MODELS), 2 when it names none.
+ASSEMBLIES = {number: f'paddle-blocks-to-page1/{number}' for number in (2, 5, 6, 7, 8, 9)}
 # The layout model's labels as page/1 classes. Read as text: every label the vendor reads with "OCR:". A label not listed
 # becomes `other`, its label said in why=, so nothing is dropped unseen.
 PROSE_LABELS = {'text', 'content', 'abstract', 'reference', 'reference_content', 'algorithm', 'vertical_text', 'aside_text',
@@ -354,8 +357,34 @@ def _joined_lines(blocks: list[dict], labels: dict[int, str], second: bool, coun
     return out
 
 
-def blocks_page(result: dict, page: dict, repair: bool = False, second: bool = False,
-                layout: bool = False, formulas: bool = False) -> tuple[str, dict]:
+# /9 (66.a): PP-DocLayoutV3 has no label for code. It calls some program lines `algorithm` and others `text` (finance
+# p. 446: "> predict(model, a)"), and both became paragraphs, one line each, their spacing collapsed. Code is told by the
+# label, by a console prompt at the start of a one-line region, or as a short output line right after code at its left
+# edge; its kind as the default reader writes it: repl after a prompt, console for output, listing otherwise.
+PROMPT = re.compile(r'^(?:>{1,3}|\$|In \[\d*\]:)\s')
+ONE_LINE = 0.025  # a region no taller than this share of the page is one printed line (OpenStax: 33 px of 2,184)
+OUTPUT_WORDS = 4  # an output line after code has at most this many words and ends no sentence
+
+
+def _code_kinds(blocks: list[dict], height: int) -> dict[int, str]:
+    """Which blocks are code, by id, and their kind (assembly /9)."""
+    kinds: dict[int, str] = {}
+    last = None
+    for block in blocks:
+        text = ((block.get('second_text') or block.get('raw') or '')).strip()
+        one_line = block['box'][3] - block['box'][1] <= ONE_LINE * height and '\n' not in text
+        prompt = bool(PROMPT.match(text))
+        after_code = last is not None and id(last) in kinds
+        if block['label'] == 'algorithm' or (block['label'] in PROSE_LABELS and one_line and prompt):
+            kinds[id(block)] = 'repl' if prompt else ('console' if after_code else 'listing')
+        elif (block['label'] in PROSE_LABELS and one_line and after_code and abs(block['box'][0] - last['box'][0]) <= 12
+              and 0 < len(text.split()) <= OUTPUT_WORDS and not text.endswith('.')):
+            kinds[id(block)] = 'console'
+        last = block
+    return kinds
+
+
+def blocks_page(result: dict, page: dict, assembly: int = 2) -> tuple[str, dict]:
     """A document pipeline's blocks, in its reading order, as a page/1 file (`BLOCKS_CONVERTER`): each block's raw model
     output, its box as the layout model drew it, its label as a page/1 class. An equation number joins the formula just
     before it in reading order where the two share a row, as the vendor's own pipeline joins them; only where that one
@@ -363,9 +392,13 @@ def blocks_page(result: dict, page: dict, repair: bool = False, second: bool = F
     close one above the other, bound (6) to the formula printed as (10), carta-conversano p. 5). As label= without
     brackets; a \\tag{…} inside a formula's LaTeX is taken out the same way. A caption names the float nearest above or
     below it; the page's number becomes the printed label. A table is its raw OTSL answer made HTML by the vendor's own
-    converter, never the pipeline's HTML, which lost its `$` first. `repair`, `second` and `layout` are the optimisation's
-    assemblies (`ASSEMBLIES`): the form mended, a second reader's descriptions and formulas taken in, and the layout
-    stage's faults mended with the regions and tables the second reader read again (`laid_out`)."""
+    converter, never the pipeline's HTML, which lost its `$` first. `assembly` names the optimisation's assembly
+    (`ASSEMBLIES`): from /5 the form mended, from /6 a second reader's descriptions and formulas taken in, from /7 the
+    layout stage's faults mended with the regions and tables the second reader read again (`laid_out`), from /8 the
+    formulas' form, from /9 code written as code."""
+    if assembly not in ASSEMBLIES:
+        raise ValueError(f'no assembly /{assembly}: {sorted(ASSEMBLIES)}')
+    repair, second, layout, formulas, code = (assembly >= floor for floor in (5, 6, 7, 8, 9))
     width, height = page['width'], page['height']
     counts = Counter()
     blocks = [block for block in result['blocks'] if (block.get('raw') or '').strip() or block['label'] in FLOAT_LABELS
@@ -390,7 +423,8 @@ def blocks_page(result: dict, page: dict, repair: bool = False, second: bool = F
             bound.add(id(number))
     if formulas:  # the bound numbers left out first: one may stand between two lines of its derivation
         blocks = _joined_lines([block for block in blocks if id(block) not in bound], labels, second, counts)
-    floats =[block for block in blocks if block['label'] in FLOAT_LABELS or block['label'] == 'table']
+    kinds = _code_kinds([block for block in blocks if id(block) not in bound], height) if code else {}
+    floats = [block for block in blocks if block['label'] in FLOAT_LABELS or block['label'] == 'table']
     printed, position, out = None, 'none', []
     written = []
     for block in blocks:
@@ -417,6 +451,9 @@ def blocks_page(result: dict, page: dict, repair: bool = False, second: bool = F
                 printed, position = raw, 'header' if block['box'][1] < height / 2 else 'footer'
         elif label in HEADING_LABELS:
             cls, body = 'heading', re.sub(r'^#+\s*', '', ' '.join(raw.split()))
+        elif id(block) in kinds:  # code, its lines and spacing as read (/9)
+            cls, body = 'code', '\n'.join(line.rstrip() for line in raw.split('\n')).strip('\n')
+            attrs.append(f'kind={kinds[id(block)]}')
         elif label in PROSE_LABELS:
             cls, body = 'paragraph', ' '.join(raw.split())
         elif label in FORMULA_LABELS:
@@ -474,13 +511,13 @@ def blocks_page(result: dict, page: dict, repair: bool = False, second: bool = F
     front = ['---', 'contract: page/1', f"work: {page['work']}", f"pdf_page: {page['pdf_page']}",
              f'image_size: "{width}x{height}"', f'printed_label: "{printed}"' if printed else 'printed_label: null',
              f'label_position: {position}', 'page_kind: body', '---', '']
-    notes = {'converter': ASSEMBLIES[(repair, second, layout, formulas)], 'boxes': "the layout model's", 'front_filled': ['page_kind'],
+    notes = {'converter': ASSEMBLIES[assembly], 'boxes': "the layout model's", 'front_filled': ['page_kind'],
              'blocks': dict(counts), 'numbers_bound': len(bound), 'layout_labels': dict(Counter(b['label'] for b in blocks)),
              # each written block's region in the pipeline's answer, so a judge's finding on a block finds its region
              'source_index': {ids[id(block)]: block.get('index') for block in written if block['label'] != '_description'},
              **({'repaired': 'the form mended: a bare $ in a formula, $…$ math in prose'} if repair else {})}
     text = '\n'.join(front) + '\n'.join(out)
-    return (form_repaired(text, money=formulas) if repair else text), notes
+    return (form_repaired(text, money=formulas, code_as_read=code) if repair else text), notes
 
 
 # ---------------------------------------------------------------- a run into the store
@@ -533,8 +570,7 @@ def import_run(run: Path, store=None) -> Counter:
                 raise ValueError(f'{page_id}: the stored image is not the one the manifest names')
             answer_sha = store.put_input(raw.encode('utf-8'), suffix)
             if model['answer'] == 'blocks':
-                text, notes = blocks_page(json.loads(raw), page, model.get('repair', False), model.get('second', False),
-                                          model.get('layout', False), model.get('formulas', False))
+                text, notes = blocks_page(json.loads(raw), page, model.get('assembly', 2))
                 system_sha = user_sha = None
                 converter = notes['converter']
             elif model['answer'] == 'page1':
@@ -655,10 +691,11 @@ def _math_pair(match: re.Match) -> str:
     return match.group(0)
 
 
-def form_repaired(text: str, money: bool = False) -> str:
+def form_repaired(text: str, money: bool = False, code_as_read: bool = False) -> str:
     """A reading with the two form faults a local model makes most mended, for a score counted apart from the raw one
     (the review's I7, 28 Nov): a bare `$` inside a formula becomes `\\$`, and `$…$` math in any other block becomes
-    `\\( \\)`, as the page/1 validator's own pattern finds it. Nothing else is touched, and the stored reading stays as read."""
+    `\\( \\)`, as the page/1 validator's own pattern finds it. Nothing else is touched, and the stored reading stays as read.
+    `money` keeps money around math as money (/8); `code_as_read` leaves a code block's dollars alone (/9: R's `model$x`)."""
     lines, cls, fence = [], None, None
     for line in text.split('\n'):
         opener = OPENER.match(line)
@@ -668,6 +705,8 @@ def form_repaired(text: str, money: bool = False) -> str:
             cls = fence = None
         elif cls == 'formula':
             line = BARE_DOLLAR_IN_MATH.sub(r'\\$', line)
+        elif cls == 'code' and code_as_read:
+            pass
         elif cls is not None:
             line = DOLLAR_PAIR.sub(_math_pair, MONEY_PAIR.sub(_money_pair, line) if money else line)
         lines.append(line)

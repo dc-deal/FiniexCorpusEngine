@@ -1,6 +1,8 @@
 """A document pipeline's blocks into page/1 (decision 51, 28 Nov): real boxes, an equation number bound to the formula whose
 row it shares, the page's number as the printed label, a table from its raw answer, never the pipeline's rewritten HTML."""
 
+import pytest
+
 from backend.conversion.contract.page_contract import Expected, parse
 from backend.conversion.reading import local_reader
 
@@ -87,7 +89,7 @@ def test_the_repair_pairs_dollars_from_the_left_and_leaves_money_and_written_mat
 
 
 def _bodies(result, layout=True):
-    text, notes = local_reader.blocks_page(result, PAGE, True, True, layout)
+    text, notes = local_reader.blocks_page(result, PAGE, 7 if layout else 6)
     return [one.body for one in parse(text, 'markdown').blocks], notes
 
 
@@ -138,11 +140,11 @@ def test_a_table_read_again_as_html_replaces_the_first_readers_and_loses_its_fen
     tabled = {'blocks': [block('table', [100, 400, 900, 600], '<fcel>a<nl>', index=1,
                                html_from_raw='<table><tr><td>a b</td></tr></table>',
                                second_html='```html\n<table><tr><td>a</td></tr><tr><td>b</td></tr></table>\n```')]}
-    text, notes = local_reader.blocks_page(tabled, PAGE, True, True, True)
+    text, notes = local_reader.blocks_page(tabled, PAGE, 7)
     table = next(one for one in parse(text, 'markdown').blocks if one.cls == 'table')
     assert [[cell.text for cell in row] for row in table.rows] == [['a'], ['b']] and notes['blocks']['table read again'] == 1
     broken = {'blocks': [{**tabled['blocks'][0], 'second_html': 'I cannot read this table.'}]}
-    text, _ = local_reader.blocks_page(broken, PAGE, True, True, True)
+    text, _ = local_reader.blocks_page(broken, PAGE, 7)
     assert '<td>a b</td>' in text  # an answer that is no table leaves the first reader's
 
 
@@ -150,16 +152,16 @@ def test_a_cells_written_line_break_becomes_br_outside_math_only():
     # finance p. 393: OTSL kept "Column 1\nx" as two characters; inside math \neq is a command and stays
     cell = '<table><tr><td>Column 1\\nx</td><td>Column 2\\n\\((x \\neq \\nu)\\)</td></tr></table>'
     text, notes = local_reader.blocks_page({'blocks': [block('table', [100, 400, 900, 600], '<fcel>', html_from_raw=cell)]},
-                                           PAGE, True, True, True)
+                                           PAGE, 7)
     table = next(one for one in parse(text, 'markdown').blocks if one.cls == 'table')
     assert '<td>Column 1<br>x</td>' in table.body and '\\((x \\neq \\nu)\\)' in table.body
     assert notes['blocks']['cell breaks mended'] == 1
     assert 'Column 1\\nx' in local_reader.blocks_page({'blocks': [block('table', [100, 400, 900, 600], '<fcel>', html_from_raw=cell)]},
-                                                      PAGE, True, True)[0]  # /6 keeps it as it was
+                                                      PAGE, 6)[0]  # /6 keeps it as it was
 
 
 def _formulas(result):
-    text, notes = local_reader.blocks_page(result, PAGE, True, True, True, True)
+    text, notes = local_reader.blocks_page(result, PAGE, 8)
     page = parse(text, 'markdown')
     assert page.valid, page.errors
     return [(one.body, one.attrs.get('label')) for one in page.blocks if one.cls == 'formula'], notes
@@ -209,6 +211,41 @@ def test_money_around_math_keeps_its_two_dollar_signs():
     assert 'you received \\(\\$5.91 \\times 10 = \\$59.10\\) in dividends, $5 and $10 stay.' in mended
     assert local_reader.form_repaired(mended, money=True) == mended
     assert 'received \\(5.91 \\times 10 = \\)59.10' in local_reader.form_repaired(prose)  # /5 to /7 as they were
+
+
+def test_code_is_told_by_label_prompt_or_as_output_after_code_and_keeps_its_lines():
+    # finance p. 445/446: PP-DocLayoutV3 calls R lines `algorithm` or `text`; each became a paragraph, spacing collapsed
+    page = {'blocks': [
+        block('text', [190, 100, 900, 130], 'The R commands will be', index=1),
+        block('text', [193, 150, 590, 183], '> a <- data.frame(SP500=6)', index=2),
+        block('text', [194, 200, 322, 231], '4.839062', index=3),
+        block('algorithm', [190, 260, 900, 340], 'Residuals:\n1   2   3\n-0.56   -0.51   -1.65', index=4),
+        block('text', [190, 360, 400, 391], 'Call:', index=5),
+        block('text', [190, 410, 900, 441], 'The output shows the slope.', index=6),
+        block('text', [190, 460, 900, 491], 'Short end', index=7),  # after prose: never code
+    ]}
+    text, notes = local_reader.blocks_page(page, PAGE, 9)
+    parsed = parse(text, 'markdown')
+    assert parsed.valid, parsed.errors
+    found = [(one.cls, one.attrs.get('kind'), one.body) for one in parsed.blocks]
+    assert found == [('paragraph', None, 'The R commands will be'), ('code', 'repl', '> a <- data.frame(SP500=6)'),
+                     ('code', 'console', '4.839062'), ('code', 'console', 'Residuals:\n1   2   3\n-0.56   -0.51   -1.65'),
+                     ('code', 'console', 'Call:'), ('paragraph', None, 'The output shows the slope.'),
+                     ('paragraph', None, 'Short end')]
+    assert notes['converter'] == 'paddle-blocks-to-page1/9'
+    assert all(one.cls != 'code' for one in parse(local_reader.blocks_page(page, PAGE, 8)[0], 'markdown').blocks)
+
+
+def test_a_code_blocks_dollars_stay_as_read():
+    shell = '::: {#b01 .code kind=repl bbox="0 0 1 1"}\n> model$coef_1 + x$a_b$\n:::\n'
+    assert local_reader.form_repaired(shell, money=True, code_as_read=True) == shell
+    assert local_reader.form_repaired(shell) != shell  # before /9 the pairing reached into code
+
+
+def test_every_assembly_number_is_known_and_an_unknown_one_refused():
+    assert sorted(local_reader.ASSEMBLIES) == [2, 5, 6, 7, 8, 9]
+    with pytest.raises(ValueError):
+        local_reader.blocks_page(RESULT, PAGE, 4)
 
 
 def test_prose_keeps_its_money_sign_and_an_unknown_label_is_kept_as_other():

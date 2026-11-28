@@ -300,6 +300,16 @@ V15: **formulas 107 of 112** (V14: 100), clean against gold 9 of 14 (7), valid 2
 **19 ok / 1 bad** (the four changed pages judged, all ok). Each rule was written for a fault gold showed on these pages;
 none is tested on others.
 
+**Code as code (66.a; V16, assembly `paddle-blocks-to-page1/9`).** The operator saw it on finance p. 446: the default
+reader writes R's lines as `code` (kind `repl`, `console`), V13 wrote each line as a paragraph, its spacing collapsed.
+The content was right, so the judge passed it, but a listing loses its lines and a Python listing its indentation.
+PP-DocLayoutV3 has no code label: it calls some R lines `algorithm`, others `text`. Code is now told by that label, by a
+console prompt at the start of a one-line region, or as a short output line right after code at its left edge; its lines
+are kept, and the form repair leaves its dollars alone. Against the default reader's code on the 20 pages: **29 of 29
+code lines as code, none extra**; only the two R pages changed, both judged ok. From here on the assembly is named by
+its number (2, 5 to 9), each doing all the ones before it do; every stored reading of /2 to /8 was built again from its
+stored answer, byte for byte the same.
+
 The night's settings are reproducible: the same server settings gave every answer byte for byte again. Any change to
 the server's numerics changes some answers, so it belongs in the parameter set. A loop stop must allow a table's
 honestly repeated rows (that page prints fifteen equal coupons); four repeats is a test, not a setting.

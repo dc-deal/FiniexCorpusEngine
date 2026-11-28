@@ -140,3 +140,8 @@ The record of how this phase came about, mistakes included.
   derivation cut into a region per line. Three rules by code (assembly /8) brought 100 to 107; the four changed pages were
   judged, all ok. Writing the money rule, a Python script passed through a shell heredoc lost its backslashes once more
   (the known trap); it was rewritten with the editor and the tests caught nothing left of it.
+- **Code as code (66.a):** the operator compared V13 with the served reading on finance p. 446 and found the R lines as
+  paragraphs. The judge had passed them, since every word was right; the class is what a quote of a listing needs. Before
+  the fifth flag the assembly became one number; every stored reading was rebuilt from its stored answer to show the
+  change moved nothing (191 of 191 the same). On the operator's word, the next step is a held-out set: new hard free
+  pages no rule was written on.
