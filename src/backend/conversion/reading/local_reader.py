@@ -233,7 +233,7 @@ BLOCKS_CONVERTER = 'paddle-blocks-to-page1/2'  # /1 on 28 Nov: equation numbers 
 # asks; an equation number read as a power of an amount taken out as the label (`AMOUNT_POWER`); money around math in
 # prose kept as money (`MONEY_PAIR`). /9 (66.a) writes code as code (`_code_kinds`). Each assembly does all that the
 # ones before it do; a model names its number (`assembly` in MODELS), 2 when it names none.
-ASSEMBLIES = {number: f'paddle-blocks-to-page1/{number}' for number in (2, 5, 6, 7, 8, 9)}
+ASSEMBLIES = {number: f'paddle-blocks-to-page1/{number}' for number in (2, 5, 6, 7, 8, 9, 10)}
 # The layout model's labels as page/1 classes. Read as text: every label the vendor reads with "OCR:". A label not listed
 # becomes `other`, its label said in why=, so nothing is dropped unseen.
 PROSE_LABELS = {'text', 'content', 'abstract', 'reference', 'reference_content', 'algorithm', 'vertical_text', 'aside_text',
@@ -396,6 +396,69 @@ def _code_kinds(blocks: list[dict], height: int) -> dict[int, str]:
     return kinds
 
 
+# /10 (67.a): code told by what it says, whatever the layout stage called it. On the held-out set /9 found 1 of 10 code
+# lines: spreadsheet formulas ("=NORM.DIST(…)") were labelled headings and display formulas and read as LaTeX, and R's
+# output ("[1] 31") a heading. A region every line of which, with the LaTeX a reader wrapped around it taken off, calls a
+# spreadsheet function is code; so is a short output line after code standing at the code's left edge or centred under
+# it, labelled prose, or a heading that holds no word (a test caught "Most Calculations" after code taken for output).
+SPREADSHEET = re.compile(r'^=\s*[A-Z][A-Z0-9.]*\(')
+TEXT_COMMAND = re.compile(r'(\\text\{[^{}]*\})')
+MATH_SPACE = re.compile(r'\\[,;:!]|\\q?quad\b')
+MATH_ESCAPE = re.compile(r'\\([_$%&#{}])')
+CODE_LABELS = PROSE_LABELS | HEADING_LABELS | FORMULA_LABELS
+WORD = re.compile(r'[A-Za-z]{3,}')  # a heading after code is output only where it holds no word: a section title holds one
+
+
+def _plain_code(text: str) -> str:
+    """A region's text as plain lines, the LaTeX a reader wrapped around code taken off: delimiters, environments,
+    \\left and \\right, alignment marks, \\text{…}; every run of spaces, \\ , ~ and spacing commands one space, and none
+    after a line's leading `=`. Spaces are kept, not dropped as LaTeX would: a second reader writes the printed space after
+    "CORREL(C3:C14,B3:B14):" as a plain one (finance p. 438)."""
+    text = _strip_display(text.strip())
+    if text.startswith('\\(') and text.endswith('\\)'):
+        text = text[2:-2]
+    text = re.sub(r'\\(?:begin|end)\{[a-z*]+\}', '', text)
+    out = []
+    for part in TEXT_COMMAND.split(text):
+        if part.startswith('\\text{'):
+            out.append(MATH_ESCAPE.sub(r'\1', part[6:-1]))
+            continue
+        part = part.replace('\\\\', '\n').replace('&', '')
+        part = re.sub(r'\\(?:left|right)\b', '', part)
+        part = MATH_SPACE.sub(' ', part.replace('\\ ', ' ').replace('~', ' '))
+        out.append(MATH_ESCAPE.sub(r'\1', part))
+    lines = (re.sub(r'^=\s+', '=', re.sub(r'[ \t]+', ' ', line).strip()) for line in ''.join(out).split('\n'))
+    return '\n'.join(line for line in lines if line)
+
+
+def _code_kinds_by_content(blocks: list[dict], height: int, second: bool) -> dict[int, tuple[str, str | None]]:
+    """Which blocks are code, by id: their kind and, where the reader wrote LaTeX, the plain lines (assembly /10). The
+    rules of /9 hold; the two above are added."""
+    kinds: dict[int, tuple[str, str | None]] = {}
+    last = None
+    for block in blocks:
+        written = ((block.get('qwen_latex') if second and block['label'] in FORMULA_LABELS else None)
+                   or block.get('second_text') or block.get('raw') or '').strip()
+        latex = block['label'] in FORMULA_LABELS or written.startswith(('\\(', '\\[', '$'))
+        plain = _plain_code(written) if latex else written
+        one_line = block['box'][3] - block['box'][1] <= ONE_LINE * height and '\n' not in plain
+        prompt = bool(PROMPT.match(plain))
+        after_code = last is not None and id(last) in kinds
+        lines = [line for line in plain.split('\n') if line.strip()]
+        beside = after_code and (abs(block['box'][0] - last['box'][0]) <= 12
+                                 or abs((block['box'][0] + block['box'][2]) - (last['box'][0] + last['box'][2])) <= 24)
+        if block['label'] == 'algorithm' or (block['label'] in PROSE_LABELS | HEADING_LABELS and one_line and prompt):
+            kinds[id(block)] = ('repl' if prompt else ('console' if after_code else 'listing'), plain if latex else None)
+        elif block['label'] in CODE_LABELS and lines and all(SPREADSHEET.match(line) for line in lines):
+            kinds[id(block)] = ('console', plain)
+        elif (one_line and beside and 0 < len(plain.split()) <= OUTPUT_WORDS and not plain.endswith('.')
+              and (block['label'] in PROSE_LABELS
+                   or block['label'] in HEADING_LABELS and not WORD.search(plain))):  # "[1] 31", never "Most Calculations"
+            kinds[id(block)] = ('console', plain if latex else None)
+        last = block
+    return kinds
+
+
 def blocks_page(result: dict, page: dict, assembly: int = 2) -> tuple[str, dict]:
     """A document pipeline's blocks, in its reading order, as a page/1 file (`BLOCKS_CONVERTER`): each block's raw model
     output, its box as the layout model drew it, its label as a page/1 class. An equation number joins the formula just
@@ -410,7 +473,7 @@ def blocks_page(result: dict, page: dict, assembly: int = 2) -> tuple[str, dict]
     formulas' form, from /9 code written as code."""
     if assembly not in ASSEMBLIES:
         raise ValueError(f'no assembly /{assembly}: {sorted(ASSEMBLIES)}')
-    repair, second, layout, formulas, code = (assembly >= floor for floor in (5, 6, 7, 8, 9))
+    repair, second, layout, formulas, code, by_content = (assembly >= floor for floor in (5, 6, 7, 8, 9, 10))
     width, height = page['width'], page['height']
     counts = Counter()
     blocks = [block for block in result['blocks'] if (block.get('raw') or '').strip() or block['label'] in FLOAT_LABELS
@@ -435,7 +498,9 @@ def blocks_page(result: dict, page: dict, assembly: int = 2) -> tuple[str, dict]
             bound.add(id(number))
     if formulas:  # the bound numbers left out first: one may stand between two lines of its derivation
         blocks = _joined_lines([block for block in blocks if id(block) not in bound], labels, second, counts)
-    kinds = _code_kinds([block for block in blocks if id(block) not in bound], height) if code else {}
+    unbound = [block for block in blocks if id(block) not in bound]
+    kinds = (_code_kinds_by_content(unbound, height, second) if by_content
+             else {key: (kind, None) for key, kind in _code_kinds(unbound, height).items()} if code else {})
     floats = [block for block in blocks if block['label'] in FLOAT_LABELS or block['label'] == 'table']
     printed, position, out = None, 'none', []
     written = []
@@ -461,11 +526,12 @@ def blocks_page(result: dict, page: dict, assembly: int = 2) -> tuple[str, dict]
             cls = FURNITURE[label]
             if label == 'number':
                 printed, position = raw, 'header' if block['box'][1] < height / 2 else 'footer'
+        elif id(block) in kinds:  # code, its lines and spacing as read (/9), or as plain lines from LaTeX (/10)
+            kind, plain = kinds[id(block)]
+            cls, body = 'code', plain if plain is not None else '\n'.join(line.rstrip() for line in raw.split('\n')).strip('\n')
+            attrs.append(f'kind={kind}')
         elif label in HEADING_LABELS:
             cls, body = 'heading', re.sub(r'^#+\s*', '', ' '.join(raw.split()))
-        elif id(block) in kinds:  # code, its lines and spacing as read (/9)
-            cls, body = 'code', '\n'.join(line.rstrip() for line in raw.split('\n')).strip('\n')
-            attrs.append(f'kind={kinds[id(block)]}')
         elif label in PROSE_LABELS:
             cls, body = 'paragraph', ' '.join(raw.split())
         elif label in FORMULA_LABELS:

@@ -236,6 +236,43 @@ def test_code_is_told_by_label_prompt_or_as_output_after_code_and_keeps_its_line
     assert all(one.cls != 'code' for one in parse(local_reader.blocks_page(page, PAGE, 8)[0], 'markdown').blocks)
 
 
+def test_code_by_content_finds_spreadsheet_formulas_and_output_whatever_their_label():
+    # held-out finance p. 401/412/438: a spreadsheet formula labelled a heading or a display formula and read as LaTeX,
+    # R's output labelled a heading, a result centred under its formula
+    page = {'blocks': [
+        block('paragraph_title', [508, 100, 1175, 134], '=NORM.DIST(XVALUE, MEAN, STANDARD_DEV, TRUE)', index=1),
+        block('text', [190, 150, 900, 220], 'For example, the mean salary is $60,000.', index=2),
+        block('display_formula', [567, 240, 1116, 273], '\\[=NORM.DIST(55000,\\ 60000,\\ 7500,\\ TRUE)\\]', index=3),
+        block('text', [725, 290, 962, 323], 'Result: 0.25249', index=4),
+        block('display_formula', [619, 340, 1067, 440],
+              '\\[\\begin{aligned}=CORREL\\left(C3:C14,B3:B14\\right):\\ 0.947\\\\=&SLOPE(C3:C14,B3:B14): 0.113\\end{aligned}\\]', index=5),
+        block('algorithm', [192, 460, 323, 491], '> 10+3*7', index=6),
+        block('paragraph_title', [197, 510, 293, 544], '[1] 31', index=7),
+        block('paragraph_title', [190, 600, 700, 634], 'Most Calculations', index=8),  # after code but no output: a heading
+        block('display_formula', [300, 700, 700, 740], '\\[x = y + 1\\]', index=9),
+    ]}
+    big = {'work': 'w', 'pdf_page': 3, 'width': 1688, 'height': 2184}
+    text, notes = local_reader.blocks_page(page, big, 10)
+    parsed = parse(text, 'markdown')
+    assert parsed.valid, parsed.errors
+    found = [(one.cls, one.attrs.get('kind'), one.body) for one in parsed.blocks]
+    assert found[0] == ('code', 'console', '=NORM.DIST(XVALUE, MEAN, STANDARD_DEV, TRUE)')
+    assert found[1][0] == 'paragraph'
+    assert found[2] == ('code', 'console', '=NORM.DIST(55000, 60000, 7500, TRUE)')
+    assert found[3] == ('code', 'console', 'Result: 0.25249')
+    assert found[4] == ('code', 'console', '=CORREL(C3:C14,B3:B14): 0.947\n=SLOPE(C3:C14,B3:B14): 0.113')
+    assert found[5] == ('code', 'repl', '> 10+3*7') and found[6] == ('code', 'console', '[1] 31')
+    assert found[7] == ('heading', None, 'Most Calculations') and found[8][0] == 'formula'
+    assert notes['converter'] == 'paddle-blocks-to-page1/10'
+    assert [one.cls for one in parse(local_reader.blocks_page(page, big, 9)[0], 'markdown').blocks].count('code') == 1
+
+
+def test_plain_code_takes_latex_off_and_keeps_printed_spaces():
+    assert local_reader._plain_code('\\(= \\text{NORM.DIST(XVALUE, MEAN, STANDARD\\_DEV, TRUE)}\\)') == \
+        '=NORM.DIST(XVALUE, MEAN, STANDARD_DEV, TRUE)'
+    assert local_reader._plain_code('= \\text{SLOPE}(C3:C14,B3:B14): 0.113') == '=SLOPE(C3:C14,B3:B14): 0.113'
+
+
 def test_a_code_blocks_dollars_stay_as_read():
     shell = '::: {#b01 .code kind=repl bbox="0 0 1 1"}\n> model$coef_1 + x$a_b$\n:::\n'
     assert local_reader.form_repaired(shell, money=True, code_as_read=True) == shell
@@ -243,7 +280,7 @@ def test_a_code_blocks_dollars_stay_as_read():
 
 
 def test_every_assembly_number_is_known_and_an_unknown_one_refused():
-    assert sorted(local_reader.ASSEMBLIES) == [2, 5, 6, 7, 8, 9]
+    assert sorted(local_reader.ASSEMBLIES) == [2, 5, 6, 7, 8, 9, 10]
     with pytest.raises(ValueError):
         local_reader.blocks_page(RESULT, PAGE, 4)
 
