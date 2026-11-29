@@ -363,6 +363,38 @@ on and on new ones alike; the deterministic repairs and the second readers for g
 both sets to 19 or 20. The loop that gets there needs a judge on every page first, which a local reader does not
 replace: on these 40 pages the judge, not the reader, was the cost.
 
+**The code rule's second version, and held-out set B (67.a, 29 Nov).** Set A, now spent, served as training: code told
+by what it says, whatever the layout stage called it (a region every line of which calls a spreadsheet function, the
+LaTeX a reader wrapped around it taken off; a short output line after code, centred under it as well; a heading only
+where it holds no word, since a test caught a section title after code taken for output). Assembly /10, frozen in
+f02556f; then set B was chosen by its own rule, 8 of its 20 pages for code (`reading/heldout_pages_b.json`):
+
+| code lines against the served reading | /9 | /10 |
+|---|---|---|
+| mini pilot (the rule's first ground) | 29 of 29 | 29 of 29 |
+| set A (training for /10) | 1 of 10 | 8 of 10 |
+| **set B (held out for /10)** | 0 of 10 | **3 of 10** |
+
+One more was found but misread by the first reader ("θ" for "0"). The misses on set B are mostly this book's print: a
+space before the bracket ("=NPER (rate…"), a prompt without a space and wrapped (">plot(…"). A third version for those
+would be fitted to set B, and the free corpus holds few code pages left to test it on. Set B elsewhere: valid 17 → 20 of
+20 (the cell breaks), and the judge 14 ok, 6 bad at first; its 6 are the first reader's misreadings ("($15,000.00)" as
+"(S15,000.00)", "9,367.7" as "9.367", IRR as "RVR").
+
+The flagged regions read again (HB2) brought set B to **17 ok, 3 bad**. On the way a fault of ours showed: a derivation
+joined from several regions (assembly /8) named only its first region, so a finding on its third line had the first
+read again (finance p. 219). The joined block now names every region (`joined_regions` in the conversion notes, the
+reading's text unchanged), and the flagged regions are read from there; with the other three lines read, p. 219 passed.
+The three left: a printed "¿30%" read as "¡30%" by both readers (deep walk-forward p. 10, a paper font's own glyphs); a
+note and a tooltip left out (finance p. 213, the first judge had not named them); an Excel sheet whose cell references
+the second judge doubted on small print (finance p. 501).
+
+| | first stage | after the flagged regions |
+|---|---|---|
+| mini pilot (the rules' ground) | 12 ok of 20 (V2) | **20** (V17) |
+| set A (held out, 28 Nov) | 12 | **19** |
+| set B (held out, 29 Nov) | 14 | **17** |
+
 The night's settings are reproducible: the same server settings gave every answer byte for byte again. Any change to
 the server's numerics changes some answers, so it belongs in the parameter set. A loop stop must allow a table's
 honestly repeated rows (that page prints fifteen equal coupons); four repeats is a test, not a setting.

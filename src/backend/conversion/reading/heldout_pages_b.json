@@ -1,0 +1,178 @@
+{
+ "about": "Held-out set B of 29 Nov 2026: 20 free pages chosen by a fixed rule (select_pages_b.py) before any was read, none of the mini pilot's or set A's, 8 of them for code; their served readings, judged ok, are the reference.",
+ "work_cards": {
+  "openstax-finance-2e": "A finance textbook in English, one column, nearly every page page_kind body, the printed page number and a running head at the top. A displayed equation has its number at the right margin, as 6.3; 'Figure 6.3' and 'Table 13.10' captions sit below their float, also where the 'figure' is a table printed as an image. Boxes are coloured panels titled THINK IT THROUGH, LINK TO LEARNING or CONCEPTS IN PRACTICE (kind feature), and footnotes are numbered from 1 in each chapter.",
+  "openstax-accounting": "An accounting textbook in English, one column, nearly every page page_kind body, the printed page number and a running head at the top. 'Figure 2.1' and 'Table 4.2' labels sit below their float, a table may also have an unlabelled title above it, some tables are printed as images (raster=1) and exercise tables with empty cells are template=1. Boxes are coloured panels titled THINK IT THROUGH, YOUR TURN, CONCEPTS IN PRACTICE, LINK TO LEARNING, ETHICAL CONSIDERATIONS, IFRS CONNECTION or CONTINUING APPLICATION (kind feature), and footnotes are numbered from 1 in each chapter.",
+  "carta-conversano-kelly-2020": "A journal article in English, set in two columns (columns: 2, read the left column to its foot, then the right), pages page_kind body, the page number in the middle of the footer and a running head of authors and short title. A displayed equation has its number in brackets at the right, as (4); its label is written without the brackets. 'TABLE 1 |' captions sit above their table and 'FIGURE 2 |' captions below their figure; there are no boxes and no footnotes.",
+  "deep-walk-forward-2025": "A preprint in English, one column, pages page_kind body, the page number centred at the foot and no running head. A displayed equation has its number in brackets at the right, as (3); its label is written without the brackets. 'Table 2:' captions sit above their table and 'Figure 2:' captions below their figure; 'Definition 1' statements run on in the text, and there are no boxes and no footnotes.",
+  "fed-sr-11-7": "A supervisory guidance document in English, one column, pages page_kind body, the page number centred at the foot and a running head 'SR Letter 11-7 Attachment' at the top right. Section headings are numbered with Roman numerals and set in capitals, and footnotes sit at the foot of the page below a short rule.",
+  "fed-sr-26-2": "A supervisory letter with its guidance in English, one column and double-spaced, pages page_kind body, the page number centred at the foot and no running head; the first page carries the Board's letterhead, the date and the addressees. Section headings are numbered with Roman numerals and set in capitals, and footnotes sit at the foot of the page below a short rule.",
+  "regulation-t": "A part of the Code of Federal Regulations in English, set in two columns (columns: 2, read the left column to its foot, then the right), pages page_kind body, the printed page number centred at the foot and a running head of 'Federal Reserve System' at the left and the section number, as '§220.2', at the right. Sections open with a bold number and title, defined terms are set in italics, and lettered and numbered paragraphs, as (a) and (1), run on in the text.",
+  "eu-2017-565": "An act of the Official Journal of the European Union in English, one column, pages page_kind body, a header line with the date '31.3.2017' at the left, the title 'Official Journal of the European Union' in the middle and the page reference, as 'L 87/47', at the right. Recitals are numbered (1), (2); an article opens with its number in italics, as 'Article 50', centred, its title in bold below it and the article of the directive it implements in brackets, and its paragraphs are numbered with a full stop and their points lettered, as (a). The annexes hold ruled tables of three columns, and footnotes are numbered from (1) at the foot of the page below a short rule.",
+  "reg-nms-600": "A section of the Code of Federal Regulations in English, set in two columns (columns: 2, read the left column to its foot, then the right), pages page_kind body, the printed page number centred at the foot and a running head of 'Securities and Exchange Commission' or '17 CFR Ch. II (4-1-25 Edition)' at the left and the section number, as '§ 242.600', at the right. The file holds the pages of one section, so its first and last pages begin or end with the sections beside it. Sections open with a bold number and title, defined terms are set in italics, and numbered and lettered paragraphs, as (b), (8), (i) and (A), run on in the text.",
+  "reg-nms-605": "A section of the Code of Federal Regulations in English, set in two columns (columns: 2, read the left column to its foot, then the right), pages page_kind body, the printed page number centred at the foot and a running head of 'Securities and Exchange Commission' or '17 CFR Ch. II (4-1-25 Edition)' at the left and the section number, as '§ 242.605', at the right. The file holds the pages of one section, so its first and last pages begin or end with the sections beside it. Sections open with a bold number and title, and numbered and lettered paragraphs, as (a), (1), (i) and (A), run on in the text.",
+  "reg-nms-606": "A section of the Code of Federal Regulations in English, set in two columns (columns: 2, read the left column to its foot, then the right), pages page_kind body, the printed page number centred at the foot and a running head of 'Securities and Exchange Commission' or '17 CFR Ch. II (4-1-25 Edition)' at the left and the section number, as '§ 242.606', at the right. The file holds the pages of one section, so its first and last pages begin or end with the sections beside it. Sections open with a bold number and title, and numbered and lettered paragraphs, as (a), (1), (i) and (A), run on in the text."
+ },
+ "pages": [
+  {
+   "work": "openstax-finance-2e",
+   "file": "openstax_principles_of_finance_2e.pdf",
+   "pdf_page": 416,
+   "gold": false,
+   "class_note": "held out (set B) for code: formulas 0, cells 0, code lines 2, figures 1 (counted in the served reading)",
+   "expected_output_tokens": 3000
+  },
+  {
+   "work": "openstax-finance-2e",
+   "file": "openstax_principles_of_finance_2e.pdf",
+   "pdf_page": 439,
+   "gold": false,
+   "class_note": "held out (set B) for code: formulas 0, cells 70, code lines 2, figures 1 (counted in the served reading)",
+   "expected_output_tokens": 3000
+  },
+  {
+   "work": "openstax-finance-2e",
+   "file": "openstax_principles_of_finance_2e.pdf",
+   "pdf_page": 213,
+   "gold": false,
+   "class_note": "held out (set B) for code: formulas 8, cells 0, code lines 1, figures 1 (counted in the served reading)",
+   "expected_output_tokens": 3000
+  },
+  {
+   "work": "openstax-finance-2e",
+   "file": "openstax_principles_of_finance_2e.pdf",
+   "pdf_page": 217,
+   "gold": false,
+   "class_note": "held out (set B) for code: formulas 0, cells 0, code lines 1, figures 1 (counted in the served reading)",
+   "expected_output_tokens": 3000
+  },
+  {
+   "work": "openstax-finance-2e",
+   "file": "openstax_principles_of_finance_2e.pdf",
+   "pdf_page": 219,
+   "gold": false,
+   "class_note": "held out (set B) for code: formulas 2, cells 0, code lines 1, figures 0 (counted in the served reading)",
+   "expected_output_tokens": 3000
+  },
+  {
+   "work": "openstax-finance-2e",
+   "file": "openstax_principles_of_finance_2e.pdf",
+   "pdf_page": 222,
+   "gold": false,
+   "class_note": "held out (set B) for code: formulas 0, cells 0, code lines 1, figures 1 (counted in the served reading)",
+   "expected_output_tokens": 3000
+  },
+  {
+   "work": "openstax-finance-2e",
+   "file": "openstax_principles_of_finance_2e.pdf",
+   "pdf_page": 260,
+   "gold": false,
+   "class_note": "held out (set B) for code: formulas 0, cells 57, code lines 1, figures 0 (counted in the served reading)",
+   "expected_output_tokens": 3000
+  },
+  {
+   "work": "openstax-finance-2e",
+   "file": "openstax_principles_of_finance_2e.pdf",
+   "pdf_page": 262,
+   "gold": false,
+   "class_note": "held out (set B) for code: formulas 0, cells 100, code lines 1, figures 0 (counted in the served reading)",
+   "expected_output_tokens": 3000
+  },
+  {
+   "work": "openstax-finance-2e",
+   "file": "openstax_principles_of_finance_2e.pdf",
+   "pdf_page": 436,
+   "gold": false,
+   "class_note": "held out (set B) for formulas: formulas 20, cells 49, code lines 0, figures 0 (counted in the served reading)",
+   "expected_output_tokens": 3000
+  },
+  {
+   "work": "openstax-finance-2e",
+   "file": "openstax_principles_of_finance_2e.pdf",
+   "pdf_page": 429,
+   "gold": false,
+   "class_note": "held out (set B) for formulas: formulas 19, cells 0, code lines 0, figures 0 (counted in the served reading)",
+   "expected_output_tokens": 3000
+  },
+  {
+   "work": "openstax-finance-2e",
+   "file": "openstax_principles_of_finance_2e.pdf",
+   "pdf_page": 392,
+   "gold": false,
+   "class_note": "held out (set B) for formulas: formulas 18, cells 0, code lines 0, figures 0 (counted in the served reading)",
+   "expected_output_tokens": 3000
+  },
+  {
+   "work": "openstax-finance-2e",
+   "file": "openstax_principles_of_finance_2e.pdf",
+   "pdf_page": 398,
+   "gold": false,
+   "class_note": "held out (set B) for formulas: formulas 18, cells 0, code lines 0, figures 0 (counted in the served reading)",
+   "expected_output_tokens": 3000
+  },
+  {
+   "work": "openstax-finance-2e",
+   "file": "openstax_principles_of_finance_2e.pdf",
+   "pdf_page": 501,
+   "gold": false,
+   "class_note": "held out (set B) for cells: formulas 0, cells 272, code lines 0, figures 0 (counted in the served reading)",
+   "expected_output_tokens": 3000
+  },
+  {
+   "work": "openstax-finance-2e",
+   "file": "openstax_principles_of_finance_2e.pdf",
+   "pdf_page": 339,
+   "gold": false,
+   "class_note": "held out (set B) for cells: formulas 4, cells 268, code lines 0, figures 0 (counted in the served reading)",
+   "expected_output_tokens": 3000
+  },
+  {
+   "work": "openstax-accounting",
+   "file": "openstax_principles_of_accounting_v1.pdf",
+   "pdf_page": 239,
+   "gold": false,
+   "class_note": "held out (set B) for cells: formulas 0, cells 261, code lines 0, figures 0 (counted in the served reading)",
+   "expected_output_tokens": 3000
+  },
+  {
+   "work": "openstax-accounting",
+   "file": "openstax_principles_of_accounting_v1.pdf",
+   "pdf_page": 249,
+   "gold": false,
+   "class_note": "held out (set B) for cells: formulas 0, cells 261, code lines 0, figures 0 (counted in the served reading)",
+   "expected_output_tokens": 3000
+  },
+  {
+   "work": "carta-conversano-kelly-2020",
+   "file": "carta_conversano_kelly_criterion_2020.pdf",
+   "pdf_page": 8,
+   "gold": false,
+   "class_note": "held out (set B) for formulas: formulas 12, cells 55, code lines 0, figures 0 (counted in the served reading)",
+   "expected_output_tokens": 3000
+  },
+  {
+   "work": "deep-walk-forward-2025",
+   "file": "deep_walk_forward_validation_2025.pdf",
+   "pdf_page": 10,
+   "gold": false,
+   "class_note": "held out (set B) for formulas: formulas 12, cells 0, code lines 0, figures 0 (counted in the served reading)",
+   "expected_output_tokens": 3000
+  },
+  {
+   "work": "openstax-accounting",
+   "file": "openstax_principles_of_accounting_v1.pdf",
+   "pdf_page": 154,
+   "gold": false,
+   "class_note": "held out (set B) for figures: formulas 0, cells 18, code lines 0, figures 4 (counted in the served reading)",
+   "expected_output_tokens": 3000
+  },
+  {
+   "work": "openstax-accounting",
+   "file": "openstax_principles_of_accounting_v1.pdf",
+   "pdf_page": 155,
+   "gold": false,
+   "class_note": "held out (set B) for figures: formulas 0, cells 18, code lines 0, figures 4 (counted in the served reading)",
+   "expected_output_tokens": 3000
+  }
+ ]
+}

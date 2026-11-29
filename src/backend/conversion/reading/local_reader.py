@@ -110,6 +110,13 @@ MODELS = {
     'paddleocr-vl-ho2': {'cell': 'LAB-PADDLE-HO2', 'answer': 'blocks', 'prompt': None,
                          'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V and Qwen3.8-27B (llama.cpp)',
                          'parameter_set': 'paddleocr-vl-glm45v/10', 'assembly': 9},
+    # held-out set B (67.a, 29 Nov): as HO1 and HO2 with assembly /10, its run folder `heldout_b_2026-11-29`
+    'paddleocr-vl-hb1': {'cell': 'LAB-PADDLE-HB1', 'answer': 'blocks', 'prompt': None,
+                         'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V (llama.cpp)',
+                         'parameter_set': 'paddleocr-vl-glm45v/11', 'assembly': 10},
+    'paddleocr-vl-hb2': {'cell': 'LAB-PADDLE-HB2', 'answer': 'blocks', 'prompt': None,
+                         'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V and Qwen3.8-27B (llama.cpp)',
+                         'parameter_set': 'paddleocr-vl-glm45v/12', 'assembly': 10},
 }
 STOP_REASONS = {'stop': 'end_turn', 'length': 'max_tokens', None: 'end_turn'}
 BOX = re.compile(r'bbox="(\d+) (\d+) (\d+) (\d+)"')
@@ -357,7 +364,8 @@ def _joined_lines(blocks: list[dict], labels: dict[int, str], second: bool, coun
                 and not any('\\begin' in line for line in lines + [_formula_body(block, second)])):
             joined = {**last, 'label': 'display_formula', '_lines': lines + [_formula_body(block, second)],
                       'box': [min(last['box'][0], block['box'][0]), last['box'][1], max(last['box'][2], block['box'][2]),
-                              block['box'][3]], 'qwen_latex': None}
+                              block['box'][3]], 'qwen_latex': None,
+                      '_members': last.get('_members', [last.get('index')]) + [block.get('index')]}
             joined['raw'] = '\\begin{aligned}' + ' \\\\ '.join(joined['_lines']) + '\\end{aligned}'
             for member in (last, block):
                 if id(member) in labels:
@@ -593,6 +601,10 @@ def blocks_page(result: dict, page: dict, assembly: int = 2) -> tuple[str, dict]
              'blocks': dict(counts), 'numbers_bound': len(bound), 'layout_labels': dict(Counter(b['label'] for b in blocks)),
              # each written block's region in the pipeline's answer, so a judge's finding on a block finds its region
              'source_index': {ids[id(block)]: block.get('index') for block in written if block['label'] != '_description'},
+             # a derivation joined from several regions (/8) names them all, so a finding on it reaches the line it names
+             # (held-out set B, finance p. 219: the error stood in the third of four regions, and only the first was read again)
+             **({'joined_regions': joined} if (joined := {ids[id(block)]: block['_members'] for block in written
+                                                         if block.get('_members')}) else {}),
              **({'repaired': 'the form mended: a bare $ in a formula, $…$ math in prose'} if repair else {})}
     text = '\n'.join(front) + '\n'.join(out)
     return (form_repaired(text, money=formulas, code_as_read=code) if repair else text), notes

@@ -158,3 +158,10 @@ The record of how this phase came about, mistakes included.
 - **HO2:** the flagged regions of the held-out set read again by the chosen second readers; 7 of the 8 bad pages passed.
   The judge's prompt files were handed to two agents of four and two of ten pages, the same text with the folders split,
   since one agent for twenty pages with tables of up to 988 cells would have run out of room.
+- **Code rule v2 and set B (67.a, 29 Nov):** the rule was trained on set A and frozen before set B was chosen; a test
+  caught it taking a section heading after code for output, and an extra rule (a heading counts only without a word)
+  went in before the freeze. On set B it found 3 of 10 code lines against 8 on set A: the misses are this book's print
+  (a space before the bracket, a prompt without a space), and a third version is left until there are fresh code pages to
+  test it on. Two slips: the code rule's first draft dropped printed spaces (LaTeX ignores them, the page does not),
+  caught on set A before the freeze; and one short machine run was started before its booked window, the line in the
+  plan corrected to the true time. A fault of ours found by the judge: a joined formula named only its first region.

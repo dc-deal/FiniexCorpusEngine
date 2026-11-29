@@ -180,6 +180,7 @@ def test_a_derivation_cut_line_by_line_is_one_aligned_block_with_its_one_label()
     assert found[0] == ('\\begin{aligned}3\\text{ years: } FV = 1.12 \\\\ 10\\text{ years: } FV = 1.48 \\\\ '
                         '50\\text{ years: } FV = 7.10\\end{aligned}', '7.10')
     assert found[1] == ('a = b', None) and notes['blocks']['formula lines joined'] == 2
+    assert notes['joined_regions'] == {'b01': [1, 2, 4]}  # a finding on the joined block reaches every line's region
     assert notes['converter'] == 'paddle-blocks-to-page1/8'
 
 

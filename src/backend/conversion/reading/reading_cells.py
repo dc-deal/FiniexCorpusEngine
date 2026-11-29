@@ -26,6 +26,7 @@ MINI_PILOT = Path(__file__).resolve().parent / 'mini_pilot_pages.json'
 # the held-out set (the operator, 28 Nov 2026): 20 free pages no rule of the local readers' optimisation was written on,
 # chosen by a fixed rule before any was read (its `about` names the rule's script)
 HELDOUT = Path(__file__).resolve().parent / 'heldout_pages.json'
+HELDOUT_B = Path(__file__).resolve().parent / 'heldout_pages_b.json'  # set B (29 Nov), chosen after /10 was frozen
 PROVENANCE = data_paths.LICENSED_WORKING / 'provenance.json'
 LICENSED_ARCHIVE = data_paths.LICENSED_ARCHIVE
 FREE_ARCHIVE = data_paths.FREE_RAW
@@ -117,6 +118,10 @@ TEST_READING_CELLS = {cell.name: cell for cell in [
     # the held-out set: the optimised chain on new pages, before (HO1) and after (HO2) the judge's flagged regions are read
     # again; its readings are measured against the served ones, since these pages have no publisher gold
     *[Cell(f'LAB-PADDLE-HO{number}', 'paddleocr-vl-1.6', 'hi', 'markdown', HELDOUT, max_tokens=4096, mode=LOCAL,
+           reader_version='paddleocr-vl/pipeline') for number in (1, 2)],
+    # held-out set B (67.a, 29 Nov): the chain with the code rule's second version (assembly /10), before (HB1) and after
+    # (HB2) the judge's flagged regions are read again
+    *[Cell(f'LAB-PADDLE-HB{number}', 'paddleocr-vl-1.6', 'hi', 'markdown', HELDOUT_B, max_tokens=4096, mode=LOCAL,
            reader_version='paddleocr-vl/pipeline') for number in (1, 2)],
 ]}
 
