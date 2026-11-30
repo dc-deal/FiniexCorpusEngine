@@ -97,6 +97,8 @@ class Store:
             if child.is_symlink() or child.is_junction():
                 raise UnsafeRootError(f'{child} is a link: a store holds its own folders')
         self.root = root
+        # the knowledge base whose store this is, by its root; None for any other (a test's), which reads no pipeline database
+        self.mirror = next((name for name, known in ROOTS.items() if Path(known).resolve() == root), None)
 
     def path(self, *parts: str) -> Path:
         if parts and all(PLAIN_PART.fullmatch(part) for part in parts):

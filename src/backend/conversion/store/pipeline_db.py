@@ -153,6 +153,17 @@ CREATE TRIGGER IF NOT EXISTS reading_group_members_no_update BEFORE UPDATE ON re
     BEGIN SELECT RAISE(ABORT, 'reading_group_members is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS reading_group_members_no_delete BEFORE DELETE ON reading_group_members
     BEGIN SELECT RAISE(ABORT, 'reading_group_members is append-only'); END;
+CREATE TABLE IF NOT EXISTS test_cell_readings (
+    cell TEXT NOT NULL,
+    reading_key TEXT NOT NULL,
+    run TEXT,
+    added_at TEXT NOT NULL,
+    PRIMARY KEY (cell, reading_key)
+);
+CREATE TRIGGER IF NOT EXISTS test_cell_readings_no_update BEFORE UPDATE ON test_cell_readings
+    BEGIN SELECT RAISE(ABORT, 'test_cell_readings is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS test_cell_readings_no_delete BEFORE DELETE ON test_cell_readings
+    BEGIN SELECT RAISE(ABORT, 'test_cell_readings is append-only'); END;
 """
 GROUP_ID = re.compile(r'^[a-z0-9][a-z0-9-]{2,79}$')  # a slug: it names the group in a link and in its document's file
 # What a person may give (decision 146.a): accept, the reading is right and a finding of the judge is not; reject, the reading is
@@ -483,6 +494,31 @@ def add_to_group(knowledge_base: str, group_id: str, reading_keys: list[str], pa
         db.executemany('INSERT OR IGNORE INTO reading_group_members (group_id, reading_key, added_at) VALUES (?, ?, ?)',
                        [(group_id, key, precise_now()) for key in dict.fromkeys(reading_keys)])
         return db.total_changes - before
+
+
+def record_cell_readings(knowledge_base: str, cell: str, reading_keys: list[str], run: str | None,
+                         path: Path | None = None) -> int:
+    """The readings a test cell's import produced, whether stored now or found stored under another cell's label (review
+    56.a, F1, 30 Nov: a variant whose answers equal an earlier one's shares its keys, so selected by label alone V9 held
+    3 of its 20 pages). Append-only; a pair recorded before stays as it was. Returns how many were added."""
+    with closing(connect(knowledge_base, path)) as db, db:
+        before = db.total_changes
+        db.executemany('INSERT OR IGNORE INTO test_cell_readings (cell, reading_key, run, added_at) VALUES (?, ?, ?, ?)',
+                       [(cell, key, run, precise_now()) for key in dict.fromkeys(reading_keys)])
+        return db.total_changes - before
+
+
+def cells_of_readings(knowledge_base: str, path: Path | None = None) -> dict[str, list[str]]:
+    """Each recorded reading's test cells, in the order they were recorded; empty where the database does not exist."""
+    target = Path(path or PATHS[knowledge_base])
+    if not target.exists():
+        return {}
+    with closing(connect(knowledge_base, target)) as db:
+        rows = db.execute('SELECT reading_key, cell FROM test_cell_readings ORDER BY added_at, cell').fetchall()
+    found: dict[str, list[str]] = {}
+    for row in rows:
+        found.setdefault(row['reading_key'], []).append(row['cell'])
+    return found
 
 
 def reading_groups(knowledge_base: str, path: Path | None = None) -> list[dict]:

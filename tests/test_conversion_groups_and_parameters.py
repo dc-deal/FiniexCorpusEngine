@@ -42,6 +42,27 @@ def test_a_group_made_without_its_document_finds_it_by_its_place(tmp_path):
     assert reading_export.groups_with_documents('licensed', groups, tmp_path)[0]['document'] is None  # stays local
 
 
+def test_a_test_cell_holds_every_reading_its_import_produced_even_one_stored_under_another_label(tmp_path):
+    # review 56.a, F1: V9's answers equalled V6's on 17 pages, stored once under V6's label; V9 held 3 of its 20 pages
+    db = tmp_path / 'pipeline.sqlite'
+    assert pipeline_db.record_cell_readings('free', 'LAB-PADDLE-V6-MP', ['k1', 'k2'], 'run', path=db) == 2
+    assert pipeline_db.record_cell_readings('free', 'LAB-PADDLE-V9-MP', ['k1', 'k2', 'k3', 'k1'], 'run', path=db) == 3
+    assert pipeline_db.record_cell_readings('free', 'LAB-PADDLE-V9-MP', ['k1'], 'run', path=db) == 0  # recorded once
+    assert pipeline_db.cells_of_readings('free', path=db) == {'k1': ['LAB-PADDLE-V6-MP', 'LAB-PADDLE-V9-MP'],
+                                                              'k2': ['LAB-PADDLE-V6-MP', 'LAB-PADDLE-V9-MP'],
+                                                              'k3': ['LAB-PADDLE-V9-MP']}
+    with pipeline_db.connect('free', db) as connection, pytest.raises(sqlite3.DatabaseError):
+        connection.execute('DELETE FROM test_cell_readings')
+
+
+def test_a_store_of_no_knowledge_base_reads_no_pipeline_database(tmp_path):
+    from backend.conversion.reading import vision_batches
+    from backend.conversion.store.reading_store import Store
+    store = Store(tmp_path / 'vision')
+    assert store.mirror is None
+    assert vision_batches.readings_of(['LAB-PADDLE-V9-MP'], store) == []
+
+
 def test_no_group_is_an_empty_root(tmp_path):
     assert pipeline_db.reading_groups('free', path=tmp_path / 'none.sqlite') == []
     assert pipeline_db.groups_of_readings('free', path=tmp_path / 'none.sqlite') == {}

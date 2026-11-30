@@ -441,6 +441,10 @@ def attempts_of(store, cells: tuple[str, ...]) -> dict[tuple[str, int], list[dic
     69.a)."""
     found: dict[tuple[str, int], list[dict]] = {}
     backfill = backfilled_agent_prompts(store)
+    # every test cell whose import produced the reading, its own label first (review 56.a, F1): a variant's answer equal to
+    # an earlier one's is stored once, under the earlier cell's label
+    from backend.conversion.store import pipeline_db
+    produced = pipeline_db.cells_of_readings(store.mirror) if getattr(store, 'mirror', None) else {}
     for record in sorted(vision_batches.readings_of(cells, store), key=lambda record: record.get('stored_at') or ''):
         prototype = lab_cell_of(record)
         agent = agent_prompt_of(record, backfill)
@@ -457,7 +461,9 @@ def attempts_of(store, cells: tuple[str, ...]) -> dict[tuple[str, int], list[dic
             'stored_at': record.get('stored_at'), 'deviation': record.get('deviation'),
             'provider': record.get('provider', 'anthropic'), 'upstream': record.get('response_provider'),  # who served a 2nd reader
             'cost_usd': cost_of(record), 'format_errors': format_errors(record, store),
-            'text_sha256': record.get('text_sha256')})  # equal texts share a verdict (`with_same_text`)
+            'text_sha256': record.get('text_sha256'),  # equal texts share a verdict (`with_same_text`)
+            **({'cells': cells} if len(cells := list(dict.fromkeys([record.get('cell'), *produced.get(record['reading_key'], [])])))
+               > 1 else {})})
     return found
 
 

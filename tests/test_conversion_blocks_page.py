@@ -274,6 +274,90 @@ def test_plain_code_takes_latex_off_and_keeps_printed_spaces():
     assert local_reader._plain_code('= \\text{SLOPE}(C3:C14,B3:B14): 0.113') == '=SLOPE(C3:C14,B3:B14): 0.113'
 
 
+def test_assembly_11_mends_what_the_review_found_and_leaves_10_as_it_was():
+    big = {'work': 'w', 'pdf_page': 3, 'width': 1688, 'height': 2184}
+
+    def formulas(result, assembly):
+        return [(one.cls, one.body, one.attrs.get('label')) for one in
+                parse(local_reader.blocks_page(result, big, assembly)[0], 'markdown').blocks]
+
+    # F3: two lines each with its own number are two formulas
+    tagged = {'blocks': [block('display_formula', [300, 100, 700, 140], '\\[a=b \\tag{1}\\]', index=1),
+                         block('display_formula', [300, 150, 700, 190], '\\[c=d \\tag{2}\\]', index=2)]}
+    assert formulas(tagged, 11) == [('formula', 'a=b', '1'), ('formula', 'c=d', '2')]
+    assert len(formulas(tagged, 10)) == 1  # /10 joined them and lost (2): kept as stored
+    # F5: a derivation's line starting with "=" is no spreadsheet, and a numbered formula never code
+    line = {'blocks': [block('display_formula', [300, 100, 700, 140], '\\[= E(R_p) - R_f\\]', index=1),
+                       block('display_formula', [300, 300, 700, 340], '\\[=NPV(rate,C2:C9)\\]', index=2),
+                       block('formula_number', [1400, 305, 1460, 335], '(7.3)', index=3)]}
+    assert [item[0] for item in formulas(line, 11)] == ['formula', 'formula']
+    assert formulas(line, 11)[1][2] == '7.3'
+    assert formulas(line, 10)[0][0] == 'code'
+    # F11: a power below 1, or one not at the line's end, is the formula's own
+    root = {'blocks': [block('display_formula', [300, 100, 700, 140], '\\[\\sigma = 10,000^{0.5} = 100\\]', index=1)]}
+    assert formulas(root, 11) == [('formula', '\\sigma = 10,000^{0.5} = 100', None)]
+    # F9: a table the first reader left empty, read by the second
+    empty = {'blocks': [block('table', [100, 400, 900, 600], '', index=1, second_html='<table><tr><td>a</td></tr></table>')]}
+    assert [item[0] for item in formulas(empty, 11)] == ['table'] and formulas(empty, 10) == []
+    # F16: a number never binds to the formula of the other column
+    columns = {'blocks': [block('display_formula', [900, 100, 1600, 140], '\\[x = 1\\]', index=1),
+                          block('formula_number', [780, 105, 830, 135], '(4)', index=2),
+                          block('display_formula', [100, 300, 700, 340], '\\[y = 2\\]', index=3)]}
+    assert formulas(columns, 11)[0][2] is None and formulas(columns, 10)[0][2] == '4'
+
+
+def test_the_repair_never_pairs_dollars_across_a_sentence_or_a_cell_from_11():
+    # F4: prose is one line, so a pair could span sentences; a table row is one line, so it could span cells
+    prose = ('::: {#b01 .paragraph bbox="0 0 1 1"}\nThe cost is $5 per unit. Revenue = 10 \\times $3 here.\n:::\n'
+             '::: {#b02 .table bbox="0 0 1 1"}\n<table><tr><td>$5</td><td>x_1</td><td>$6</td></tr></table>\n:::\n'
+             '::: {#b03 .paragraph bbox="0 0 1 1"}\nthe constraint $0 \\leq f < 1$ holds\n:::\n')
+    mended = local_reader.form_repaired(prose, money=True, bounded=True)
+    assert 'The cost is $5 per unit. Revenue' in mended and '<td>$5</td><td>x_1</td><td>$6</td>' in mended
+    assert 'the constraint \\(0 \\leq f < 1\\) holds' in mended  # an inequality is no boundary
+    assert 'The cost is \\(\\$5 per unit.' in local_reader.form_repaired(prose, money=True)  # as /8 to /10 did
+
+
+def test_plain_code_keeps_an_escaped_ampersand_from_11_and_cell_breaks_spare_all_math():
+    assert local_reader._plain_code('\\[=A1\\&B1\\]', strict=True) == '=A1&B1'  # F12
+    assert local_reader._plain_code('\\[=A1\\&B1\\]') == '=A1\\B1'  # /10 as stored
+    cell = '<table><tr><td>$x \\neq y$ \\n z</td></tr></table>'  # F13
+    assert '$x \\neq y$ <br> z' in local_reader._cell_breaks(cell, strict=True)
+
+
+def test_two_zero_height_boxes_never_swap_for_ever():
+    # F15: a box of no height at the same y as another made the order mending loop endlessly
+    flat = {'blocks': [block('text', [100, 100, 600, 100], 'one', index=1), block('text', [100, 100, 600, 100], 'two', index=2)]}
+    assert [one.body for one in parse(local_reader.blocks_page(flat, PAGE, 7)[0], 'markdown').blocks] == ['one', 'two']
+
+
+@pytest.mark.readings
+def test_every_stored_local_reading_is_built_again_byte_for_byte():
+    # F17: an assembly's behaviour must never change under its number; every stored test reading of the pipeline is built
+    # again from its stored answer with the assembly its record names, and its text must hash to the record's
+    import hashlib
+    import json
+    from backend.configuration import data_paths
+    from backend.conversion.reading import reading_cells, vision_batches
+    from backend.conversion.store.reading_store import open_store
+    runs = data_paths.FREE_WORKING / 'local_readers'
+    if not runs.exists():
+        pytest.skip('no local reader runs on this machine')
+    store, manifests, built = open_store('free'), {}, 0
+    for record in vision_batches.readings_of([name for name in reading_cells.TEST_READING_CELLS if 'PADDLE-' in name], store):
+        converter = (record.get('conversion') or {}).get('converter') or ''
+        number = converter.rsplit('/', 1)[-1]
+        if not converter.startswith('paddle-blocks-to-page1/') or int(number) not in local_reader.ASSEMBLIES:
+            continue
+        if record['run'] not in manifests:
+            manifests[record['run']] = {page['id']: page for page in
+                                        json.loads((runs / record['run'] / 'gold' / 'manifest.json').read_text(encoding='utf-8'))['pages']}
+        answer = json.loads(store.get_input(record['answer_sha256'], '.json').decode('utf-8'))
+        text, _ = local_reader.blocks_page(answer, manifests[record['run']][f"{record['work']}_p{record['pdf_page']:04d}"], int(number))
+        assert hashlib.sha256(text.encode('utf-8')).hexdigest() == record['text_sha256'], (record['cell'], record['pdf_page'])
+        built += 1
+    assert built > 0
+
+
 def test_a_code_blocks_dollars_stay_as_read():
     shell = '::: {#b01 .code kind=repl bbox="0 0 1 1"}\n> model$coef_1 + x$a_b$\n:::\n'
     assert local_reader.form_repaired(shell, money=True, code_as_read=True) == shell
@@ -281,7 +365,7 @@ def test_a_code_blocks_dollars_stay_as_read():
 
 
 def test_every_assembly_number_is_known_and_an_unknown_one_refused():
-    assert sorted(local_reader.ASSEMBLIES) == [2, 5, 6, 7, 8, 9, 10]
+    assert sorted(local_reader.ASSEMBLIES) == [2, 5, 6, 7, 8, 9, 10, 11]
     with pytest.raises(ValueError):
         local_reader.blocks_page(RESULT, PAGE, 4)
 

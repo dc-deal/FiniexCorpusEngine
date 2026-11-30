@@ -313,10 +313,14 @@ def readings_of(cell_names, store: Store) -> list[dict]:
         system_sha = reader_requests.sha256_text(reader_requests.system_prompt(cell.form, cell.reader_version))
         wanted.append((cell, system_sha, {(page['file'], page['pdf_page']) for page in reading_cells.pages_for(cell)}))
     found = []
+    recorded = set()  # a test cell's readings found stored under another's label (review 56.a, F1)
+    if labelled and getattr(store, 'mirror', None):  # a test's store reads no pipeline database
+        from backend.conversion.store import pipeline_db
+        recorded = {key for key, cells in pipeline_db.cells_of_readings(store.mirror).items() if labelled & set(cells)}
     for record in store.readings():
         if record.get('kind', 'reading') != 'reading':
             continue
-        if record.get('cell') in labelled:
+        if record.get('cell') in labelled or record['reading_key'] in recorded:
             found.append(record)
             continue
         if any((record['file'], record['pdf_page']) in pages and record.get('model') == cell.model and record.get('form') == cell.form

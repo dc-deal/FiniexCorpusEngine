@@ -340,7 +340,7 @@ formulas, 391 of 419 cells, 29 of 29 code lines. On the held-out set:
 |---|---|---|
 | valid | 16 of 20 | **18** |
 | formulas | 198 of 231 | 198 |
-| table cells | 2,989 of 3,105 | 2,990 |
+| table cells | 3,026 of 3,105 | 3,030 |
 | code lines | 0 of 10 | 1 |
 | judge | | **12 ok, 8 bad** |
 
@@ -355,7 +355,7 @@ read by the reader chosen for its kind (formulas and prose by GLM-4.5V, tables b
 description dropped, being derived): 6 regions by GLM in 7 to 13 s, 5 tables by Qwen3.8 in 2.5 to 11.5 minutes. The 8
 pages judged again: **HO2, 19 ok and 1 bad** (HO1: 12 and 8). The one left, finance p. 503, misses the text of a dialog
 printed as a screenshot, which the default reader writes out and our chain only describes. Against the served readings
-HO2 holds 199 of 231 formulas and 2,982 of 3,105 cells; on one page Qwen3.8's table matched the served one less well
+HO2 holds 199 of 231 formulas and 3,001 of 3,105 cells; Qwen3.8's re-read tables matched the served ones less well
 while the judge passed it.
 
 What the day shows, in short: the first reader alone passes about 12 pages in 20, on the pages the rules were written
@@ -394,6 +394,34 @@ the second judge doubted on small print (finance p. 501).
 | mini pilot (the rules' ground) | 12 ok of 20 (V2) | **20** (V17) |
 | set A (held out, 28 Nov) | 12 | **19** |
 | set B (held out, 29 Nov) | 14 | **17** |
+
+**The code review (56.a, 30 Nov).** An independent review (an agent given the code and the project's frame, not our
+conclusions) found 17 faults; each was checked against the code and the data before it was acted on:
+
+- **The bookkeeping (F1):** a variant whose answer equals an earlier one's shares that reading's key, stored once under
+  the earlier cell's label, so selected by label V7 and V9 held 3 of their 20 pages, V10 none. The key stays what was
+  asked and answered; a cell's readings are now recorded as it imports them (`test_cell_readings`, append-only), and
+  the export names every cell that produced a reading. Every figure reported here came from the runs' folders and from
+  text identity, so none moved.
+- **The instrument (F6):** `against_served.py` paired tables in order and counted code lines as a set. Paired by best
+  fit, as the gold score does, the cells against the served readings rise (set A 3,026, 3,030 and 3,001 of 3,105; set
+  B 1,485, 1,489 and 1,435 of 1,517); formulas and code lines are unchanged, and so is the finding that a flagged table
+  read again matches the served one less well.
+- **The converter (F3, F4, F5, F9, F11 to F13, F16):** each a case none of the stored readings holds: two numbered lines
+  joined into one formula, a dollar pair across a sentence or a table cell, a derivation's line "= E(R_p) − R_f" taken
+  for a spreadsheet formula with its number lost, a second reader's answer dropped where the first read nothing, a power
+  below 1 taken for an equation number, `\&` in code, cell breaks inside `$…$`, a number bound across columns. Mended
+  as **assembly /11**, so /5 to /10 keep their stored behaviour; a test now builds every stored reading again from its
+  stored answer and compares it byte for byte (F17). A first version of the dollar rule took `<` in "0 ≤ f < 1" for a
+  table cell's edge; the comparison of /10 with /11 on all 60 pages caught it before anything was stored.
+- **The run scripts (F8, F14, F15):** overlapping regions are joined by connected component, a finding the code voided
+  triggers no re-read, and an endless loop over two boxes of no height is gone. The report compares the mini pilot's
+  cells only (F2). Not taken: reading only "counting" verdicts (the session judge's verdicts on test readings are kept
+  out of what is served by design, and they are the measurement here).
+- **Two limits stated, not mended:** a held-out page may stand next to a page a rule was written on (set B's finance
+  p. 436 and 439 beside set A's p. 438; F7); the next set leaves out three pages either side of every page used before.
+  A stage's seconds in a chain's results are the first reader's alone (F10); the second readers' stand in their own
+  files and in the group documents.
 
 The night's settings are reproducible: the same server settings gave every answer byte for byte again. Any change to
 the server's numerics changes some answers, so it belongs in the parameter set. A loop stop must allow a table's

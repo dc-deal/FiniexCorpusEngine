@@ -165,3 +165,10 @@ The record of how this phase came about, mistakes included.
   test it on. Two slips: the code rule's first draft dropped printed spaces (LaTeX ignores them, the page does not),
   caught on set A before the freeze; and one short machine run was started before its booked window, the line in the
   plan corrected to the true time. A fault of ours found by the judge: a joined formula named only its first region.
+- **The code review (56.a, 30 Nov):** run as planned on 28 Nov, after the fact, since the week's tokens had struck it
+  then; an independent agent given the code and the frame. Of its 17 findings 16 held when checked; one recommendation
+  was declined with its reason (counting verdicts only). Two slips of ours while mending: the import first recorded a
+  test's readings into the real pipeline database (two rows of a test's keys; the database backed up, the rows removed,
+  the table's delete guard put back in the same transaction, and the import now writes only for the real store); and a
+  first dollar rule took an inequality's `<` for a table cell's edge, caught by comparing /10 with /11 on all 60 pages.
+  A shell heredoc twice more turned an escape into a control character; every Python file was then scanned for them.

@@ -33,6 +33,7 @@ from pathlib import Path
 
 from backend.configuration import data_paths
 from backend.conversion.reading import parameter_sets, reader_requests, reading_cells, vision_batches
+from backend.conversion.store import pipeline_db
 from backend.conversion.store.reading_store import open_store
 
 RUNS = data_paths.FREE_WORKING / 'local_readers'
@@ -240,7 +241,12 @@ BLOCKS_CONVERTER = 'paddle-blocks-to-page1/2'  # /1 on 28 Nov: equation numbers 
 # asks; an equation number read as a power of an amount taken out as the label (`AMOUNT_POWER`); money around math in
 # prose kept as money (`MONEY_PAIR`). /9 (66.a) writes code as code (`_code_kinds`). Each assembly does all that the
 # ones before it do; a model names its number (`assembly` in MODELS), 2 when it names none.
-ASSEMBLIES = {number: f'paddle-blocks-to-page1/{number}' for number in (2, 5, 6, 7, 8, 9, 10)}
+# /11 (30 Nov) mends what the review of 56.a found, none of it seen in the stored readings: two numbered lines never
+# joined (F3), a dollar pair never across a sentence or a cell (F4), a spreadsheet function of two letters at least and
+# no LaTeX left, never a numbered formula (F5), a second reader's table or formula kept where the first read nothing
+# (F9), a power taken for a number only where it is one (F11), `\&` in code (F12), cell breaks outside `$…$` and
+# `\[…\]` too (F13), an equation number never bound across columns (F16).
+ASSEMBLIES = {number: f'paddle-blocks-to-page1/{number}' for number in (2, 5, 6, 7, 8, 9, 10, 11)}
 # The layout model's labels as page/1 classes. Read as text: every label the vendor reads with "OCR:". A label not listed
 # becomes `other`, its label said in why=, so nothing is dropped unseen.
 PROSE_LABELS = {'text', 'content', 'abstract', 'reference', 'reference_content', 'algorithm', 'vertical_text', 'aside_text',
@@ -283,14 +289,15 @@ def _same_column(a: dict, b: dict) -> bool:
 
 FENCE = re.compile(r'^```[a-z]*\s*\n(.*?)\n?```\s*$', re.S)
 INLINE_MATH = re.compile(r'\\\(.*?\\\)', re.S)
+ANY_MATH = re.compile(r'\\\(.*?\\\)|\\\[.*?\\\]|(?<!\\)\$[^$]*?(?<!\\)\$', re.S)  # /11: every math a cell may hold
 
 
-def _cell_breaks(html: str) -> str:
+def _cell_breaks(html: str, strict: bool = False) -> str:
     """A line break the first reader wrote inside a table cell as the two characters `\\n`, which its OTSL answer and the
     vendor's converter keep as they are, as page/1's <br>; outside math only, where `\\neq` or `\\nu` is a command
     (finance p. 393: "Column 1\\nx" in three head cells, each scored wrong and the page invalid)."""
     pieces, at = [], 0
-    for math in INLINE_MATH.finditer(html):
+    for math in (ANY_MATH if strict else INLINE_MATH).finditer(html):
         pieces += [html[at:math.start()].replace('\\n', '<br>'), math.group(0)]
         at = math.end()
     return ''.join(pieces) + html[at:].replace('\\n', '<br>')
@@ -332,7 +339,7 @@ def laid_out(blocks: list[dict], counts: Counter) -> list[dict]:
         moved = False
         for at in range(len(order) - 1):
             first, then = order[at], order[at + 1]
-            if then['box'][3] <= first['box'][1] and _same_column(first, then):
+            if then['box'][3] <= first['box'][1] and then['box'][1] < first['box'][1] and _same_column(first, then):
                 order[at], order[at + 1] = then, first
                 counts['order mended'] += 1
                 moved = True
@@ -342,6 +349,8 @@ def laid_out(blocks: list[dict], counts: Counter) -> list[dict]:
 # An amount written with thousands separators raised to a dotted power is an equation number the reader took into the
 # formula: no amount of money is raised to the power 16.2 (finance p. 486, "\$16,000^{16.2}", which the judge passed).
 AMOUNT_POWER = re.compile(r'((?:\\\$)?\d{1,3}(?:(?:,|\{,\})\d{3})+(?:\.\d+)?)\^\{(\d{1,2}\.\d{1,3})\}')
+AMOUNT_POWER_STRICT = re.compile(r'((?:\\\$)?\d{1,3}(?:(?:,|\{,\})\d{3})+(?:\.\d+)?)\^\{([1-9]\d?\.\d{1,3})\}'
+                                 r'(?=\s*(?:=|\\\\|$))')  # /11: a number of at least 1, at a line's end or before =
 LINE_GAP = 20  # px between two formula regions of one derivation, cut by the layout stage line by line (finance p. 204: 7)
 
 
@@ -350,7 +359,8 @@ def _formula_body(block: dict, second: bool) -> str:
     return _strip_display(again or (block.get('raw') or '').strip())
 
 
-def _joined_lines(blocks: list[dict], labels: dict[int, str], second: bool, counts: Counter) -> list[dict]:
+def _joined_lines(blocks: list[dict], labels: dict[int, str], second: bool, counts: Counter,
+                  strict: bool = False) -> list[dict]:
     """Formula regions that follow each other in one column, under LINE_GAP apart, with at most one label among them and
     none an environment of its own: one derivation the layout stage cut line by line (finance p. 204, the 3, 10 and 50
     years; p. 343, 11.26's two lines), joined into one aligned block as page/1 asks, the one label on the whole."""
@@ -361,6 +371,8 @@ def _joined_lines(blocks: list[dict], labels: dict[int, str], second: bool, coun
         if (last is not None and block['label'] in FORMULA_LABELS and last['label'] in FORMULA_LABELS
                 and 0 <= block['box'][1] - last['box'][3] <= LINE_GAP and _same_column(last, block)
                 and not (id(last) in labels and id(block) in labels)
+                and not (strict and sum(bool(id(member) in labels or TAG.search(_formula_body(member, second)))
+                                        for member in (last, block)) > 1)  # /11: two numbers, two formulas
                 and not any('\\begin' in line for line in lines + [_formula_body(block, second)])):
             joined = {**last, 'label': 'display_formula', '_lines': lines + [_formula_body(block, second)],
                       'box': [min(last['box'][0], block['box'][0]), last['box'][1], max(last['box'][2], block['box'][2]),
@@ -414,10 +426,12 @@ TEXT_COMMAND = re.compile(r'(\\text\{[^{}]*\})')
 MATH_SPACE = re.compile(r'\\[,;:!]|\\q?quad\b')
 MATH_ESCAPE = re.compile(r'\\([_$%&#{}])')
 CODE_LABELS = PROSE_LABELS | HEADING_LABELS | FORMULA_LABELS
+SPREADSHEET_STRICT = re.compile(r'^=\s*[A-Z][A-Z0-9.]+\(')  # /11: a function's name of two letters at least
+LATEX_LEFT = re.compile(r'\\[A-Za-z]|[\^{}]')  # /11: a line still holding LaTeX is a formula, not a spreadsheet's
 WORD = re.compile(r'[A-Za-z]{3,}')  # a heading after code is output only where it holds no word: a section title holds one
 
 
-def _plain_code(text: str) -> str:
+def _plain_code(text: str, strict: bool = False) -> str:
     """A region's text as plain lines, the LaTeX a reader wrapped around code taken off: delimiters, environments,
     \\left and \\right, alignment marks, \\text{…}; every run of spaces, \\ , ~ and spacing commands one space, and none
     after a line's leading `=`. Spaces are kept, not dropped as LaTeX would: a second reader writes the printed space after
@@ -431,7 +445,7 @@ def _plain_code(text: str) -> str:
         if part.startswith('\\text{'):
             out.append(MATH_ESCAPE.sub(r'\1', part[6:-1]))
             continue
-        part = part.replace('\\\\', '\n').replace('&', '')
+        part = part.replace('\\\\', '\n').replace('\\&', '\x01' if strict else '\\&').replace('&', '').replace('\x01', '&')
         part = re.sub(r'\\(?:left|right)\b', '', part)
         part = MATH_SPACE.sub(' ', part.replace('\\ ', ' ').replace('~', ' '))
         out.append(MATH_ESCAPE.sub(r'\1', part))
@@ -439,7 +453,8 @@ def _plain_code(text: str) -> str:
     return '\n'.join(line for line in lines if line)
 
 
-def _code_kinds_by_content(blocks: list[dict], height: int, second: bool) -> dict[int, tuple[str, str | None]]:
+def _code_kinds_by_content(blocks: list[dict], height: int, second: bool, labels: dict[int, str] | None = None,
+                           strict: bool = False) -> dict[int, tuple[str, str | None]]:
     """Which blocks are code, by id: their kind and, where the reader wrote LaTeX, the plain lines (assembly /10). The
     rules of /9 hold; the two above are added."""
     kinds: dict[int, tuple[str, str | None]] = {}
@@ -448,7 +463,7 @@ def _code_kinds_by_content(blocks: list[dict], height: int, second: bool) -> dic
         written = ((block.get('qwen_latex') if second and block['label'] in FORMULA_LABELS else None)
                    or block.get('second_text') or block.get('raw') or '').strip()
         latex = block['label'] in FORMULA_LABELS or written.startswith(('\\(', '\\[', '$'))
-        plain = _plain_code(written) if latex else written
+        plain = _plain_code(written, strict) if latex else written
         one_line = block['box'][3] - block['box'][1] <= ONE_LINE * height and '\n' not in plain
         prompt = bool(PROMPT.match(plain))
         after_code = last is not None and id(last) in kinds
@@ -457,7 +472,9 @@ def _code_kinds_by_content(blocks: list[dict], height: int, second: bool) -> dic
                                  or abs((block['box'][0] + block['box'][2]) - (last['box'][0] + last['box'][2])) <= 24)
         if block['label'] == 'algorithm' or (block['label'] in PROSE_LABELS | HEADING_LABELS and one_line and prompt):
             kinds[id(block)] = ('repl' if prompt else ('console' if after_code else 'listing'), plain if latex else None)
-        elif block['label'] in CODE_LABELS and lines and all(SPREADSHEET.match(line) for line in lines):
+        elif (block['label'] in CODE_LABELS and lines
+              and (all(SPREADSHEET_STRICT.match(line) and not LATEX_LEFT.search(line) for line in lines)
+                   and id(block) not in (labels or {}) if strict else all(SPREADSHEET.match(line) for line in lines))):
             kinds[id(block)] = ('console', plain)
         elif (one_line and beside and 0 < len(plain.split()) <= OUTPUT_WORDS and not plain.endswith('.')
               and (block['label'] in PROSE_LABELS
@@ -481,11 +498,12 @@ def blocks_page(result: dict, page: dict, assembly: int = 2) -> tuple[str, dict]
     formulas' form, from /9 code written as code."""
     if assembly not in ASSEMBLIES:
         raise ValueError(f'no assembly /{assembly}: {sorted(ASSEMBLIES)}')
-    repair, second, layout, formulas, code, by_content = (assembly >= floor for floor in (5, 6, 7, 8, 9, 10))
+    repair, second, layout, formulas, code, by_content, strict = (assembly >= floor for floor in (5, 6, 7, 8, 9, 10, 11))
     width, height = page['width'], page['height']
     counts = Counter()
     blocks = [block for block in result['blocks'] if (block.get('raw') or '').strip() or block['label'] in FLOAT_LABELS
-              or block['label'] in DECORATION_LABELS or (layout and (block.get('second_text') or '').strip())]
+              or block['label'] in DECORATION_LABELS or (layout and (block.get('second_text') or '').strip())
+              or (strict and ((block.get('second_html') or '').strip() or (block.get('qwen_latex') or '').strip()))]
     if layout:
         blocks = laid_out(blocks, counts)
     labels: dict[int, str] = {}
@@ -493,8 +511,9 @@ def blocks_page(result: dict, page: dict, assembly: int = 2) -> tuple[str, dict]
     for at, number in enumerate(blocks):
         if number['label'] != 'formula_number':
             continue
-        before = next((block for block in reversed(blocks[:at]) if block['label'] in FORMULA_LABELS), None)
-        free = [block for block in blocks if block['label'] in FORMULA_LABELS and id(block) not in labels]
+        beside = (lambda block: block['box'][0] <= number['box'][0]) if strict else (lambda block: True)  # /11: F16
+        before = next((block for block in reversed(blocks[:at]) if block['label'] in FORMULA_LABELS and beside(block)), None)
+        free = [block for block in blocks if block['label'] in FORMULA_LABELS and id(block) not in labels and beside(block)]
         if before is not None and id(before) not in labels and _overlap(number['box'], before['box']) > 0:
             chosen = before
         else:
@@ -505,9 +524,9 @@ def blocks_page(result: dict, page: dict, assembly: int = 2) -> tuple[str, dict]
             labels[id(chosen)] = number['raw'].strip().strip('()').strip()
             bound.add(id(number))
     if formulas:  # the bound numbers left out first: one may stand between two lines of its derivation
-        blocks = _joined_lines([block for block in blocks if id(block) not in bound], labels, second, counts)
+        blocks = _joined_lines([block for block in blocks if id(block) not in bound], labels, second, counts, strict)
     unbound = [block for block in blocks if id(block) not in bound]
-    kinds = (_code_kinds_by_content(unbound, height, second) if by_content
+    kinds = (_code_kinds_by_content(unbound, height, second, labels, strict) if by_content
              else {key: (kind, None) for key, kind in _code_kinds(unbound, height).items()} if code else {})
     floats = [block for block in blocks if block['label'] in FLOAT_LABELS or block['label'] == 'table']
     printed, position, out = None, 'none', []
@@ -551,9 +570,10 @@ def blocks_page(result: dict, page: dict, assembly: int = 2) -> tuple[str, dict]
             if tag:
                 labels.setdefault(id(block), tag.group(1).strip().strip('()').strip())
                 body = TAG.sub('', body).strip()
-            powers = AMOUNT_POWER.findall(body) if formulas and id(block) not in labels else []
+            power = AMOUNT_POWER_STRICT if strict else AMOUNT_POWER
+            powers = power.findall(body) if formulas and id(block) not in labels else []
             if len(powers) == 1:  # an equation number read as a power of an amount (/8)
-                body = AMOUNT_POWER.sub(r'\1', body)
+                body = power.sub(r'\1', body)
                 labels[id(block)] = powers[0][1]
                 counts['number taken out of a power'] += 1
             if id(block) in labels:
@@ -563,7 +583,7 @@ def blocks_page(result: dict, page: dict, assembly: int = 2) -> tuple[str, dict]
         elif label == 'table':  # the vendor's OTSL converter run on the raw answer (`html_from_raw`, tables_from_raw.py)
             content = (block.get('html_from_raw') or '').strip()
             if layout and '\\n' in content:
-                content = _cell_breaks(content)
+                content = _cell_breaks(content, strict)
                 counts['cell breaks mended'] += 1
             again = _unfenced(block.get('second_html')) if layout else ''
             if again.lower().startswith('<table') and again.lower().endswith('</table>'):  # read again as HTML (/7)
@@ -607,7 +627,7 @@ def blocks_page(result: dict, page: dict, assembly: int = 2) -> tuple[str, dict]
                                                          if block.get('_members')}) else {}),
              **({'repaired': 'the form mended: a bare $ in a formula, $…$ math in prose'} if repair else {})}
     text = '\n'.join(front) + '\n'.join(out)
-    return (form_repaired(text, money=formulas, code_as_read=code) if repair else text), notes
+    return (form_repaired(text, money=formulas, code_as_read=code, bounded=strict) if repair else text), notes
 
 
 # ---------------------------------------------------------------- a run into the store
@@ -650,6 +670,7 @@ def import_run(run: Path, store=None) -> Counter:
                                  for page in json.loads(Path(source).read_text(encoding='utf-8'))['pages']}
         return listed_in[source]
     outcome = Counter()
+    produced: dict[str, list[str]] = {}  # each cell's keys, stored now or before under another cell's label (F1)
     for folder, model in MODELS.items():
         model_dir = run / 'results' / model.get('folder', folder)  # a variant may assemble another's answers
         if not model_dir.is_dir():
@@ -681,6 +702,7 @@ def import_run(run: Path, store=None) -> Counter:
             key = reader_requests.reading_key(reading_spec(
                 image_sha=image_sha, model=cell.model, adapter=model['adapter'], system_sha=system_sha, user_sha=user_sha,
                 max_tokens=cell.max_tokens, answer_sha=answer_sha, converter=converter))
+            produced.setdefault(cell.name, []).append(key)
             if store.reading(key) is not None:
                 outcome['already stored'] += 1
                 continue
@@ -704,6 +726,9 @@ def import_run(run: Path, store=None) -> Counter:
                       'text_sha256': reader_requests.sha256_text(text), 'text_chars': len(text), 'contract': checked}
             store.save_reading(key, record, text)
             outcome[f"{cell.name} {result_class}"] += 1
+    if getattr(store, 'mirror', None) == MIRROR:  # a test's store writes into no pipeline database (found 30 Nov: two did)
+        for name, keys in produced.items():
+            outcome[f'{name} recorded'] += pipeline_db.record_cell_readings(MIRROR, name, keys, run.name)
     return outcome
 
 
@@ -786,7 +811,11 @@ def _math_pair(match: re.Match) -> str:
     return match.group(0)
 
 
-def form_repaired(text: str, money: bool = False, code_as_read: bool = False) -> str:
+# /11: a cell's edge (a table tag) or a sentence's end lies between, so no pair; a bare < or > is an inequality, kept
+BOUNDARY = re.compile(r'</?(?:t[dhr]|thead|tbody|table|br)\b|\.\s+[A-Z]')
+
+
+def form_repaired(text: str, money: bool = False, code_as_read: bool = False, bounded: bool = False) -> str:
     """A reading with the two form faults a local model makes most mended, for a score counted apart from the raw one
     (the review's I7, 28 Nov): a bare `$` inside a formula becomes `\\$`, and `$…$` math in any other block becomes
     `\\( \\)`, as the page/1 validator's own pattern finds it. Nothing else is touched, and the stored reading stays as read.
@@ -803,7 +832,10 @@ def form_repaired(text: str, money: bool = False, code_as_read: bool = False) ->
         elif cls == 'code' and code_as_read:
             pass
         elif cls is not None:
-            line = DOLLAR_PAIR.sub(_math_pair, MONEY_PAIR.sub(_money_pair, line) if money else line)
+            math_pair, money_pair = ((lambda match: match.group(0) if BOUNDARY.search(match.group(1)) else _math_pair(match),
+                                      lambda match: match.group(0) if BOUNDARY.search(match.group(1)) else _money_pair(match))
+                                     if bounded else (_math_pair, _money_pair))
+            line = DOLLAR_PAIR.sub(math_pair, MONEY_PAIR.sub(money_pair, line) if money else line)
         lines.append(line)
     return '\n'.join(lines)
 
@@ -819,7 +851,7 @@ def _side(store, records: list[dict], judgements: dict, repair: bool = False) ->
     rows = []
     for record in records:
         text = store.reading_text(record['reading_key']) or ''
-        text = form_repaired(text) if repair else text
+        text = form_repaired(text, code_as_read=True) if repair else text  # code's dollars are never math (56.a, F15)
         rows.append(mini_pilot.Reading(record, text, parse(text, record['form'], mini_pilot.expected_of(record))))
     mini_pilot.measure(rows)
     scored = [row for row in rows if row.score]
@@ -849,7 +881,9 @@ def _side(store, records: list[dict], judgements: dict, repair: bool = False) ->
 
 
 def report(store=None) -> dict:
-    """Each test cell beside the reading the same pages serve today, by the same measures; written to the store's reports."""
+    """Each test cell of the mini pilot beside the reading the same pages serve today, by the same measures; written to the
+    store's reports. A held-out set's cells are left out (review 56.a, F2): its pages are others, so a reference over the union
+    of all cells' pages compared 60 pages with 20; those sets are measured against their own served readings instead."""
     from backend.conversion.checks import check_run
 
     store = store or open_store(MIRROR)
@@ -858,7 +892,9 @@ def report(store=None) -> dict:
     served = {(row['file'], row['pdf_page']): row['reading_key'] for row in index['pages'] if row.get('reading_key')}
     sides = {}
     pages = set()
-    for name in reading_cells.TEST_READING_CELLS:
+    for name, cell in reading_cells.TEST_READING_CELLS.items():
+        if Path(cell.page_source) != reading_cells.MINI_PILOT:
+            continue
         newest = sorted(vision_batches.readings_of([name], store), key=lambda record: record.get('stored_at') or '', reverse=True)
         records = check_run.latest_per_page(newest)
         pages |= {(record['file'], record['pdf_page']) for record in records}
