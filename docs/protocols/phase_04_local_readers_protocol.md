@@ -178,3 +178,8 @@ The record of how this phase came about, mistakes included.
   blocks showed it the largest kind; the strict agreement measure failed on notation, so a content measure was added and
   both are reported. A run began three minutes before its booked window; the plan says so. The judge on E2's pages was
   uneven once more: it called a caption binding wrong that the judge before it had passed.
+- **Why tables differ (70.a, 30 Nov evening, held by the operator until 21:31 for the token limit):** every uncheckable
+  table sorted by cause before the measure was touched; only the one cause that is pure form (the same print in other
+  math notation or spacing) was accepted, and cells cut differently were left unconfirmed on purpose. The finding is
+  that the tables differ for real reasons, so the next lever is the witness's reading of tables (a stronger reader, or
+  its prompt keeping a spreadsheet's printed frame), not the measure.

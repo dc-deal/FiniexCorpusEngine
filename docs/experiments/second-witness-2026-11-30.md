@@ -27,7 +27,7 @@ Not one confirmed block is a block the judge named on a bad page. As a rule for 
 |---|---|---|
 | today: invalid, suspicious, or any block stage 2 cannot check | 59 | 0 |
 | with the witness (strict agreement) | 56 | 0 |
-| with the witness (content agreement) | 51 | 0 |
+| with the witness (content agreement) | 51 (50 with 70.a's table measure) | 0 |
 
 These pages were chosen for their structure. Carried over to the mix of the free corpus's 1,773 served pages (an
 estimate, the rates measured here applied to the kinds of block each page holds), the judge's share falls from 72 % to
@@ -49,6 +49,29 @@ by GLM-4.5V with no judge before it, then stage 2 run again:
 
 Stage 2 found a misread prose word and the re-read mended it with no judge; but a page stage 2 calls clean after a
 re-read is no certificate: a binding and a printed glyph are outside what it sees.
+
+**Why the two readers' tables differ (70.a).** Every table block stage 2 cannot check, its first reading beside the
+witness's, each difference sorted into the first cause that explains it (`tables_diag.py`; a few blocks count twice, since
+stage 2 names them for two reasons):
+
+| cause | tables |
+|---|---|
+| confirmed (every cell in place) | 9 |
+| the same filled cells in another grid | 3 |
+| the same print, other math notation or spacing | 4 |
+| the same characters cut into other cells (T-accounts: "5,500 Jan. 10" in one cell or in two) | 11 |
+| content differs | 25 |
+| a currency sign one reader left out | 1 |
+| cut at the token limit, or no table from the witness | 2 |
+
+Only the third row is pure form, so only it was added to the content measure: a table now also counts as confirmed where
+both readers' filled cells hold the same print (`printed_cells`). Cells cut differently stay unconfirmed, since there the
+pairing of an amount with its date is at stake. Within "content", two patterns: on spreadsheet screenshots (finance
+p. 213, 262, 339, 501 to 503, 589) the first reader writes the printed column letters and row numbers and the witness
+leaves them out (up to 6 tables differ by that frame alone), so there the witness is the one wrong; and real misreadings
+by one reader ("3.993" or "4.093", "4,665" or "500"). With the refined measure the judge sees 50 of the 60 pages (51
+before), still no bad page left unjudged and no block the judge named confirmed; on the corpus's mix the estimate stays at
+about 63 %, since 13 of 48 tables are confirmed instead of 12.
 
 ## Performance
 

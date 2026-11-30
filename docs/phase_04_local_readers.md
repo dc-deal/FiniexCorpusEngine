@@ -449,7 +449,11 @@ unjudged. Carried over to the free corpus's mix of blocks, the judge's share wou
 about 40 % if tables, drawn text and inline math were confirmed far more often (tables are the corpus's largest kind of
 uncheckable block). E2: the prose regions stage 2 called suspect, read again with no judge before it, mended a misread
 word on one bad page; on two pages stage 2 was clean afterwards while the judge still found a fault it cannot see (a
-caption's binding, a font's own glyph), so a clean stage 2 after a re-read is no certificate. The group document holds
+caption's binding, a font's own glyph), so a clean stage 2 after a re-read is no certificate. Why the two readers' tables
+differ (70.a): mostly not form. Of the tables not confirmed, 11 hold the same characters cut into other cells (a
+T-account's stacked entries in one cell or in several), 25 differ in content (on spreadsheet screenshots the witness
+leaves out the printed column letters and row numbers; and real misreadings by one reader), and only 4 differ in math
+notation or spacing alone, which the measure now accepts; the estimate stays at about 63 %. The group document holds
 the tables: [docs/experiments/second-witness-2026-11-30.md](experiments/second-witness-2026-11-30.md).
 
 The night's settings are reproducible: the same server settings gave every answer byte for byte again. Any change to
