@@ -183,3 +183,8 @@ The record of how this phase came about, mistakes included.
   math notation or spacing) was accepted, and cells cut differently were left unconfirmed on purpose. The finding is
   that the tables differ for real reasons, so the next lever is the witness's reading of tables (a stronger reader, or
   its prompt keeping a spreadsheet's printed frame), not the measure.
+- **70.b to 70.d, the same night (the operator: "kannst du alles mal probieren"):** 70.c and 70.d measured first, 70.b
+  (Qwen3.8 thinking on the 66 tables) left running into the night with its booking extended. 70.c's identical counts
+  looked like a fault of the analysis and were checked: the tables had changed (44 of 66), different ones agreed, and the
+  sum happened to stay at 16. 70.d was the one experiment of the night that made a page worse, which is what it was
+  there to find out.

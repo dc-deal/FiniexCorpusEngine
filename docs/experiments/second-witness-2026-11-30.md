@@ -73,6 +73,22 @@ by one reader ("3.993" or "4.093", "4,665" or "500"). With the refined measure t
 before), still no bad page left unjudged and no block the judge named confirmed; on the corpus's mix the estimate stays at
 about 63 %, since 13 of 48 tables are confirmed instead of 12.
 
+**The witness told to keep a spreadsheet's frame (70.c).** One sentence added to the witness's table prompt
+(`witness/table-2`, a prototype): a spreadsheet screenshot keeps its printed column letters and row numbers. Qwen3-VL read
+the 66 tables again with it; 44 came out otherwise. The spreadsheets now agree (finance p. 262, 339 and 502 confirmed or
+alike but for the grid), while the frame cost tokens elsewhere (three tables cut instead of one), so the count of
+confirmed tables stays at 16 of 55. What changed is what the disagreements mean: on the spreadsheets they are now real
+misreadings, and the witness finds the first reader's (finance p. 503's column head read as the CJK character "一", the
+fault the judge named, the witness reading "I"; "$301,470" against "$301,970" on p. 589). A disagreement is a signal
+worth a judge's look, which is how the rule uses it.
+
+**Stacked entries as rows of their own (70.d).** Where both readers read the same characters but the first put a
+T-account's stacked entries into one cell (11 tables), a variant took the witness's finer cutting and the judge read the
+five pages it touched: three stayed ok, accounting p. 279 stayed bad (now amounts in the wrong column), and accounting
+p. 155 turned from ok to bad ("Bal. 1,200" on the wrong side). The same characters do not make the same table: in a
+T-account the side and the line an amount stands on are content. So these tables rightly stay unconfirmed, and a
+convention for stacked entries is not something a second reader's cutting can settle.
+
 ## Performance
 
 FiniexCompute, 30 Nov, 18:02 to 18:17: Qwen3-VL-30B-A3B read 322 regions (196 formulas and tables, 126 prose) in about

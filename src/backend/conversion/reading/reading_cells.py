@@ -128,6 +128,11 @@ TEST_READING_CELLS = {cell.name: cell for cell in [
          reader_version='paddleocr-vl/pipeline'),
     Cell('LAB-PADDLE-HB-E2', 'paddleocr-vl-1.6', 'hi', 'markdown', HELDOUT_B, max_tokens=4096, mode=LOCAL,
          reader_version='paddleocr-vl/pipeline'),
+    # 70.d (30 Nov): a T-account's stacked entries cut as the witness cut them, where both read the same characters
+    Cell('LAB-PADDLE-HO-SPLIT', 'paddleocr-vl-1.6', 'hi', 'markdown', HELDOUT, max_tokens=4096, mode=LOCAL,
+         reader_version='paddleocr-vl/pipeline'),
+    Cell('LAB-PADDLE-HB-SPLIT', 'paddleocr-vl-1.6', 'hi', 'markdown', HELDOUT_B, max_tokens=4096, mode=LOCAL,
+         reader_version='paddleocr-vl/pipeline'),
 ]}
 
 
