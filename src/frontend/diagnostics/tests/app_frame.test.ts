@@ -74,7 +74,7 @@ describe('the frame (decision 149.c, the operator 2026-11-10)', () => {
       // the librarian's tools on one page, in place of the chat and the search (L1.a)
       ['Ask', ['Librarian']],
       ['Holding', ['Sources', 'Shelf']],
-      ['Checks', ['Issues', 'Errors', 'Prompts']],
+      ['Checks', ['Issues', 'Errors', 'Prompts', 'Models']],
       ['Operations', ['Runs', 'Calls']],
     ])
     expect(frame.find('#frame-menu a[href="#/issues"]').exists()).toBe(true)

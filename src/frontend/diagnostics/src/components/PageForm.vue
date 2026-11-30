@@ -7,9 +7,11 @@ import DataTable from '@/components/base/DataTable.vue'
 import HoverCard from '@/components/base/HoverCard.vue'
 import HumanTime from '@/components/base/HumanTime.vue'
 import ReaderRuleList from '@/components/ReaderRuleList.vue'
+import { noun } from '@/counted'
 import { readingCost } from '@/cost_format'
 import type { IconName } from '@/icon_registry'
 import type { PageForm, ShownVerdicts } from '@/types/api/page_types'
+import type { KnowledgeBase } from '@/types/api/source_types'
 
 /**
  * A page's readings and verdicts in one form (issue #18, the operator's design): three tabs, Readings, Lab and Verdicts, each
@@ -33,6 +35,8 @@ const props = defineProps<{
   // the judgement shown on the page, and the address that shows another (181.a)
   recallId: string | null
   recallTo: (recall: string) => RouteLocationRaw
+  // the knowledge base the page belongs to, which a group's page is addressed within (52.a)
+  knowledgeBase?: KnowledgeBase
   // the Verdicts tab while a reading or a judgement is recalled: the recall's own, the verdicts on the recalled reading
   recalledVerdicts?: ShownVerdicts | null
 }>()
@@ -80,6 +84,10 @@ function toggle(key: string): void {
 const isOpen = (key: string) => open.value.has(foldKey(picked.value, key))
 
 const rows = computed(() => (picked.value === 'lab' ? props.form.lab : props.form.readings))
+// the columns, the result's reason the rest (47.a); a Lab that holds parameter sets gives the version as much as a set's
+// name takes in one line ("paddleocr-vl-pipeline/1"), what tells two readings of one model apart (53.a)
+const columns = computed(() => [{ width: '8rem' }, { width: '8rem' }, { width: '11rem' }, { width: '7rem' },
+  { width: rows.value.some(reading => reading.parameter_set) ? '14rem' : '11rem' }, { width: '7.5rem' }, {}, { width: '7rem' }])
 const KIND_ICON: Record<'reading' | 'judge' | 'person' | 'review', IconName> = { reading: 'kind-reading', judge: 'kind-judge',
   person: 'kind-person', review: 'kind-review' }
 const ICON: Record<'ok' | 'issue' | 'none' | 'note', IconName> = { ok: 'status-ok', issue: 'status-error', none: 'status-unknown',
@@ -117,8 +125,7 @@ const ICON: Record<'ok' | 'issue' | 'none' | 'note', IconName> = { ok: 'status-o
       v-if="picked !== 'verdicts'"
       role="tabpanel"
       table-class="form-readings ruled"
-      :columns="[{ width: '8rem' }, { width: '8rem' }, { width: '11rem' }, { width: '7rem' }, { width: '11rem' }, { width: '7.5rem' }, {},
-                 { width: '7rem' }]"
+      :columns="columns"
       min-width="70rem"
       fixed
       :data-panel="picked"
@@ -156,7 +163,12 @@ const ICON: Record<'ok' | 'issue' | 'none' | 'note', IconName> = { ok: 'status-o
           <td>{{ reading.model }}</td>
           <td class="secondary">{{ readingCost(reading.cost_usd ?? null) }}</td>
           <td>
-            <RouterLink v-if="reading.version" class="version" :to="{ name: 'prompts', query: { version: reading.version } }">{{ reading.version }}</RouterLink>
+            <!-- what tells two readings of one model apart (53.a): the registry's parameter set, its card the set's runtime,
+                 stages and limits, its link the set in the Models view; else the reader's instructions' version -->
+            <HoverCard v-if="reading.parameter_set" title="Parameter set" :rows="reading.parameter_set_hover ?? []">
+              <RouterLink class="version" :to="{ name: 'models', query: { set: reading.parameter_set } }" data-part="parameter-set">{{ reading.parameter_set }}</RouterLink>
+            </HoverCard>
+            <RouterLink v-else-if="reading.version" class="version" :to="{ name: 'prompts', query: { version: reading.version } }">{{ reading.version }}</RouterLink>
           </td>
           <td class="result" :class="reading.result_state" :data-result="reading.result_state">
             <AppIcon :name="ICON[reading.result_state]" /> {{ reading.result_said }}
@@ -173,6 +185,18 @@ const ICON: Record<'ok' | 'issue' | 'none' | 'note', IconName> = { ok: 'status-o
               <span class="show-off" data-part="show-reading-off"><AppButton variant="link" disabled>show</AppButton></span>
             </HoverCard>
             <RouterLink v-else-if="reading.recall" :to="recallTo(reading.recall)" data-part="show-reading">show</RouterLink>
+          </td>
+        </tr>
+        <!-- where a Lab reading comes from (52.a): the cell that bought it and the groups it belongs to, each its page -->
+        <tr v-if="reading.groups?.length" class="reading-origin" data-part="reading-origin">
+          <td colspan="8">
+            <!-- every cell that produced it alike, its own first (F1), so a variant stored under another's label is found -->
+            <span class="origin-label">{{ noun(reading.cells?.length ?? 1, 'cell') }}</span> <span data-part="cell">{{
+              (reading.cells ?? [reading.cell ?? 'not named']).join(', ') }}</span>{{ ' ' }}<span
+              class="origin-label">· in</span>{{ ' ' }}
+            <template v-for="(group, at) in reading.groups" :key="group.group_id">
+              <RouterLink :to="{ name: 'group', params: { kb: knowledgeBase, group: group.group_id } }" data-part="group-link">{{ group.name }}</RouterLink><span v-if="at < reading.groups.length - 1">, </span>
+            </template>
           </td>
         </tr>
         <template v-if="isOpen(reading.key)">
@@ -392,6 +416,17 @@ tr.recalled-source {
 .tabs .overlay {
   outline: 2px dashed var(--color-annotation);
   outline-offset: 2px;
+}
+
+/* where a Lab reading comes from (52.a): a line beneath its row, quieter, its groups links, no rule between the two */
+tr.reading-origin > td {
+  border-top: none;
+  padding-top: 0;
+  padding-left: calc(1.5em + var(--space-xs));
+}
+
+.origin-label {
+  color: var(--color-text-secondary);
 }
 
 /* a judge's own word where code struck the findings it rested on (32.a): beside the result that counts, struck, quieter */

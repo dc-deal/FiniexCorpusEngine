@@ -2224,3 +2224,35 @@ the reasons. A browser check on finance p. 5 at 1280 and 1400 px holds every ver
 word within 12 px of its result, in Readings and in the Lab. It finds every row on one line, the table no wider than its
 box and the tabs in place, and ends on its failing case: the reason held to a narrow box, a moment, and the rows wrap.
 419 unit tests, 104 checks in the browser (2 skipped on today's data), 1,785 Python tests.
+
+**The Lab's groups, models and parameter sets (decisions 52.a and 53.a, 30 Nov).** In the Lab of finance p. 446 every
+PaddleOCR row read "paddleocr-vl-1.6 · paddleocr-vl/pipeline", so the operator could not tell V9 from V13. The core now
+names each test reading's parameter set from its registry of models and parameters, its cells and its groups, and the view
+shows them:
+- **A Lab row.** Its version is its parameter set ("paddleocr-vl-glm45v/4"), a link to the set in the Models view; its card
+  holds the set's state, model, host, runtime, each stage with its model and what it does, and its limits. A line beneath
+  names its cells and its groups, each group a link to its page. A reading several cells produced alike names them all,
+  its own first, so V9 is found though its reading is stored under V8's label. A reading never judged whose text is byte
+  for byte another's says "same text", and "judged as paddleocr-vl-glm45v/4: ok", never as a verdict of its own. Where
+  the Lab holds a parameter set, the version column is as wide as a set's name takes in one line.
+- **A group's page** (`#/<kb>/groups/<id>`). Its name, what it was for, who made it and when, the export's count of its
+  readings, and its document, a tracked Markdown file under `docs/`. The core's own Markdown parser renders it with HTML
+  off, and the view sanitises it again, as an HTML work's section. Then its readings grouped by cell, each with its page
+  and its way onto that page as it was read (`?judgement=<reading key>`).
+- **The Models view** (`#/models`, in the menu's Checks). Three tabs: the parameter sets, each with its state, model, host,
+  cells, groups and decision, folding open to its runtime, parameters, stages, limits and run; the models; and the hosts,
+  each with the fields the registry gives it. `?set=<version>` opens and marks one set, as a Lab row's version asks.
+Every word is the API's (`lab_groups.py`, `page_form`), over the export and the registry. The first sketch of the row put
+the set where the reader's version stood and wrapped it at 11rem; it takes 14rem in a Lab that holds sets, and the long
+names of two local models still wrap. **Measured:**
+- Python tests of a Lab row's cell, cells, set, card, groups and shared text.
+- Python tests of a group's page (its words, its document, its readings under each of their cells, a shared text said as
+  whose it is) and of a document read only from a Markdown file under `docs/`, with Markdown's HTML escaped.
+- Python tests of the Models view, a set linked to the groups its cells' readings belong to.
+- Python tests of the routes over finance p. 446: every set once, V9 among a row's cells, the shared texts said so.
+- Unit tests of the group page (its document's script dropped), the Models view's tabs and its asked set, and the Lab row's
+  link and line.
+- A browser check on finance p. 446: every set the API's and on one line, the card's rows, the cells; then the group link to
+  its page (its document, its cells, a way onto every member's page) and the version to its set, open and marked. It ends on
+  its failing case: a version changed, a moment.
+423 unit tests, 105 checks in the browser (2 skipped on today's data), 1,832 Python tests.

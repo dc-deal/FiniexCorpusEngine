@@ -27,7 +27,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from backend.chat import app_config
-from backend.diagnostics import (calls, code_works, coverage_ladder, epub_works, error_classes, html_works, librarian,
+from backend.diagnostics import (calls, code_works, coverage_ladder, epub_works, error_classes, html_works, lab_groups, librarian,
                                  local_only, overview, page_integrity, page_chunks, page_ladder, prompts, readings, runs,
                                  search_hits, shelf_rows, sources, stamps, verdicts, work_editions)
 
@@ -605,6 +605,19 @@ def create_app(public_only: bool = False, warm_search: bool = False, librarian_c
         """Every version of the reader's and the judge's instructions (148.a): its state, its sha256 now and frozen, why it
         was made, its text, and its change from the version before it."""
         return prompts.prompt_list()
+
+    @app.get('/api/{knowledge_base}/groups/{group_id}')
+    def group_detail(knowledge_base: readings.KnowledgeBase, group_id: str) -> lab_groups.GroupPage:
+        """A Lab group (52.a): what the export says of it, its document, and its readings by cell, each with its page."""
+        page = lab_groups.group_page(store_of(knowledge_base), knowledge_base, group_id, title_of)
+        if page is None:
+            raise HTTPException(404, f'no group {group_id!r} in the {knowledge_base} knowledge base')
+        return page
+
+    @app.get('/api/models')
+    def list_models() -> lab_groups.ModelsView:
+        """The registry of hosts, models and parameter sets (53.a), each set with the groups its cells' readings belong to."""
+        return lab_groups.models_view(bases)
 
     @app.get('/api/calls')
     def list_calls() -> calls.CallList:

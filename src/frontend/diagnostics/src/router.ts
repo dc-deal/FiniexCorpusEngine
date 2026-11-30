@@ -130,6 +130,17 @@ export const router = createRouter({
     { path: '/runs', name: 'runs', component: RunsView, meta: { label: 'Runs' } },
     // every version of the reader's and the judge's instructions; `?version=judge/2` marks one (148.a)
     { path: '/prompts', name: 'prompts', component: PromptsView, meta: { label: 'Prompts' } },
+    // the registry of hosts, models and parameter sets (53.a); `?set=<version>` opens one set
+    { path: '/models', name: 'models', component: () => import('@/views/ModelsView.vue'), meta: { label: 'Models' } },
+    // a Lab group (52.a): its document and its readings by cell, each with its page
+    {
+      path: '/:kb(free|licensed)/groups/:group',
+      name: 'group',
+      component: () => import('@/views/GroupView.vue'),
+      sensitive: true,
+      meta: { label: 'Group' },
+      props: route => ({ kb: route.params.kb as KnowledgeBase, group: String(route.params.group) }),
+    },
     {
       path: '/:kb(free|licensed)/runs/:run(\\d+)',
       name: 'run',

@@ -6,6 +6,7 @@ import type { CodePage, CodeWork } from '@/types/api/code_types'
 import type { ErrorClassList } from '@/types/api/errors_types'
 import type { EpubSection, EpubWork } from '@/types/api/epub_types'
 import type { HtmlArticle, HtmlWork } from '@/types/api/html_types'
+import type { GroupPage, ModelsView } from '@/types/api/lab_types'
 import type { LibrarianCall, LibrarianInfo } from '@/types/api/librarian_types'
 import type { Overview, PageList } from '@/types/api/overview_types'
 import type { PromptList } from '@/types/api/prompts_types'
@@ -112,6 +113,18 @@ export async function getHtmlArticle(knowledgeBase: KnowledgeBase, sourceId: str
 /** The judge's and stage 2's findings grouped by kind, block class and work, with their pages. */
 export async function getErrorClasses(): Promise<ErrorClassList> {
   const response = await http.get<ErrorClassList>('/error-classes')
+  return response.data
+}
+
+/** A Lab group (52.a): what the export says of it, its document, its readings by cell. */
+export async function getGroup(knowledgeBase: KnowledgeBase, groupId: string): Promise<GroupPage> {
+  const response = await http.get<GroupPage>(`/${knowledgeBase}/groups/${encodeURIComponent(groupId)}`)
+  return response.data
+}
+
+/** The registry of hosts, models and parameter sets (53.a), each set with its cells' groups. */
+export async function getModels(): Promise<ModelsView> {
+  const response = await http.get<ModelsView>('/models')
   return response.data
 }
 

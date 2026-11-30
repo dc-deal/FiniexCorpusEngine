@@ -29,6 +29,7 @@ from backend.conversion.checks import integrity
 from backend.conversion.contract import page_contract
 from backend.conversion.reading import page_render
 from backend.conversion.store import reading_export, reading_store, served_readings
+from backend.conversion.reading import parameter_sets
 from backend.diagnostics import page_form, stamps, unread_pages
 from backend.diagnostics.ladder_types import KnowledgeBase, Ladder, PageLadder
 from backend.diagnostics.unread_pages import Coverage
@@ -575,6 +576,23 @@ class Judgement(BaseModel):
     agent_prompt: AgentPrompt | None = None
 
 
+class ParameterSetRef(BaseModel):
+    """The registry's parameter set a reading was read with (53.a): its version and hash, and `derived` ("by its cell")
+    where the core named it after the fact from the reading's cell."""
+
+    version: str
+    sha256: str | None = None
+    derived: str | None = None
+
+
+class SameText(BaseModel):
+    """A reading never judged whose text is byte for byte that of another, judged one (the core's `same_text_as`): that
+    verdict holds for the text, never as one of its own."""
+
+    reading_key: str
+    cell: str | None = None
+
+
 class Attempt(BaseModel):
     """One reading ever bought for a page, as the export lists them, oldest first. Its text stays in the private store;
     only the reading the page shows is exported, so the others are shown by their record alone."""
@@ -588,6 +606,13 @@ class Attempt(BaseModel):
     # again by a replay". None in an export written before the core said it.
     purpose: str | None = None
     cell: str | None = None  # the reading cell that bought it
+    # every test cell whose import produced this reading, its own label first (line 1's F1, 30 Nov): a variant whose answer
+    # equalled an earlier one's shares that reading, stored once; None where only one cell did
+    cells: list[str] | None = None
+    parameter_set: ParameterSetRef | None = None  # where and how it was read (53.a); None for a reading before the registry
+    groups: list[str] | None = None  # the Lab groups it belongs to, by id (52.a); None for one in no group
+    same_text_as: SameText | None = None
+    text_sha256: str | None = None
     # the version of the reader's instructions it was read with ("page/1"), and whether that version is a prototype read
     # beside the pipeline (decision 210.a): such a reading is never served, chosen or checked, and the view keeps it in the Lab
     reader_version: str | None = None
@@ -1686,6 +1711,12 @@ class Readings:
     def rows(self) -> list[dict]:
         return self._index().get('pages', [])
 
+    def lab_context(self) -> dict:
+        """What a page's form names its Lab readings by (52.a, 53.a): the registry's parameter sets and this export's
+        groups by id."""
+        return {'sets': parameter_sets.sets(),
+                'groups': {one.get('group_id'): one.get('name') or one.get('group_id') for one in self._index().get('groups') or []}}
+
     def works(self) -> list[dict]:
         """The works the export has pages of, each with its id, title and PDF; a licensed work's id and title are its file's
         stem, as on the search server, unless the licensed catalog lists it: then its title is the catalog's (N1.a), matched
@@ -1979,7 +2010,7 @@ class Readings:
         attempts = attempts_of(row)
         picked = Chosen(why=chosen['why'], run_id=str(chosen['run_id']), chosen_at=chosen['chosen_at']) if chosen else None
         return PageDetail(
-            attempts=attempts, form=page_form.form_of(attempts, people, picked), said=said, check_said=check_words(said), person=person_mark(row), category=row.get('category'),
+            attempts=attempts, form=page_form.form_of(attempts, people, picked, self.lab_context()), said=said, check_said=check_words(said), person=person_mark(row), category=row.get('category'),
             page_kind=row.get('page_kind'), category_said=category_said(row),
             route_level=row.get('route_level'), route_source=source, route_reader=reader.split(', ') if reader else None,
             route_why=why, why_line=why_line(row, said, reading.blocks if reading else []),
