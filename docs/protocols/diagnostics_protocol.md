@@ -1236,3 +1236,17 @@ The record of how the diagnostics frontend came about, mistakes included.
   - The first parting gave Reason 176 px at 1280 px, so "wrong word, struck by code" wrapped. A probe then found a time of
     13 characters ("12 Nov, 12:49") wrapping at 7rem. Both were measured by the rows' heights; a count of text rects per
     cell had been fooled by the icons.
+- **Decisions 52.a and 53.a** (30 Nov), on line 1's handoff (export fields `groups`, `parameter_set`, `same_text_as`, `cells`
+  from f3afe41; the registry `models_and_parameters.json`).
+  - `lab_groups.py`: `group_page`, `render_document`, `cell_groups`, `models_view`. It renders through `markdown_it` with
+    HTML off; markdown-it-py is the core's own dependency. The chat's Markdown path the handoff named (render_markdown.ts)
+    went with the chat in 286.a.
+  - Routes `/api/{kb}/groups/{id}` and `/api/models`.
+  - `Attempt` takes `parameter_set`, `groups`, `same_text_as`, `cells` and `text_sha256`.
+  - `page_form`: `set_hover` and `GroupLink`; `form_of` takes the store's `lab_context()` (the registry's sets, the
+    export's group names).
+  - Views: `GroupView`, `ModelsView` and `lab_store`. New list fields default to None, so older fixtures stay valid.
+  - What went wrong:
+    - A whitespace between the origin line's spans was lost to Vue's condensing; the spaces are written explicitly now.
+    - A ruled table drew its line between a reading and its own origin line.
+    - The first look at p. 446 found the set's name wrapped at 11rem.

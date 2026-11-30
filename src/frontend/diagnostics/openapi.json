@@ -1290,6 +1290,78 @@
         }
       }
     },
+    "/api/{knowledge_base}/groups/{group_id}": {
+      "get": {
+        "summary": "Group Detail",
+        "description": "A Lab group (52.a): what the export says of it, its document, and its readings by cell, each with its page.",
+        "operationId": "group_detail",
+        "parameters": [
+          {
+            "name": "knowledge_base",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "free",
+                "licensed"
+              ],
+              "type": "string",
+              "title": "Knowledge Base"
+            }
+          },
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Group Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/models": {
+      "get": {
+        "summary": "List Models",
+        "description": "The registry of hosts, models and parameter sets (53.a), each set with the groups its cells' readings belong to.",
+        "operationId": "list_models",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelsView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/calls": {
       "get": {
         "summary": "List Calls",
@@ -1889,6 +1961,65 @@
               }
             ],
             "title": "Cell"
+          },
+          "cells": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cells"
+          },
+          "parameter_set": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ParameterSetRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "groups": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groups"
+          },
+          "same_text_as": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SameText"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text Sha256"
           },
           "reader_version": {
             "anyOf": [
@@ -2784,6 +2915,32 @@
           "colspan"
         ],
         "title": "Cell"
+      },
+      "CellMembers": {
+        "properties": {
+          "cell": {
+            "type": "string",
+            "title": "Cell"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/GroupMember"
+            },
+            "type": "array",
+            "title": "Members"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cell",
+          "count",
+          "members"
+        ],
+        "title": "CellMembers"
       },
       "Check": {
         "properties": {
@@ -4694,6 +4851,81 @@
             "type": "array",
             "title": "Hover",
             "default": []
+          },
+          "cell": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cell"
+          },
+          "cells": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cells"
+          },
+          "parameter_set": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parameter Set"
+          },
+          "parameter_set_hover": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/HoverRow"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parameter Set Hover"
+          },
+          "groups": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/GroupLink"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groups"
+          },
+          "same_text_as": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Same Text As"
           }
         },
         "type": "object",
@@ -5047,6 +5279,231 @@
           "work"
         ],
         "title": "FoundWork"
+      },
+      "GroupLink": {
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "title": "Group Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "group_id",
+          "name"
+        ],
+        "title": "GroupLink",
+        "description": "A Lab group a reading belongs to (52.a), its name the export's, its page the view's `#/<kb>/groups/<id>`."
+      },
+      "GroupMember": {
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "title": "Source Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "pdf_page": {
+            "type": "integer",
+            "title": "Pdf Page"
+          },
+          "reading_key": {
+            "type": "string",
+            "title": "Reading Key"
+          },
+          "parameter_set": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parameter Set"
+          },
+          "result_said": {
+            "type": "string",
+            "title": "Result Said"
+          },
+          "same_text_as": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Same Text As"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_id",
+          "title",
+          "pdf_page",
+          "reading_key",
+          "result_said"
+        ],
+        "title": "GroupMember",
+        "description": "One reading of the group: its page, by work and number, and its own way onto the page (`?judgement=<key>`)."
+      },
+      "GroupPage": {
+        "properties": {
+          "knowledge_base": {
+            "type": "string",
+            "enum": [
+              "free",
+              "licensed"
+            ],
+            "title": "Knowledge Base"
+          },
+          "group_id": {
+            "type": "string",
+            "title": "Group Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "readings": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Readings"
+          },
+          "document": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document"
+          },
+          "document_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document By"
+          },
+          "document_html": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Html"
+          },
+          "document_why_not": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Why Not"
+          },
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/CellMembers"
+            },
+            "type": "array",
+            "title": "Cells"
+          }
+        },
+        "type": "object",
+        "required": [
+          "knowledge_base",
+          "group_id",
+          "name",
+          "cells"
+        ],
+        "title": "GroupPage"
+      },
+      "GroupRef": {
+        "properties": {
+          "knowledge_base": {
+            "type": "string",
+            "enum": [
+              "free",
+              "licensed"
+            ],
+            "title": "Knowledge Base"
+          },
+          "group_id": {
+            "type": "string",
+            "title": "Group Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "knowledge_base",
+          "group_id",
+          "name"
+        ],
+        "title": "GroupRef"
       },
       "HTTPValidationError": {
         "properties": {
@@ -5425,6 +5882,38 @@
           "rank"
         ],
         "title": "HitCard"
+      },
+      "HostRow": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/LabelledRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "rows"
+        ],
+        "title": "HostRow"
       },
       "HoverRow": {
         "properties": {
@@ -6559,6 +7048,24 @@
         "title": "Judgement",
         "description": "One judge's judgement of one reading (147.a), oldest first: by which version of the judge's prompt, in which state\nthat version is (a prototype, the active one, retired), whether the judge was asked again, and whether it counts."
       },
+      "LabelledRow": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "value"
+        ],
+        "title": "LabelledRow"
+      },
       "Ladder": {
         "properties": {
           "unit": {
@@ -7162,6 +7669,92 @@
         ],
         "title": "Milestone",
         "description": "One line of the corpus's history (X1.a, line 1, 19 Nov): its date, its name, and its figures summed over the knowledge\nbases it holds that this app serves, each base's part beside them. A line taken over from the person's file before\n19 Nov holds both bases summed (`summed`, no parts), and is never shown under `--public-only`, as it holds licensed\ncounts."
+      },
+      "ModelRow": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          },
+          "licence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/LabelledRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "rows"
+        ],
+        "title": "ModelRow"
+      },
+      "ModelsView": {
+        "properties": {
+          "about": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "About"
+          },
+          "hosts": {
+            "items": {
+              "$ref": "#/components/schemas/HostRow"
+            },
+            "type": "array",
+            "title": "Hosts"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelRow"
+            },
+            "type": "array",
+            "title": "Models"
+          },
+          "parameter_sets": {
+            "items": {
+              "$ref": "#/components/schemas/ParameterSetRow"
+            },
+            "type": "array",
+            "title": "Parameter Sets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hosts",
+          "models",
+          "parameter_sets"
+        ],
+        "title": "ModelsView"
       },
       "OpenedPage": {
         "properties": {
@@ -8490,6 +9083,155 @@
         ],
         "title": "PageRung",
         "description": "One level of a page's or a section's own ladder (V2.a): whether the page reaches it, said in a line."
+      },
+      "ParameterSetRef": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sha256"
+          },
+          "derived": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Derived"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "title": "ParameterSetRef",
+        "description": "The registry's parameter set a reading was read with (53.a): its version and hash, and `derived` (\"by its cell\")\nwhere the core named it after the fact from the reading's cell."
+      },
+      "ParameterSetRow": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "host": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Host"
+          },
+          "runtime": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runtime"
+          },
+          "parameters": {
+            "items": {
+              "$ref": "#/components/schemas/LabelledRow"
+            },
+            "type": "array",
+            "title": "Parameters"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/StageRow"
+            },
+            "type": "array",
+            "title": "Stages"
+          },
+          "limits": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Limits"
+          },
+          "used_by_cells": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Used By Cells"
+          },
+          "run": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupRef"
+            },
+            "type": "array",
+            "title": "Groups"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "state",
+          "parameters",
+          "stages",
+          "limits",
+          "used_by_cells",
+          "groups"
+        ],
+        "title": "ParameterSetRow"
       },
       "PersonMark": {
         "properties": {
@@ -10525,6 +11267,31 @@
         "title": "Rung",
         "description": "One level of a ladder: how many of the whole reach it, said in a line."
       },
+      "SameText": {
+        "properties": {
+          "reading_key": {
+            "type": "string",
+            "title": "Reading Key"
+          },
+          "cell": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cell"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reading_key"
+        ],
+        "title": "SameText",
+        "description": "A reading never judged whose text is byte for byte that of another, judged one (the core's `same_text_as`): that\nverdict holds for the text, never as one of its own."
+      },
       "SectionHit": {
         "properties": {
           "section": {
@@ -11262,6 +12029,41 @@
         ],
         "title": "Stage2Finding",
         "description": "What stage 2 found comparing the reading with the PDF's text layer; an older plan gives the kind alone."
+      },
+      "StageRow": {
+        "properties": {
+          "stage": {
+            "type": "string",
+            "title": "Stage"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "what": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "What"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stage"
+        ],
+        "title": "StageRow"
       },
       "StandIn": {
         "properties": {

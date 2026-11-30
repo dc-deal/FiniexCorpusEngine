@@ -607,6 +607,7 @@ watch(box, async () => {
           :recall-id="recallId"
           :recall-to="recallLink"
           :recalled-verdicts="recallId ? recalled?.verdicts ?? null : null"
+          :knowledge-base="kb"
           @block="showBlock"
         />
       </template>

@@ -483,6 +483,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/{knowledge_base}/groups/{group_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Group Detail
+         * @description A Lab group (52.a): what the export says of it, its document, and its readings by cell, each with its page.
+         */
+        get: operations["group_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Models
+         * @description The registry of hosts, models and parameter sets (53.a), each set with the groups its cells' readings belong to.
+         */
+        get: operations["list_models"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/calls": {
         parameters: {
             query?: never;
@@ -746,6 +786,14 @@ export interface components {
             purpose?: string | null;
             /** Cell */
             cell?: string | null;
+            /** Cells */
+            cells?: string[] | null;
+            parameter_set?: components["schemas"]["ParameterSetRef"] | null;
+            /** Groups */
+            groups?: string[] | null;
+            same_text_as?: components["schemas"]["SameText"] | null;
+            /** Text Sha256 */
+            text_sha256?: string | null;
             /** Reader Version */
             reader_version?: string | null;
             /** Prototype */
@@ -1008,6 +1056,15 @@ export interface components {
             rowspan: number;
             /** Colspan */
             colspan: number;
+        };
+        /** CellMembers */
+        CellMembers: {
+            /** Cell */
+            cell: string;
+            /** Count */
+            count: number;
+            /** Members */
+            members: components["schemas"]["GroupMember"][];
         };
         /** Check */
         Check: {
@@ -1701,6 +1758,18 @@ export interface components {
              * @default []
              */
             hover: components["schemas"]["HoverRow"][];
+            /** Cell */
+            cell?: string | null;
+            /** Cells */
+            cells?: string[] | null;
+            /** Parameter Set */
+            parameter_set?: string | null;
+            /** Parameter Set Hover */
+            parameter_set_hover?: components["schemas"]["HoverRow"][] | null;
+            /** Groups */
+            groups?: components["schemas"]["GroupLink"][] | null;
+            /** Same Text As */
+            same_text_as?: string | null;
         };
         /**
          * FormRule
@@ -1804,6 +1873,78 @@ export interface components {
              */
             best_sections: components["schemas"]["SectionHit"][];
         };
+        /**
+         * GroupLink
+         * @description A Lab group a reading belongs to (52.a), its name the export's, its page the view's `#/<kb>/groups/<id>`.
+         */
+        GroupLink: {
+            /** Group Id */
+            group_id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * GroupMember
+         * @description One reading of the group: its page, by work and number, and its own way onto the page (`?judgement=<key>`).
+         */
+        GroupMember: {
+            /** Source Id */
+            source_id: string;
+            /** Title */
+            title: string;
+            /** Pdf Page */
+            pdf_page: number;
+            /** Reading Key */
+            reading_key: string;
+            /** Parameter Set */
+            parameter_set?: string | null;
+            /** Result Said */
+            result_said: string;
+            /** Same Text As */
+            same_text_as?: string | null;
+        };
+        /** GroupPage */
+        GroupPage: {
+            /**
+             * Knowledge Base
+             * @enum {string}
+             */
+            knowledge_base: "free" | "licensed";
+            /** Group Id */
+            group_id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            /** Created By */
+            created_by?: string | null;
+            /** Created At */
+            created_at?: string | null;
+            /** Readings */
+            readings?: number | null;
+            /** Document */
+            document?: string | null;
+            /** Document By */
+            document_by?: string | null;
+            /** Document Html */
+            document_html?: string | null;
+            /** Document Why Not */
+            document_why_not?: string | null;
+            /** Cells */
+            cells: components["schemas"]["CellMembers"][];
+        };
+        /** GroupRef */
+        GroupRef: {
+            /**
+             * Knowledge Base
+             * @enum {string}
+             */
+            knowledge_base: "free" | "licensed";
+            /** Group Id */
+            group_id: string;
+            /** Name */
+            name: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1880,6 +2021,15 @@ export interface components {
             more_on_page_said?: string | null;
             /** Keywords Found */
             keywords_found?: string[] | null;
+        };
+        /** HostRow */
+        HostRow: {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind?: string | null;
+            /** Rows */
+            rows: components["schemas"]["LabelledRow"][];
         };
         /** HoverRow */
         HoverRow: {
@@ -2245,6 +2395,13 @@ export interface components {
             standing?: boolean | null;
             agent_prompt?: components["schemas"]["AgentPrompt"] | null;
         };
+        /** LabelledRow */
+        LabelledRow: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
         /**
          * Ladder
          * @description A work's or the corpus's coverage ladder, and the details a fold or a card shows.
@@ -2448,6 +2605,28 @@ export interface components {
             parts: {
                 [key: string]: components["schemas"]["Shares"];
             };
+        };
+        /** ModelRow */
+        ModelRow: {
+            /** Id */
+            id: string;
+            /** Vendor */
+            vendor?: string | null;
+            /** Licence */
+            licence?: string | null;
+            /** Rows */
+            rows: components["schemas"]["LabelledRow"][];
+        };
+        /** ModelsView */
+        ModelsView: {
+            /** About */
+            about?: string | null;
+            /** Hosts */
+            hosts: components["schemas"]["HostRow"][];
+            /** Models */
+            models: components["schemas"]["ModelRow"][];
+            /** Parameter Sets */
+            parameter_sets: components["schemas"]["ParameterSetRow"][];
         };
         /** OpenedPage */
         OpenedPage: {
@@ -2829,6 +3008,46 @@ export interface components {
              * @default
              */
             short: string;
+        };
+        /**
+         * ParameterSetRef
+         * @description The registry's parameter set a reading was read with (53.a): its version and hash, and `derived` ("by its cell")
+         *     where the core named it after the fact from the reading's cell.
+         */
+        ParameterSetRef: {
+            /** Version */
+            version: string;
+            /** Sha256 */
+            sha256?: string | null;
+            /** Derived */
+            derived?: string | null;
+        };
+        /** ParameterSetRow */
+        ParameterSetRow: {
+            /** Version */
+            version: string;
+            /** State */
+            state: string;
+            /** Model */
+            model?: string | null;
+            /** Host */
+            host?: string | null;
+            /** Runtime */
+            runtime?: string | null;
+            /** Parameters */
+            parameters: components["schemas"]["LabelledRow"][];
+            /** Stages */
+            stages: components["schemas"]["StageRow"][];
+            /** Limits */
+            limits: string[];
+            /** Used By Cells */
+            used_by_cells: string[];
+            /** Run */
+            run?: string | null;
+            /** Decision */
+            decision?: string | null;
+            /** Groups */
+            groups: components["schemas"]["GroupRef"][];
         };
         /**
          * PersonMark
@@ -3466,6 +3685,17 @@ export interface components {
              */
             readonly share: number | null;
         };
+        /**
+         * SameText
+         * @description A reading never judged whose text is byte for byte that of another, judged one (the core's `same_text_as`): that
+         *     verdict holds for the text, never as one of its own.
+         */
+        SameText: {
+            /** Reading Key */
+            reading_key: string;
+            /** Cell */
+            cell?: string | null;
+        };
         /** SectionHit */
         SectionHit: {
             /** Section */
@@ -3716,6 +3946,15 @@ export interface components {
             detail?: string | null;
             /** Severity */
             severity?: string | null;
+        };
+        /** StageRow */
+        StageRow: {
+            /** Stage */
+            stage: string;
+            /** Model */
+            model?: string | null;
+            /** What */
+            what?: string | null;
         };
         /**
          * StandIn
@@ -4941,6 +5180,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PromptList"];
+                };
+            };
+        };
+    };
+    group_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                knowledge_base: "free" | "licensed";
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_models: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsView"];
                 };
             };
         };

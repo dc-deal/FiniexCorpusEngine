@@ -229,7 +229,9 @@ type FormVerdictJson = { kind: string, kind_said: string, version: string | null
   reason_said?: string | null,
   overruled?: string | null, recall: string | null, show_why_not: string | null, block: string | null, rules: { rule: string | null }[] }
 type FormReadingJson = { key: string, kind_said: string, version: string | null, result_said: string, shown: boolean, test_reading: boolean,
-  recall: string | null, show_why_not?: string | null, verdicts: FormVerdictJson[], hover: { label: string, value: string }[] }
+  recall: string | null, show_why_not?: string | null, verdicts: FormVerdictJson[], hover: { label: string, value: string }[],
+  parameter_set?: string | null, parameter_set_hover?: { label: string, value: string }[] | null, cell?: string | null,
+  cells?: string[] | null, groups?: { group_id: string, name: string }[] | null, same_text_as?: string | null, reason_said?: string | null }
 // the verdicts as shown (decision 26): the served reading's on the page, a recalled one's on its recall
 type ShownJson = { said: string, said_at?: string | null, recalled: boolean, count: number | null, why_not?: string | null,
   rows: { kind_said: string, standing: boolean, recall: string | null, reason?: string | null }[] }
@@ -2913,6 +2915,67 @@ test('Readings and Lab part a result from its reason, the struck word right behi
   await page.addStyleTag({ content: '[data-part="page-form"] [data-part="reason"] { display: block; max-width: 3rem; }' })
   const narrow = await page.locator('[data-part="page-form"] [data-panel] tr.verdict-row').evaluateAll(rows => rows.map(row => Math.round(row.getBoundingClientRect().height)))
   expect(Math.max(...narrow) - Math.min(...narrow)).toBeGreaterThan(2)
+})
+
+// 52.a, 53.a (the operator on finance p. 446: every PaddleOCR row read "paddleocr-vl-1.6 · paddleocr-vl/pipeline", V9 and V13 not
+// told apart): a Lab reading names its parameter set as its version, on one line, the set's runtime, stages and limits in its
+// card, and its cells and groups on a line beneath, V9 found though its reading is stored under V8's label (F1). A group link
+// opens the group's page, its document and its readings by cell; a version opens its set in the Models view. The API's words
+test('a Lab reading names its parameter set, its cells and its groups, each a way to the set and the group (52.a, 53.a)', async ({ page, request }) => {
+  const form = await formOf(request, FINANCE, 446)
+  const lab = form.lab.filter(reading => reading.parameter_set)
+  test.skip(lab.length < 2, 'finance p. 446 holds fewer than two Lab readings with a parameter set today')
+  await page.setViewportSize({ width: 1400, height: 900 })
+  await page.goto(`/#/free/sources/${FINANCE}/page/446`)
+  await settled(page)
+  await page.locator('[data-part="page-form"] [data-tab="lab"]').click()
+  const panel = page.locator('[data-part="page-form"] [data-panel="lab"]')
+  const sets = panel.locator('[data-part="parameter-set"]')
+  // every Lab reading by its own set, the API's, each once: two of one model and one cell told apart
+  await expect(sets).toHaveText(lab.map(reading => reading.parameter_set!))
+  expect(new Set(lab.map(reading => reading.parameter_set)).size).toBe(lab.length)
+  // each on one line
+  expect(await sets.evaluateAll(links => links.filter(link => link.getClientRects().length > 1).map(link => link.textContent))).toEqual([])
+  // its card: the API's rows, label for label
+  await sets.first().hover()
+  await expect(page.locator('[data-part="hover-card"] .card-label')).toHaveText(lab[0]!.parameter_set_hover!.map(row => row.label))
+  await page.mouse.move(0, 0)
+  // its cells beneath, all of them where several cells produced it alike: V9's reading stored under V8's label is found
+  const origins = panel.locator('[data-part="reading-origin"] [data-part="cell"]')
+  await expect(origins).toHaveText(form.lab.filter(reading => reading.groups?.length).map(reading => (reading.cells ?? [reading.cell!]).join(', ')))
+  const v9 = form.lab.find(reading => (reading.cells ?? []).includes('LAB-PADDLE-V9-MP'))
+  if (v9) await expect(panel.locator(`tbody[data-reading="${v9.key}"] [data-part="cell"]`)).toContainText('LAB-PADDLE-V9-MP')
+  await page.screenshot({ path: `${SHOTS}/page_lab_sets.png` })
+  // and the check sees a set that is not the API's: one version's text changed, a moment
+  await sets.first().evaluate(link => { link.textContent = 'an invented set' })
+  expect(await sets.allTextContents()).not.toEqual(lab.map(reading => reading.parameter_set))
+  await page.reload()
+  await settled(page)
+  await page.locator('[data-part="page-form"] [data-tab="lab"]').click()
+
+  // a group link opens the group's page: the export's words, its document, its readings by cell, each a way onto its page
+  const grouped = form.lab.find(reading => reading.groups?.length)!
+  const group = grouped.groups![0]!
+  await panel.locator(`tbody[data-reading="${grouped.key}"] [data-part="group-link"]`).first().click()
+  await expect(page).toHaveURL(new RegExp(`#/free/groups/${group.group_id}$`))
+  const api = await (await request.get(`/api/free/groups/${group.group_id}`)).json() as { name: string, cells: { cell: string, count: number }[] }
+  await expect(page.locator('[data-part="group-name"]')).toContainText(api.name)
+  await expect(page.locator('[data-part="group-document"] h1')).toBeVisible()
+  expect(await page.locator('tbody[data-cell]').evaluateAll(bodies => bodies.map(body => body.getAttribute('data-cell'))))
+    .toEqual(api.cells.map(cell => cell.cell))
+  await expect(page.locator('[data-part="member-show"]')).toHaveCount(api.cells.reduce((sum, cell) => sum + cell.count, 0))
+  await expect(page.locator('[data-part="member-show"]').first()).toHaveAttribute('href', /\?judgement=[0-9a-f]+$/)
+  await page.screenshot({ path: `${SHOTS}/group_page.png` })
+
+  // a version opens its set in the Models view, marked and open, its groups links again
+  await page.goto(`/#/free/sources/${FINANCE}/page/446`)
+  await settled(page)
+  await page.locator('[data-part="page-form"] [data-tab="lab"]').click()
+  await sets.first().click()
+  await expect(page).toHaveURL(/#\/models\?set=/)
+  const chosen = page.locator(`tbody.chosen[data-set="${lab[0]!.parameter_set}"]`)
+  await expect(chosen.locator('[data-part="set-details"]')).toBeVisible()
+  await page.screenshot({ path: `${SHOTS}/models.png` })
 })
 
 // decision 25 (the operator: "no difference: this judgement found nothing; use show on its reading"): a show that would change

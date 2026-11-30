@@ -76,6 +76,13 @@ class FormVerdict(BaseModel):
     hover: list[HoverRow] = []
 
 
+class GroupLink(BaseModel):
+    """A Lab group a reading belongs to (52.a), its name the export's, its page the view's `#/<kb>/groups/<id>`."""
+
+    group_id: str
+    name: str
+
+
 class FormReading(BaseModel):
     """One reading of the page, in the Readings or the Lab tab: time · model · cost · version · result · show."""
 
@@ -100,6 +107,15 @@ class FormReading(BaseModel):
     show_why_not: str | None = None
     verdicts: list[FormVerdict] = []
     hover: list[HoverRow] = []
+    # what tells two readings of one model apart (52.a, 53.a): the cell that bought it, the registry's parameter set it was
+    # read with (its runtime, stages and limits in its card), the groups it belongs to, and for a text another reading's
+    # verdict holds for, that reading by its parameter set
+    cell: str | None = None
+    cells: list[str] | None = None  # every cell that produced it, its own first, where several did alike (F1)
+    parameter_set: str | None = None
+    parameter_set_hover: list[HoverRow] | None = None
+    groups: list[GroupLink] | None = None
+    same_text_as: str | None = None
 
 
 class AnsweredJudgement(BaseModel):
@@ -358,11 +374,37 @@ def promoted_said(attempt: Any) -> str | None:
     return 'promoted from the Lab' + (f': {promoted.reason_short or promoted.reason}' if promoted.reason_short or promoted.reason else '')
 
 
-def reading_row(attempt: Any, people: list[Any], chosen: Any = None, trials: bool = False) -> FormReading:
+def set_hover(reference: Any, entry: dict | None) -> list[HoverRow]:
+    """A parameter set in a card (53.a): its state, model, host and runtime, each stage with its model and what it does,
+    its limits, and how the core named it where it derived it; the registry's words."""
+    rows = [HoverRow(label='version', value=reference.version)]
+    named = [HoverRow(label='named', value=reference.derived)] if getattr(reference, 'derived', None) else []
+    if entry is None:
+        return [*rows, HoverRow(label='registry', value='not in the registry on this machine'), *named]
+    rows += [HoverRow(label=label, value=str(value)) for label, value in (
+        ('state', entry.get('state')), ('model', entry.get('model')), ('host', entry.get('host')), ('runtime', entry.get('runtime')))
+        if value]
+    rows += [HoverRow(label=f"stage: {stage.get('stage') or 'stage'}",
+                      value=' · '.join(part for part in (stage.get('model') or 'code', stage.get('what')) if part))
+             for stage in entry.get('stages') or []]
+    rows += [HoverRow(label='limit', value=limit) for limit in entry.get('limits') or []]
+    return [*rows, *named]
+
+
+def reading_row(attempt: Any, people: list[Any], chosen: Any = None, trials: bool = False, lab: dict | None = None,
+                by_key: dict[str, Any] | None = None) -> FormReading:
     """A reading's row and its verdicts, newest first (31.a): a pipeline reading's judgements that count and the person's
     verdicts in Readings; in the Lab its trials alone (`trials`, 37.a); a Lab reading's every judgement and verdict."""
     prototype = bool(attempt.prototype)
     state, said, why = result_of(attempt, prototype)
+    # a text another reading's verdict holds for, never a verdict of its own: said as that reading's, by its parameter set
+    same = getattr(attempt, 'same_text_as', None)
+    other = (by_key or {}).get(same.reading_key) if same is not None else None
+    named = None
+    if same is not None and not attempt.judgements:
+        named = (other.parameter_set.version if other is not None and getattr(other, 'parameter_set', None) else None) or same.cell
+        word = result_of(other, bool(other.prototype))[1] if other is not None else None
+        state, said, why = 'none', 'same text', f'judged as {named}' + (f': {word}' if word else '')
     judgements = attempt.judgements or []
     if trials:
         judgements = [judgement for judgement in judgements if not judgement.counts]
@@ -385,6 +427,13 @@ def reading_row(attempt: Any, people: list[Any], chosen: Any = None, trials: boo
                        promotable=prototype and attempt.reader_version == 'page/1' and not getattr(attempt, 'promoted', None),
                        recall=None if attempt.shown else attempt.reading_key,
                        served_said='served' if attempt.shown else None,
+                       cell=getattr(attempt, 'cell', None),
+                       cells=getattr(attempt, 'cells', None) or None,
+                       parameter_set=reference.version if (reference := getattr(attempt, 'parameter_set', None)) else None,
+                       parameter_set_hover=set_hover(reference, (lab or {}).get('sets', {}).get(reference.version)) if reference else None,
+                       groups=[GroupLink(group_id=group, name=(lab or {}).get('groups', {}).get(group) or group)
+                               for group in getattr(attempt, 'groups', None) or []] or None,
+                       same_text_as=named,
                        show_why_not=reading_why_not(verdicts) if not attempt.shown else None,
                        verdicts=verdicts,
                        hover=reading_hover(attempt, chosen))
@@ -525,7 +574,7 @@ def shown_verdicts(attempts: list[Any], people: list[Any], reading_key: str | No
     return ShownVerdicts(said=said, said_at=said_at, recalled=number is not None, count=len(rows), rows=rows)
 
 
-def form_of(attempts: list[Any] | None, people: list[Any], chosen: Any = None) -> PageForm | None:
+def form_of(attempts: list[Any] | None, people: list[Any], chosen: Any = None, context: dict | None = None) -> PageForm | None:
     """A read page's form: its pipeline readings (the one shown first, the earlier ones newest first), the Lab (its test
     readings and the trials on pipeline readings, newest first, counted by its trials) and the verdicts on the served
     reading as shown; None for a page no reader has read."""
@@ -535,10 +584,11 @@ def form_of(attempts: list[Any] | None, people: list[Any], chosen: Any = None) -
     pipeline = [*[attempt for attempt in pipeline if attempt.shown], *reversed([attempt for attempt in pipeline if not attempt.shown])]
     lab = sorted((attempt for attempt in attempts if attempt.prototype and not getattr(attempt, 'promoted', None)),
                  key=lambda one: one.stored_at or '', reverse=True)
-    readings = [reading_row(attempt, people, chosen) for attempt in pipeline]
+    by_key = {attempt.reading_key: attempt for attempt in attempts}
+    readings = [reading_row(attempt, people, chosen, lab=context, by_key=by_key) for attempt in pipeline]
     # the Lab (37.a): the test readings, and beside them each pipeline reading's own row holding what was tried on it
-    tried = [(attempt, reading_row(attempt, people)) for attempt in lab]
-    tried += [(attempt, reading_row(attempt, people, chosen, trials=True)) for attempt in pipeline
+    tried = [(attempt, reading_row(attempt, people, lab=context, by_key=by_key)) for attempt in lab]
+    tried += [(attempt, reading_row(attempt, people, chosen, trials=True, lab=context, by_key=by_key)) for attempt in pipeline
               if any(not judgement.counts for judgement in attempt.judgements or [])]
     trials = len(lab) + sum(1 for attempt in pipeline for judgement in attempt.judgements or [] if not judgement.counts)
 

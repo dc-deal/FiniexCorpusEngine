@@ -17,7 +17,7 @@ import { useFrameStore } from '@/stores/frame_store'
 const MENU = [
   { group: 'Ask', routes: ['librarian'] },
   { group: 'Holding', routes: ['sources', 'shelf'] },
-  { group: 'Checks', routes: ['issues', 'errors', 'prompts'] },
+  { group: 'Checks', routes: ['issues', 'errors', 'prompts', 'models'] },
   { group: 'Operations', routes: ['runs', 'calls'] },
 ] as const
 
