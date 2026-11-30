@@ -456,7 +456,23 @@ def attempts_of(store, cells: tuple[str, ...]) -> dict[tuple[str, int], list[dic
             'retry_of': record.get('retry_of'), 'class_now': vision_batches.current_class(record, store),
             'stored_at': record.get('stored_at'), 'deviation': record.get('deviation'),
             'provider': record.get('provider', 'anthropic'), 'upstream': record.get('response_provider'),  # who served a 2nd reader
-            'cost_usd': cost_of(record), 'format_errors': format_errors(record, store)})
+            'cost_usd': cost_of(record), 'format_errors': format_errors(record, store),
+            'text_sha256': record.get('text_sha256')})  # equal texts share a verdict (`with_same_text`)
+    return found
+
+
+def with_same_text(attempts: list[dict]) -> list[dict]:
+    """A page's attempts, each one the judge never saw but whose text is byte for byte that of one it did naming that one
+    (`same_text_as`: its key and cell), the latest judged where several are: the verdict is the text's. Found 30 Nov: a Lab
+    reading assembled again by a later converter (V15, V17) showed "no judge" beside the judged V13 with the same text.
+    It never becomes a judgement of the attempt's own."""
+    judged = {attempt['text_sha256']: attempt for attempt in attempts if attempt.get('judgements') and attempt.get('text_sha256')}
+    found = []
+    for attempt in attempts:
+        twin = judged.get(attempt.get('text_sha256'))
+        if not attempt.get('judgements') and twin is not None and twin is not attempt:
+            attempt = {**attempt, 'same_text_as': {'reading_key': twin['reading_key'], 'cell': twin.get('cell')}}
+        found.append(attempt)
     return found
 
 
@@ -758,6 +774,22 @@ def with_session_pages(base: KnowledgeBase, store, records: list[dict], valid: C
     return records + sorted(alone, key=lambda record: (record['file'], record['pdf_page']))
 
 
+EXPERIMENTS = REPO / 'docs' / 'experiments'  # a free group's document, by the reading_groups module's rule
+
+
+def groups_with_documents(knowledge_base: str, groups: list[dict], documents: Path = EXPERIMENTS) -> list[dict]:
+    """The groups as stored; a free group made without naming its document gets the one its rule places at
+    `docs/experiments/<group id>.md`, where that file exists, marked `document_by: "its place"` (a group is never changed,
+    so a document written after it was made is found by its place; found 30 Nov with the two held-out groups)."""
+    found = []
+    for group in groups:
+        place = documents / f"{group['group_id']}.md"
+        if not group.get('document') and knowledge_base == 'free' and place.exists():
+            group = {**group, 'document': f"docs/experiments/{group['group_id']}.md", 'document_by': 'its place'}
+        found.append(group)
+    return found
+
+
 def export(base: KnowledgeBase = FREE, store=None) -> dict:
     """Write one knowledge base's readings and their index; returns the index.
 
@@ -832,7 +864,7 @@ def export(base: KnowledgeBase = FREE, store=None) -> dict:
                'resolution': record.get('resolution'), 'class_when_collected': record['result_class'], 'class_now': class_now,
                'error_type': record.get('error_type'), 'error_message': record.get('error_message'),  # the provider's words, never page text
                'deviation': record.get('deviation'), 'chosen': record.get('chosen'),  # why a reading off the default stands here
-               'attempts': [{**attempt, 'check': attempt_check(states.get(attempt['reading_key']), judgements.get(attempt['reading_key'])),
+               'attempts': with_same_text([{**attempt, 'check': attempt_check(states.get(attempt['reading_key']), judgements.get(attempt['reading_key'])),
                              'judgements': judgements_with_standing(
                                  judgements.get(attempt['reading_key'], []), attempt['reading_key'] == record['reading_key'],
                                  lab=bool(attempt.get('prototype')) and attempt['reading_key'] not in
@@ -842,7 +874,7 @@ def export(base: KnowledgeBase = FREE, store=None) -> dict:
                                 if attempt['reading_key'] in promotions.get((record['file'], record['pdf_page']), {}) else {}),
                              # the groups it was kept in (52.a); none for the root's
                              **({'groups': grouped[attempt['reading_key']]} if attempt['reading_key'] in grouped else {})}
-                            for attempt in attempts.get((record['file'], record['pdf_page']), [])],
+                            for attempt in attempts.get((record['file'], record['pdf_page']), [])]),
                'check': with_block_classes_from(states.get(record['reading_key']), served_facts and served_facts['classes']),
                'human': human_of(people.get((record['file'], record['pdf_page']), []), record['reading_key'],
                                  resets.get((record['file'], record['pdf_page']), []), judgements),
@@ -897,7 +929,7 @@ def export(base: KnowledgeBase = FREE, store=None) -> dict:
         row['category'] = category_of(row['page_kind'], [titles[unit] for unit in row['units'] or [] if unit in titles],
                                       exercise_titles)
     index = {'about': ABOUT[base.name], 'knowledge_base': base.name, 'cells': list(cells), 'works': works,
-             'groups': pipeline_db.reading_groups(base.name), 'pages': rows}
+             'groups': groups_with_documents(base.name, pipeline_db.reading_groups(base.name)), 'pages': rows}
     replace_file(base.export / 'index.json', (json.dumps(index, indent=1, ensure_ascii=False) + '\n').encode('utf-8'))
     if base.tracked:
         replace_file(base.export / 'README.md', readme(sorted({row['file'] for row in rows})).encode('utf-8'))

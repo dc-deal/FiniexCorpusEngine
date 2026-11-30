@@ -357,3 +357,12 @@ def test_each_row_names_what_stands_where_its_reading_is_not_served(licensed, mo
     rows = {row['pdf_page']: row for row in reading_export.export(base, store)['pages']}
     assert rows[3]['fallback'] == served_readings.LEGACY_ROUTE and rows[3]['route'].startswith('legacy markdown: ')
     assert rows[2]['fallback'] in (None, served_readings.TEXT_LAYER)
+
+
+def test_an_attempt_with_a_judged_twins_text_names_it_and_never_gets_a_verdict_of_its_own():
+    judged = {'reading_key': 'k13', 'cell': 'LAB-PADDLE-V13-MP', 'text_sha256': 't', 'judgements': [{'verdict': 'ok'}]}
+    twin = {'reading_key': 'k17', 'cell': 'LAB-PADDLE-V17-MP', 'text_sha256': 't', 'judgements': []}
+    other = {'reading_key': 'k9', 'cell': 'LAB-PADDLE-V9-MP', 'text_sha256': 'u', 'judgements': []}
+    found = reading_export.with_same_text([judged, twin, other])
+    assert found[1]['same_text_as'] == {'reading_key': 'k13', 'cell': 'LAB-PADDLE-V13-MP'} and found[1]['judgements'] == []
+    assert 'same_text_as' not in found[0] and 'same_text_as' not in found[2]

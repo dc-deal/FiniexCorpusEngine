@@ -30,6 +30,18 @@ def test_a_group_is_made_once_filled_without_doubles_and_never_changed(tmp_path)
         connection.execute('DELETE FROM reading_group_members')
 
 
+def test_a_group_made_without_its_document_finds_it_by_its_place(tmp_path):
+    from backend.conversion.store import reading_export
+    (tmp_path / 'heldout-2026-11-28.md').write_text('# a group document\n', encoding='utf-8')
+    groups = [{'group_id': 'heldout-2026-11-28', 'document': None}, {'group_id': 'no-document-yet', 'document': None},
+              {'group_id': 'night-2026-11-26', 'document': 'docs/experiments/night-2026-11-26.md'}]
+    found = reading_export.groups_with_documents('free', groups, tmp_path)
+    assert found[0] == {'group_id': 'heldout-2026-11-28', 'document': 'docs/experiments/heldout-2026-11-28.md',
+                        'document_by': 'its place'}
+    assert found[1] == groups[1] and found[2] == groups[2]  # none written yet; one named when it was made
+    assert reading_export.groups_with_documents('licensed', groups, tmp_path)[0]['document'] is None  # stays local
+
+
 def test_no_group_is_an_empty_root(tmp_path):
     assert pipeline_db.reading_groups('free', path=tmp_path / 'none.sqlite') == []
     assert pipeline_db.groups_of_readings('free', path=tmp_path / 'none.sqlite') == {}
