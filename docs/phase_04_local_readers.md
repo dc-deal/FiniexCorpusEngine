@@ -423,6 +423,24 @@ conclusions) found 17 faults; each was checked against the code and the data bef
   A stage's seconds in a chain's results are the first reader's alone (F10); the second readers' stand in their own
   files and in the group documents.
 
+**Can the free check stand in for the judge? (68.d, 30 Nov).** The loop above needs the judge on every page, and the judge
+is the cost. Stage 2 checks a reading against the PDF's text layer by code, at no cost. Run on the 60 first-stage pages
+(the mini pilot's V9, set A's HO1, set B's HB1) beside the judge's stored verdicts:
+
+| | pages |
+|---|---|
+| the judge's bad pages | 18 of 60 |
+| of them stage 2 calls suspicious | 9 (and 2 more are invalid, so judged anyway) |
+| of those, stage 2 names the very block the judge named | 7 |
+| ok pages stage 2 calls suspicious | 8 of 42 |
+| pages holding a block stage 2 cannot check (a formula drawn as paths, a table, a figure), which go to the judge (83.a) | 57 of 58 valid |
+
+Stage 2 finds the misread words ("or example", "platykuric", a column head's CJK character) and usually names their
+block, so it can send a block to the second reader without the judge. It cannot see the faults that stand in what it
+cannot check (a journal's rows, a slashed zero inside a formula, an order). On these pages, chosen for their structure,
+the rule "judge what stage 2 cannot check" would send nearly every page to the judge; the corpus as a whole holds far
+more plain prose.
+
 The night's settings are reproducible: the same server settings gave every answer byte for byte again. Any change to
 the server's numerics changes some answers, so it belongs in the parameter set. A loop stop must allow a table's
 honestly repeated rows (that page prints fifteen equal coupons); four repeats is a test, not a setting.
