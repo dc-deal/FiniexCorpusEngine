@@ -172,3 +172,9 @@ The record of how this phase came about, mistakes included.
   the table's delete guard put back in the same transaction, and the import now writes only for the real store); and a
   first dollar rule took an inequality's `<` for a table cell's edge, caught by comparing /10 with /11 on all 60 pages.
   A shell heredoc twice more turned an escape into a control character; every Python file was then scanned for them.
+- **A second witness (69.a, 30 Nov):** chosen by the operator from three options to lower the judge's share (the
+  operator's aim: 50 to 70 %, later 40 %). The witness was Qwen3-VL rather than GLM-4.5V, since it read tables nearly as
+  well (220 of 224) at a fiftieth of the time. Inline math was added to the witness's work after the count of uncheckable
+  blocks showed it the largest kind; the strict agreement measure failed on notation, so a content measure was added and
+  both are reported. A run began three minutes before its booked window; the plan says so. The judge on E2's pages was
+  uneven once more: it called a caption binding wrong that the judge before it had passed.

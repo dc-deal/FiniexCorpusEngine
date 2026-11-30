@@ -441,6 +441,17 @@ cannot check (a journal's rows, a slashed zero inside a formula, an order). On t
 the rule "judge what stage 2 cannot check" would send nearly every page to the judge; the corpus as a whole holds far
 more plain prose.
 
+**A second witness, and stage 2 as the trigger (69.a, 30 Nov; group `second-witness-2026-11-30`).** E1: Qwen3-VL reads
+every formula, table and uncheckable prose region again, independently; where it agrees with the first reader, the block
+counts as confirmed. It confirms 107 of 113 formulas, 69 of 110 paragraphs with inline math, 12 of 48 tables, and never
+a block the judge named on a bad page; the pages a judge would see fall from 59 to 51 of 60 with no bad page left
+unjudged. Carried over to the free corpus's mix of blocks, the judge's share would fall from 72 % to about 63 %, and to
+about 40 % if tables, drawn text and inline math were confirmed far more often (tables are the corpus's largest kind of
+uncheckable block). E2: the prose regions stage 2 called suspect, read again with no judge before it, mended a misread
+word on one bad page; on two pages stage 2 was clean afterwards while the judge still found a fault it cannot see (a
+caption's binding, a font's own glyph), so a clean stage 2 after a re-read is no certificate. The group document holds
+the tables: [docs/experiments/second-witness-2026-11-30.md](experiments/second-witness-2026-11-30.md).
+
 The night's settings are reproducible: the same server settings gave every answer byte for byte again. Any change to
 the server's numerics changes some answers, so it belongs in the parameter set. A loop stop must allow a table's
 honestly repeated rows (that page prints fifteen equal coupons); four repeats is a test, not a setting.

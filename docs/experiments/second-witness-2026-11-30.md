@@ -1,0 +1,74 @@
+# A second witness, and stage 2 as the trigger (30 Nov 2026)
+
+Group `second-witness-2026-11-30` (E2's readings, cells LAB-PADDLE-HO-E2 and LAB-PADDLE-HB-E2). The local chain reaches
+93 % of pages passing only because a judge reads every page; the judge is the cost. Stage 2, the free check against the
+PDF's text layer, already decides which of Sonnet's pages a judge sees (72 % of the free corpus's served pages are judged:
+49 % for a block stage 2 cannot check, 15 % suspicious, 8 % the random sample). Two experiments on the 60 first-stage
+pages of the mini pilot and the held-out sets, measured against the judge's stored verdicts (18 of the 60 pages bad).
+Chapter: [phase 4](../phase_04_local_readers.md).
+
+## Comparison
+
+**E1, a second witness for what stage 2 cannot check.** Qwen3-VL-30B reads every formula, table and uncheckable prose
+region again, independently; where its reading and the first reader's agree, the block counts as confirmed. Agreement is
+measured with the gold score's own instruments: a formula by its KaTeX tokens, a table by its cells (all in place, or the
+same filled cells), a paragraph by its printed content in order (words and formula tokens), drawn text by its words.
+
+| uncheckable block | confirmed by the witness |
+|---|---|
+| formula | 107 of 113 |
+| paragraph with inline math | 69 of 110 |
+| table | 12 of 48 |
+| paragraph of drawn text | 7 of 15 |
+
+Not one confirmed block is a block the judge named on a bad page. As a rule for which pages a judge sees:
+
+| pages the judge sees, of 60 | judged | bad pages left unjudged |
+|---|---|---|
+| today: invalid, suspicious, or any block stage 2 cannot check | 59 | 0 |
+| with the witness (strict agreement) | 56 | 0 |
+| with the witness (content agreement) | 51 | 0 |
+
+These pages were chosen for their structure. Carried over to the mix of the free corpus's 1,773 served pages (an
+estimate, the rates measured here applied to the kinds of block each page holds), the judge's share falls from 72 % to
+about 63 %; with tables confirmed at 80 %, about 53 %; with drawn text at 90 % too, about 48 %; with inline math at 85 %
+and figure text at 70 % as well, about 40 %. Tables are the largest kind in the corpus (1,202 blocks) and the weakest
+confirmed here.
+
+**E2, stage 2 as the trigger.** The prose regions stage 2 called suspect on sets A and B (12 regions, 8 pages) read again
+by GLM-4.5V with no judge before it, then stage 2 run again:
+
+| page | the judge before | stage 2 after | the judge after |
+|---|---|---|---|
+| finance p. 401 ("or example") | bad | clean | **ok** |
+| carta p. 4 | ok | clean | ok |
+| finance p. 433 | ok | clean | bad (a caption bound to the other panel; the first judge had passed the same binding) |
+| deep walk-forward p. 10 | bad | clean | bad ("≥30%" for a printed "¿30%", a paper font's own glyph) |
+| finance p. 436 | bad | still suspect | ok (the same text a judge passed in HB2) |
+| deep walk-forward p. 34, finance p. 438, accounting p. 721 | bad, bad, ok | still suspect | |
+
+Stage 2 found a misread prose word and the re-read mended it with no judge; but a page stage 2 calls clean after a
+re-read is no certificate: a binding and a printed glyph are outside what it sees.
+
+## Performance
+
+FiniexCompute, 30 Nov, 18:02 to 18:17: Qwen3-VL-30B-A3B read 322 regions (196 formulas and tables, 126 prose) in about
+11 minutes, under 1 s a formula and about 2 s a table; two tables of a thousand cells reached the 8,192-token limit.
+GLM-4.5V read 17 prose regions in 2 minutes. The judge: 4 pages, one agent.
+
+## Course
+
+Stage 2 was run first on the 60 pages beside the stored verdicts (68.d): it calls 9 of the 18 bad pages suspicious, but
+57 of 58 valid pages hold a block it cannot check, chiefly formulas, inline math and tables. So E1 asked a witness for
+those blocks; inline math was added once the count showed it as the largest kind on these pages. A first, strict measure
+of agreement (every inline formula alike) failed on notation alone (a variable set as math by one reader, as text by
+the other; `\overset` for `\stackrel`), so a content measure was added beside it, and both are reported. E2 was measured
+on sets A and B only: the mini pilot's first stage is an assembly that takes no re-read text.
+
+## Models and settings
+
+| role | model | settings |
+|---|---|---|
+| witness (E1) | Qwen3-VL-30B-A3B Q4_K_M | llama.cpp, every layer on the GPU, 32k context; prompts `local_qwen3vl_formula_reread.txt`, `local_second_table_region.txt`, `local_second_text_region.txt`; 8,192 tokens |
+| re-reader (E2) | GLM-4.5V Q4_K_M | as V9, without thinking; `glm45v-second/text-1` |
+| assembly | `paddle-blocks-to-page1/9` (set A), `/10` (set B) | parameter sets `paddleocr-vl-glm45v/13` and `/14` |

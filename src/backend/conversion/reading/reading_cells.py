@@ -123,6 +123,11 @@ TEST_READING_CELLS = {cell.name: cell for cell in [
     # (HB2) the judge's flagged regions are read again
     *[Cell(f'LAB-PADDLE-HB{number}', 'paddleocr-vl-1.6', 'hi', 'markdown', HELDOUT_B, max_tokens=4096, mode=LOCAL,
            reader_version='paddleocr-vl/pipeline') for number in (1, 2)],
+    # 69.a, E2 (30 Nov): the first stage with the prose regions stage 2 called suspect read again, no judge before it
+    Cell('LAB-PADDLE-HO-E2', 'paddleocr-vl-1.6', 'hi', 'markdown', HELDOUT, max_tokens=4096, mode=LOCAL,
+         reader_version='paddleocr-vl/pipeline'),
+    Cell('LAB-PADDLE-HB-E2', 'paddleocr-vl-1.6', 'hi', 'markdown', HELDOUT_B, max_tokens=4096, mode=LOCAL,
+         reader_version='paddleocr-vl/pipeline'),
 ]}
 
 

@@ -118,6 +118,13 @@ MODELS = {
     'paddleocr-vl-hb2': {'cell': 'LAB-PADDLE-HB2', 'answer': 'blocks', 'prompt': None,
                          'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V and Qwen3.8-27B (llama.cpp)',
                          'parameter_set': 'paddleocr-vl-glm45v/12', 'assembly': 10},
+    # 69.a, E2 (30 Nov): stage 2 as the trigger, on HO1's and HB1's blocks (their run folders hold the -e2 copies)
+    'paddleocr-vl-ho1-e2': {'cell': 'LAB-PADDLE-HO-E2', 'answer': 'blocks', 'prompt': None,
+                            'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V (llama.cpp)',
+                            'parameter_set': 'paddleocr-vl-glm45v/13', 'assembly': 9},
+    'paddleocr-vl-hb1-e2': {'cell': 'LAB-PADDLE-HB-E2', 'answer': 'blocks', 'prompt': None,
+                            'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V (llama.cpp)',
+                            'parameter_set': 'paddleocr-vl-glm45v/14', 'assembly': 10},
 }
 STOP_REASONS = {'stop': 'end_turn', 'length': 'max_tokens', None: 'end_turn'}
 BOX = re.compile(r'bbox="(\d+) (\d+) (\d+) (\d+)"')
