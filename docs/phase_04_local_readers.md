@@ -456,7 +456,9 @@ leaves out the printed column letters and row numbers; and real misreadings by o
 notation or spacing alone, which the measure now accepts; the estimate stays at about 63 %. Told to keep a
 spreadsheet's printed frame (70.c), the witness agrees on the spreadsheets and its remaining disagreements turn into
 real misreadings, some of them the first reader's that the judge had named; taking the witness's finer cutting of
-T-accounts (70.d) made one page of five worse, since a stacked amount's side and line are content. The group document holds
+T-accounts (70.d) made one page of five worse, since a stacked amount's side and line are content; Qwen3.8 thinking as
+the table witness (70.b) confirmed 19 table cases against 16 in 5.5 hours against 10 minutes, and the corpus estimate
+stays at about 63 %. The tables differ for real reasons. The group document holds
 the tables: [docs/experiments/second-witness-2026-11-30.md](experiments/second-witness-2026-11-30.md).
 
 The night's settings are reproducible: the same server settings gave every answer byte for byte again. Any change to

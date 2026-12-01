@@ -188,3 +188,6 @@ The record of how this phase came about, mistakes included.
   looked like a fault of the analysis and were checked: the tables had changed (44 of 66), different ones agreed, and the
   sum happened to stay at 16. 70.d was the one experiment of the night that made a page worse, which is what it was
   there to find out.
+- **70.b, overnight:** Qwen3.8 thinking ran 5.5 hours and seven minutes past its extended window (the plan says so). The
+  operator asked for the bench machine to be switched off once done; a remote poweroff needs a password line 1 does not
+  hold, so it was left on, the booking line corrected after it had first claimed the switch-off.

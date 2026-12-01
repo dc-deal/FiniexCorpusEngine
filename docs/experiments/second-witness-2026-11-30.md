@@ -82,6 +82,20 @@ misreadings, and the witness finds the first reader's (finance p. 503's column h
 fault the judge named, the witness reading "I"; "$301,470" against "$301,970" on p. 589). A disagreement is a signal
 worth a judge's look, which is how the rule uses it.
 
+**Qwen3.8-27B thinking as the table witness (70.b).** The best second reader of tables (221 of 224 against gold on the
+mini pilot) read the 66 tables with the same prompt overnight: 5.5 hours against Qwen3-VL's 10 minutes, four tables cut
+at 8,192 tokens and two left empty, the thinking having spent the budget. It confirms 19 of the 55 table cases (Qwen3-VL
+16); the judge would see 48 of the 60 pages (50 with Qwen3-VL), still with no bad page left unjudged and no block the
+judge named confirmed. On the corpus's mix the estimate stays at about 63 %: most pages there hold several tables, so a
+better rate per table moves the chance that all of a page's tables agree only a little. The tables differ for real
+reasons, and a stronger witness does not change that.
+
+| table witness | prompt | tables confirmed of 55 | pages judged of 60 | the corpus estimate | time for 66 tables |
+|---|---|---|---|---|---|
+| Qwen3-VL-30B | `glm45v-second/table-1` | 16 | 50 | about 63 % | 4 min |
+| Qwen3-VL-30B | `witness/table-2` (the frame kept) | 16 | 50 | about 63 % | 10 min |
+| Qwen3.8-27B thinking | `witness/table-2` | 19 | 48 | about 63 % | 5.5 h |
+
 **Stacked entries as rows of their own (70.d).** Where both readers read the same characters but the first put a
 T-account's stacked entries into one cell (11 tables), a variant took the witness's finer cutting and the judge read the
 five pages it touched: three stayed ok, accounting p. 279 stayed bad (now amounts in the wrong column), and accounting
