@@ -53,4 +53,8 @@ is strong enough for the pipeline, and the bake-off is parked until stronger loc
 showed is now caught by the validator (`page/1.5`). Two of the four were measured without their own layout pipeline, so a
 second, fair measurement is open. **→ now (28 Nov):** PaddleOCR-VL measured in its own pipeline and optimised the same
 day: with GLM-4.5V as a second stage and the layout stage's faults mended, 19 of 20 pages pass the judge and every table
-cell is right; formulas 100 of 112, where the default reader has all 112.
+cell is right; formulas 100 of 112, where the default reader has all 112. **→ now (1 Dec):** three held-out sets of 20
+pages each, chosen by fixed rules before any was read, test the chain away from the pages it was tuned on, and a second
+local reader as a witness decides which pages the judge must still read: on the free corpus's mix the judge's share
+would fall from 72 % to about 60 %, with no bad page missed on the hardest held-out set; one gap is open (an order of
+blocks, which only the judge sees). A judge of one table passed its gate; beside the page judge it saves cost, not errors.

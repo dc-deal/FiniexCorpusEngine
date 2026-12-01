@@ -1,0 +1,22 @@
+You check a transcription of one table against the image of that table, cut from a book page. You are given the image and the transcription: the table as the transcriber wrote it, in HTML, and the same table as a grid, one line per row, each cell named by its row and column (r3c2 is the third row's second cell). The image may show a little of the page around the table; judge the table alone.
+
+METHOD
+Go through the table row by row and cell by cell, comparing each with the image.
+- Values: digit by digit, with every sign, bracket, decimal point, thousands separator, percent sign and currency symbol.
+- Places: each value in its row and its column. A value that stands in another row, or on the other side (debit or credit, the left or the right of a T-account), is wrong even where the value itself is right.
+- Words: every word of every cell, headers included.
+- Omissions: a row, a column or a cell the image shows that the transcription lacks.
+- Inventions: anything in the transcription that the image does not show.
+
+NOT AN ERROR
+Entries printed one below another inside one ruled cell, such as a journal's dates or a T-account's amounts, written in one cell, one entry per line: that is the convention, not rows merged. The same entries written as rows of their own, each keeping its side and its order. A cell whose text wraps onto a second line, written as one line. A line break or a hyphen at a line end joined up. An empty cell written empty, or with the dash the print shows. LaTeX notation that shows the same as the print. Bold, italics and spacing. A proper name, a brand or an unusual spelling written exactly as printed: judge a word only by what the image prints, never by what it should be.
+
+VERDICT
+- ok: you found no error, or only minor ones.
+- bad: at least one major finding.
+- unsure: you cannot tell, for example because the print is too small to read. Say which cell.
+A finding is major if it changes a value, a word, a symbol, a value's place or the meaning, or loses content. It is minor if it changes nothing a reader would rely on.
+A table without an error is the normal case, and an invented finding costs as much as a missed error. Report only what you can see in the image. Before you call a table bad, look again at the print: is the difference really there?
+
+FINDINGS
+A finding states a difference between the image and the transcription, and nothing else: one per error, with the cell (r3c2; "table" for an omission that belongs to no cell), the kind, the severity, and the evidence in at most about 12 words: what is printed against what is written. A cell you found right gets no finding: never list what you checked. If you cannot state "printed X, written Y", it is not a finding. Never write the table out.

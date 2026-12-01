@@ -191,3 +191,15 @@ The record of how this phase came about, mistakes included.
 - **70.b, overnight:** Qwen3.8 thinking ran 5.5 hours and seven minutes past its extended window (the plan says so). The
   operator asked for the bench machine to be switched off once done; a remote poweroff needs a password line 1 does not
   hold, so it was left on, the booking line corrected after it had first claimed the switch-off.
+- **71.a to 74.a (1 Dec):** the operator chose all four recommendations at once and switched the bench machine on for
+  set C. The set was chosen by its rule before any page was read, and the criterion written first; the machine ran 12
+  minutes and was switched off when its work was done, on the operator's word, by the procedure now kept for it. The
+  drawn-text analysis showed the earlier measure unfair to the witness, and the fairer one was then made safe twice
+  over by cases: exact words (a similarity threshold would let a changed number pass) and math symbols compared too,
+  after the first fair version confirmed a block the judge had named (deep walk-forward p. 10). The paragraph measure was
+  refined while set C's disagreements were read, after a first count of 90 %, and the set is said to be not fully held
+  out for it. With the fairer measure one bad page of the 60 is no longer judged (finance p. 445, an order of blocks):
+  it was judged before by chance, and it is reported, not hidden. The table judge's first pairing of crops and
+  transcriptions went by cell content and mixed up a page's identical empty ledger forms; one look at a crop caught it,
+  and pairing now goes by the served reading's own boxes. Slips: a shell heredoc once more turned a regex escape into a
+  control character (mended with the editor), and a helper named like a local variable crashed one run.

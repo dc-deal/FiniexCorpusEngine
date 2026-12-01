@@ -103,6 +103,30 @@ p. 155 turned from ok to bad ("Bal. 1,200" on the wrong side). The same characte
 T-account the side and the line an amount stands on are content. So these tables rightly stay unconfirmed, and a
 convention for stacked entries is not something a second reader's cutting can settle.
 
+**Paragraphs read as printed (71.a, 1 Dec).** Why the witness confirmed only 7 of 15 paragraphs of drawn text, sorted by
+cause as 70.a sorted tables (`drawn_diag.py`): mostly the measure. E1 compared the first reading's raw body, its LaTeX
+included, with the witness's text with its math cut out, and counted an escaped "\$" against a "$". Read on both sides
+as printed (an escape undone, a formula as the words its rendered tokens make, a sign kept with its number), 14 of the
+17 blocks of drawn text (15 paragraphs, a caption, a table) agree word for word, 2 differ only in form (spaces lost inside a `\text{}`, a `\times` written outside math), and one had
+no witness. Paragraphs with inline math, where the stream of characters and KaTeX tokens failed on form alone, are now
+also confirmed where both readings print the same. Two safety rules came with it: the words must agree exactly, since at
+0.98 one changed number in a long paragraph would pass; and the math symbols must agree in order, since the words keep
+only tokens with a letter or a digit, which hid "↓30%" against "≥30%" on deep walk-forward p. 10, the very block the
+judge named.
+
+| pages the judge sees, of 60 | judged | bad pages left unjudged |
+|---|---|---|
+| with the witness (content agreement, 70.a's tables) | 50 | 0 |
+| and paragraphs as printed (71.a) | 48 | 1 |
+
+The bad page left unjudged is finance p. 445, and its fault is not in any block: a line of values written before its
+header line, an order of two blocks. Stage 2 checks the order of words within a block, never of blocks across a page,
+and a witness of single blocks cannot see it either; the page went to the judge before only because a drawn paragraph
+happened to stay unconfirmed. One confirmed block is one the judge named, as a minor binding (a paragraph marked as a
+caption, finance p. 503), which a witness of words cannot see either. On the corpus's mix the estimate falls to about
+61 % with these rates, and to about 60 % with held-out set C's pooled in (its own document:
+[heldout-c-2026-12-01.md](heldout-c-2026-12-01.md)).
+
 ## Performance
 
 FiniexCompute, 30 Nov, 18:02 to 18:17: Qwen3-VL-30B-A3B read 322 regions (196 formulas and tables, 126 prose) in about

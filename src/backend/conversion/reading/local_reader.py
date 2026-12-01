@@ -132,6 +132,10 @@ MODELS = {
     'paddleocr-vl-hb1-split': {'cell': 'LAB-PADDLE-HB-SPLIT', 'answer': 'blocks', 'prompt': None,
                                'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V and Qwen3-VL (llama.cpp)',
                                'parameter_set': 'paddleocr-vl-glm45v/16', 'assembly': 10},
+    # held-out set C (73.a, 1 Dec): as HB1 with assembly /11, its run folder `heldout_c_2026-12-01`
+    'paddleocr-vl-hc1': {'cell': 'LAB-PADDLE-HC1', 'answer': 'blocks', 'prompt': None,
+                         'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V (llama.cpp)',
+                         'parameter_set': 'paddleocr-vl-glm45v/17', 'assembly': 11},
 }
 STOP_REASONS = {'stop': 'end_turn', 'length': 'max_tokens', None: 'end_turn'}
 BOX = re.compile(r'bbox="(\d+) (\d+) (\d+) (\d+)"')

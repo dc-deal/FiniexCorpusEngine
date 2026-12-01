@@ -461,6 +461,28 @@ the table witness (70.b) confirmed 19 table cases against 16 in 5.5 hours agains
 stays at about 63 %. The tables differ for real reasons. The group document holds
 the tables: [docs/experiments/second-witness-2026-11-30.md](experiments/second-witness-2026-11-30.md).
 
+**Paragraphs as printed, held-out set C, and a judge of one table (71.a to 74.a, 1 Dec; group `heldout-c-2026-12-01`).**
+Why the witness disagreed on drawn text (71.a): mostly the measure, which compared one reading's raw LaTeX and escaped
+"\$" with the other's plain text. Read on both sides as printed (escapes undone, a formula as the words its rendered
+tokens make), 14 of 17 blocks of drawn text agree word for word, and paragraphs with inline math agree far more often
+too. Two safety rules came with it, each found by a case: the words must agree exactly (at 0.98 a changed number would
+pass), and so must the math symbols in order (the words alone hid "↓30%" against "≥30%", a block the judge had named).
+On the 60 pages the judge then sees 48, but one bad page is left unjudged: finance p. 445, whose fault is the order of two
+blocks, which neither stage 2 nor a witness of single blocks can see. Held-out set C (73.a), 20 harder pages chosen
+before any was read (half of them OpenStax Accounting's tables and drawn text), every page judged: the judge would see
+16 of 20 (80 %) with no bad page left unjudged, inside the criterion written before the run (at most about 85 %, none
+missed); the paragraph measure was refined while this set's disagreements were read, so for it set C is not fully held
+out. On the free corpus's mix the judge's share would fall from 72 % to about 60 %. The witness read set C's tables with
+the stacked-entries convention (74.a: entries printed one below another in one ruled cell stay one cell, one per line,
+as the default reader writes them; `witness/table-3`). A judge of one table (72.a, `judge-table/1`, a prototype: the
+table cut from the page by the layout model's box, its transcription and a grid that names each cell) passed its gate:
+49 of 49 planted errors caught with their place named, 0 of 29 clean tables flagged. On set C's 49 first-stage tables it
+agreed with the page judge 46 times and found nothing the page judge missed; the three it missed are the page's
+structure (a table out of order, a title bar split off outside the crop, two printed tables merged into one grid, which
+its instructions do not name). It costs about 4 thousand agent tokens a table against about 14 thousand a page, so its
+gain is cost, not quality, and only beside a check of the page's bindings. Documents:
+[docs/experiments/heldout-c-2026-12-01.md](experiments/heldout-c-2026-12-01.md), and 71.a in the second witness's.
+
 The night's settings are reproducible: the same server settings gave every answer byte for byte again. Any change to
 the server's numerics changes some answers, so it belongs in the parameter set. A loop stop must allow a table's
 honestly repeated rows (that page prints fifteen equal coupons); four repeats is a test, not a setting.

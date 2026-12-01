@@ -27,6 +27,7 @@ MINI_PILOT = Path(__file__).resolve().parent / 'mini_pilot_pages.json'
 # chosen by a fixed rule before any was read (its `about` names the rule's script)
 HELDOUT = Path(__file__).resolve().parent / 'heldout_pages.json'
 HELDOUT_B = Path(__file__).resolve().parent / 'heldout_pages_b.json'  # set B (29 Nov), chosen after /10 was frozen
+HELDOUT_C = Path(__file__).resolve().parent / 'heldout_pages_c.json'  # set C (1 Dec, 73.a), to test the witness's rule
 PROVENANCE = data_paths.LICENSED_WORKING / 'provenance.json'
 LICENSED_ARCHIVE = data_paths.LICENSED_ARCHIVE
 FREE_ARCHIVE = data_paths.FREE_RAW
@@ -132,6 +133,10 @@ TEST_READING_CELLS = {cell.name: cell for cell in [
     Cell('LAB-PADDLE-HO-SPLIT', 'paddleocr-vl-1.6', 'hi', 'markdown', HELDOUT, max_tokens=4096, mode=LOCAL,
          reader_version='paddleocr-vl/pipeline'),
     Cell('LAB-PADDLE-HB-SPLIT', 'paddleocr-vl-1.6', 'hi', 'markdown', HELDOUT_B, max_tokens=4096, mode=LOCAL,
+         reader_version='paddleocr-vl/pipeline'),
+    # held-out set C (73.a, 1 Dec): the first stage with assembly /11, every page judged, so the second witness's rule
+    # (which pages a judge needs) is measured on pages none of its measures was refined on
+    Cell('LAB-PADDLE-HC1', 'paddleocr-vl-1.6', 'hi', 'markdown', HELDOUT_C, max_tokens=4096, mode=LOCAL,
          reader_version='paddleocr-vl/pipeline'),
 ]}
 
