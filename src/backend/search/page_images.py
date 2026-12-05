@@ -9,6 +9,11 @@ or rendered, the format the PDF stores, the pixels, the dpi and the bytes, so a 
 vision call is spent on it.
 
 PyMuPDF does the work, as everywhere in this project: `Page.get_images`, `Document.extract_image` and `Pixmap`.
+
+A scan whose page says to turn it (`/Rotate` 90, 180 or 270: one book's scanner stored 92 of its 170 pages upside down and
+set the flag) is given turned as every PDF viewer shows it, its own pixels turned losslessly as a PNG (the operator, 5 Dec
+2026: the view and the librarian's `page_image` showed those pages upside down, while the reader's renders, which follow
+the flag, stood upright). Pillow turns them, as it already checks a render's colours.
 """
 
 from dataclasses import dataclass
@@ -31,10 +36,13 @@ class PageImage:
     height: int
     dpi: int
     stored_bytes: int  # the embedded image's own size; 0 for a render
+    turned: int = 0  # degrees the page's /Rotate turned the embedded image by, clockwise, as a viewer shows the page
 
     def describe(self) -> dict:
         what = ('the page\'s own embedded image, never upscaled' if self.kind == 'native'
                 else f'a render at {self.dpi} dpi: the page holds no image of its own')
+        if self.turned:
+            what += f', turned {self.turned}° as the page says, so it stands as a viewer shows it'
         return {'kind': self.kind, 'what': what, 'stored_format': self.stored_format, 'sent_as': self.format,
                 'width': self.width, 'height': self.height, 'dpi': self.dpi, 'stored_bytes': self.stored_bytes,
                 'sent_bytes': len(self.data)}
@@ -44,13 +52,14 @@ def own_image(page: pymupdf.Page) -> int | None:
     """The xref of the image that is the page itself: the largest one over most of the page that is no other image's mask."""
     images = page.get_images(full=True)
     masks = {image[1] for image in images if image[1]}
-    area = page.rect.width * page.rect.height
+    box = page.cropbox  # unturned, as `get_image_rects` places an image: `page.rect` is turned by the page's /Rotate
+    area = box.width * box.height
     best = None
     for image in images:
         xref, width, height = image[0], image[2], image[3]
         if xref in masks:
             continue
-        covered = max(((rect & page.rect).get_area() for rect in page.get_image_rects(xref)), default=0.0)
+        covered = max(((rect & box).get_area() for rect in page.get_image_rects(xref)), default=0.0)
         if covered >= COVER * area and (best is None or width * height > best[1]):
             best = (xref, width * height)
     return best[0] if best else None
@@ -76,12 +85,29 @@ def page_image(path: Path, pdf_page: int) -> PageImage:
             return PageImage(pixmap.tobytes('png'), 'png', 'rendered', 'none', pixmap.width, pixmap.height, RENDER_DPI, 0)
         extracted = document.extract_image(xref)
         stored = extracted['ext'].lower()
-        if stored in AS_STORED:
+        turned = page.rotation % 360
+        if stored in AS_STORED and not turned:
             data, sent = extracted['image'], AS_STORED[stored]
         else:
             pixmap = pymupdf.Pixmap(document, xref)  # the same pixels, decoded by MuPDF
             if pixmap.n - pixmap.alpha > 3:  # CMYK and the like: PNG holds gray and RGB
                 pixmap = pymupdf.Pixmap(pymupdf.csRGB, pixmap)
-            data, sent = pixmap.tobytes('png'), 'png'
-        dpi = round(extracted['width'] / (page.rect.width / 72))
-        return PageImage(data, sent, 'native', stored, extracted['width'], extracted['height'], dpi, len(extracted['image']))
+            data, sent = turned_png(pixmap.tobytes('png'), turned), 'png'
+        width, height = ((extracted['height'], extracted['width']) if turned in (90, 270)
+                         else (extracted['width'], extracted['height']))
+        dpi = round(width / (page.rect.width / 72))
+        return PageImage(data, sent, 'native', stored, width, height, dpi, len(extracted['image']), turned)
+
+
+def turned_png(png: bytes, degrees: int) -> bytes:
+    """An image turned clockwise by a page's /Rotate (0, 90, 180 or 270), losslessly, as a PNG."""
+    if not degrees:
+        return png
+    import io
+
+    from PIL import Image
+
+    turn = {90: Image.Transpose.ROTATE_270, 180: Image.Transpose.ROTATE_180, 270: Image.Transpose.ROTATE_90}[degrees]
+    out = io.BytesIO()
+    Image.open(io.BytesIO(png)).transpose(turn).save(out, format='PNG')
+    return out.getvalue()

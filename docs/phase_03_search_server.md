@@ -563,6 +563,13 @@ were usable as text. What it found is taken up here:
   largest extent the shelf holds. A series sums its works (`series`, by the catalogs' series ids), and its share is of the
   same largest, so no bar runs past its end. A PDF's figures are not counted: a drawn chart is no image in the file, and
   counting placed images took about seven minutes over the archive while missing exactly those charts.
+- **A turned scan given upright** (the operator, 5 Dec: "the book is partly upside down"). A scan's page may tell a viewer
+  to turn it (`/Rotate`): one book's scanner stored 92 of its 170 pages upside down with `/Rotate 180`, two others store
+  their scans at 90 and 270 degrees. `page_image` gave a scan's own pixels as stored, so the view and the librarian's
+  `page_image` showed those pages upside down, while every reader's render, which follows the flag, stood upright. The
+  pixels are now turned as the page says, losslessly as a PNG and never resized, and the answer says so; and a scan at
+  90 or 270 degrees is found as one (its image's place is measured against the unturned page, as MuPDF gives it), where
+  before it was rendered at 150 dpi instead of given with its own pixels. 220 pages over the archive.
 - **A work's one line** (10.a, the operator, 5 Dec: "a short description of what the work is and what it offers", in
   place of the file name under each title). `search/work_summaries.py` asks a small model (Haiku 5.5) for one line per
   work from what the search serves of it: its title, the headings of its served sections in order and the opening of its

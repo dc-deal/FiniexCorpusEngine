@@ -54,3 +54,27 @@ def test_a_small_picture_on_a_page_is_not_taken_for_the_page(tmp_path):
 def test_a_page_the_pdf_does_not_have_is_named(tmp_path):
     with pytest.raises(page_images.NoSuchPage, match='1 pages'):
         page_images.page_image(a_pdf(tmp_path / 'text.pdf', text='One page.'), 2)
+
+
+@pytest.mark.parametrize('degrees', [90, 180, 270])
+def test_a_scan_whose_page_says_to_turn_it_is_turned_as_a_viewer_shows_it(tmp_path, degrees):
+    """5 Dec 2026: one book's scanner stored half its pages upside down with /Rotate 180; the view and the librarian gave
+    them as stored, upside down. The page's own pixels are turned as the page says, losslessly, never resized."""
+    picture = Image.new('RGB', (300, 400), (255, 255, 255))
+    picture.paste((200, 0, 0), (0, 0, 30, 30))  # a red mark in the stored image's top-left corner
+    buffer = io.BytesIO()
+    picture.save(buffer, 'PNG')
+    path = a_pdf(tmp_path / 'turned.pdf', buffer.getvalue())
+    with pymupdf.open(path) as document:
+        document[0].set_rotation(degrees)
+        document.save(tmp_path / 'turned2.pdf')
+    image = page_images.page_image(tmp_path / 'turned2.pdf', 1)
+    shown = Image.open(io.BytesIO(image.data)).convert('RGB')
+    assert image.turned == degrees and image.format == 'png' and shown.size == (image.width, image.height)
+    assert shown.size == ((400, 300) if degrees in (90, 270) else (300, 400))
+    corner = {90: (shown.width - 1, 0), 180: (shown.width - 1, shown.height - 1), 270: (0, shown.height - 1)}[degrees]
+    assert shown.getpixel(corner) == (200, 0, 0)  # the mark where a viewer turning the page clockwise puts it
+    with pymupdf.open(tmp_path / 'turned2.pdf') as document:  # as MuPDF itself draws the turned page
+        drawn = Image.open(io.BytesIO(document[0].get_pixmap(dpi=100).tobytes('png'))).convert('RGB')
+    assert drawn.getpixel(tuple(min(c, s - 1) for c, s in zip(corner, drawn.size))) == (200, 0, 0)
+    assert f'turned {degrees}°' in image.describe()['what']

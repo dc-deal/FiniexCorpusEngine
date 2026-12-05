@@ -19,7 +19,7 @@ def test_the_input_is_the_title_the_headings_in_order_and_the_opening_text():
 
 def test_a_line_is_cleaned_and_cut_at_a_word():
     assert work_summaries.clean('  "a guide to wading birds."  ') == 'a guide to wading birds'
-    long = 'a practitioner\'s guide ' + 'to herons and their patient ways ' * 6
+    long = 'a practitioner\'s guide ' + 'to herons and their patient ways ' * 12  # past MAX_CHARACTERS, a bound only
     cut = work_summaries.clean(long)
     assert len(cut) <= work_summaries.MAX_CHARACTERS and cut.endswith('…') and not cut[:-1].endswith(' ')
 
