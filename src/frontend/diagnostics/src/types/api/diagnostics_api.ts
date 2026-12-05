@@ -4575,6 +4575,8 @@ export interface components {
             edition_said?: string | null;
             /** Cover */
             cover?: boolean | null;
+            /** Summary */
+            summary?: string | null;
         };
         /** WorkPages */
         WorkPages: {

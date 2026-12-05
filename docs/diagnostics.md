@@ -2549,3 +2549,19 @@ shaped placeholder, with no card).** The placeholder is a tile of the cover's si
 The browser check holds both kinds in one box size and hovers a placeholder to find nothing opened. Its first run found the
 tile shorter than a cover: its own tight line height had shrunk the `2lh` its height is measured in.
 435 unit tests, 112 checks in the browser (2 skipped on today's data), 1,898 Python tests.
+
+**A work's one line under its title (the operator's 10.a, 5 Dec).** Each work's row says, under its title, what the work is
+and what it offers, in one line written by a model and read by line 1 in the session (`backend.search.work_summaries`).
+- **In place of the id.** The line stands where the work's id stood, cut with an ellipsis to the column. The whole line
+  stands in the row's card, and the id stays in the card too. A work without a line keeps its id where the line would stand.
+- **Found the core's way.** The API reads each base's lines once for the list and finds a work's line by its shelf row's
+  source id, as the core keys them.
+- **Series.** A series' heading takes no line.
+
+**Measured:**
+- Python tests: a work's line found by its source id and none for a work without one; every free work's line on this
+  machine, from the tracked file.
+- A unit test: the line in place of the id, the id where there is no line, and the whole line and the id in the card.
+- The browser check of one-line rows: every work's line on one line, cut with an ellipsis, at 1,600 and 2,000 px, and
+  whole in its card. It was shown failing once with the line let free to wrap.
+436 unit tests, 112 checks in the browser (2 skipped on today's data), 1,906 Python tests.

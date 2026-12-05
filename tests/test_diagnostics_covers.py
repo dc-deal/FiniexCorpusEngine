@@ -13,6 +13,7 @@ from test_diagnostics_app import a_licensed_export
 from backend.diagnostics import epub_works, readings, sources, work_covers
 from backend.diagnostics.app import create_app
 from backend.ingestion import index_rebuild
+from backend.search import work_summaries
 
 # TestClient's own host, "testserver", is refused like any other name that is not this machine's (app.TRUSTED_HOSTS)
 LOCAL = 'http://127.0.0.1'
@@ -100,3 +101,19 @@ def test_the_index_rebuild_says_since_when_and_which_works_and_never_under_publi
     # the run ended, or its marker is older than the core's 12 h: none
     monkeypatch.setattr(index_rebuild, 'rebuilding', lambda directory: None)
     assert both.get('/api/index-rebuild').json() is None
+
+
+def test_a_work_s_one_line_is_served_by_its_shelf_row_s_source_id_and_none_where_it_has_none(monkeypatch):
+    """10.a: what a work is and offers, in one line, by the source id its shelf row names, as the core keys the summaries."""
+    monkeypatch.setattr(work_summaries, 'load', lambda knowledge_base: {
+        'openstax_principles_of_finance_2e': {'summary': 'An invented line on what this work is and what it offers.'}})
+    works = {work['id']: work for work in TestClient(create_app(public_only=True), base_url=LOCAL).get('/api/works').json()}
+    assert works['openstax_principles_of_finance_2e']['summary'] == 'An invented line on what this work is and what it offers.'
+    assert works['openstax_principles_of_accounting_v1']['summary'] is None
+
+
+@pytest.mark.corpus
+@pytest.mark.readings
+def test_every_free_work_carries_its_one_line_from_the_tracked_summaries():
+    works = TestClient(create_app(public_only=True), base_url=LOCAL).get('/api/works').json()
+    assert works and all(work['summary'] and len(work['summary']) < 300 for work in works)

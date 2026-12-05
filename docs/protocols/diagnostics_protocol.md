@@ -1356,3 +1356,11 @@ The record of how the diagnostics frontend came about, mistakes included.
     `format-html`, `format-code` and `format-book` are new.
   - What went wrong: `line-height: 1` on the tile shrank its `2lh` height, and the browser check's one-box-size test found
     it. The tight line height now stands on the letters alone.
+- **10.a** (5 Dec), on line 1's 58d56c7 (`work_summaries`).
+  - API: `Work.summary`, set in `finished()` from each base's lines, loaded once per list by the shelf row's source id.
+    `work_summaries.load` reads its file on every call, so the list reads each base's file once.
+  - View: the sources row's second line is the summary (`.work-summary`, `data-part="summary"`), else the id; the card's
+    first row is the summary.
+  - The one-line rows' browser check counts `.work-summary` among a row's plain lines.
+  - Kept from now on: no licensed key, title or file stem in docs, the protocol or tests (251.a). Line 1 found one in the
+    loader 8 entry before it was committed, and a scan of every file line 2 touches found no other.

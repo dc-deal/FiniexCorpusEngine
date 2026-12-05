@@ -70,6 +70,8 @@ function cardRows(work: Work): CardRow[] {
     ? `${work.series.title}, part ${work.series.part} of ${work.series.of}${work.series.version ? ` (${work.series.version})` : ''}`
     : null
   return [
+    // its one line, whole (10.a), which its row cuts to the column
+    { label: 'summary', value: work.summary },
     { label: 'id', value: work.id },
     { label: 'authors', value: work.authors },
     { label: 'publisher', value: work.publisher },
@@ -305,9 +307,11 @@ onMounted(() => {
                     {{ line.work.title }}
                   </RouterLink>
                   <span v-else class="work-title">{{ line.work.title }}</span>
-                  <!-- the title and the id a line each (the operator's B4.a): the id is what a ticket and a reading key name; a licensed
-                       copy's notes (N1.a) stand in the card -->
-                  <span class="work-id">{{ line.work.id }}</span>
+                  <!-- the title, then what the work is and offers in one line (the operator's 10.a), cut to the column and whole in
+                       the card; where it has none, its id, as it stood (B4.a). The id stands in the card always, a licensed
+                       copy's notes (N1.a) beside it -->
+                  <span v-if="line.work.summary" class="work-summary" data-part="summary">{{ line.work.summary }}</span>
+                  <span v-else class="work-id">{{ line.work.id }}</span>
                   <!-- its stand-in file, which its card names with why it is not served; its pages open where it has a list -->
                   <RouterLink
                     v-if="line.work.stand_in?.page_list"
@@ -403,7 +407,8 @@ onMounted(() => {
 
 .works td.authors,
 .work-title,
-.work-id {
+.work-id,
+.work-summary {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -506,9 +511,10 @@ a.kept-edition:hover {
   color: var(--color-warning);
 }
 
-/* the id is what a ticket and a reading key name, so it stays on screen beneath the title, shortened to its line there and
-   whole in the card */
+/* the work's one line beneath its title (10.a), or its id where it has none, shortened to its line there and whole in the
+   card */
 .work-id,
+.work-summary,
 .page-count,
 .not-built {
   display: block;

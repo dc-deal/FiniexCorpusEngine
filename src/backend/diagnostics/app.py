@@ -29,6 +29,7 @@ from pydantic import BaseModel
 from backend.chat import app_config
 from backend.configuration import data_paths
 from backend.ingestion import index_rebuild
+from backend.search import work_summaries
 from backend.diagnostics import (calls, code_works, coverage_ladder, epub_works, error_classes, html_works, lab_groups, librarian,
                                  local_only, overview, page_integrity, page_chunks, page_ladder, prompts, readings, runs,
                                  search_hits, shelf_rows, sources, stamps, verdicts, work_covers, work_editions)
@@ -225,20 +226,24 @@ def create_app(public_only: bool = False, warm_search: bool = False, librarian_c
         listed = with_stand_ins(listed, shelves)  # each work once, its stand-in file folded into it
         listed = with_editions(listed, shelves)  # and once over its editions, each kept one folded into the served one
         listed = with_code(listed, code, shelves)  # and its companion code folded into it (#12)
-        return [finished(work, shelves) for work in listed]
+        # each base's one-line summaries read once for the list (10.a), by the shelf row's source id
+        summaries = {name: work_summaries.load(name) for name in bases}
+        return [finished(work, shelves, summaries) for work in listed]
 
-    def finished(work: sources.Work, shelves: dict[str, dict | None]) -> sources.Work:
+    def finished(work: sources.Work, shelves: dict[str, dict | None], summaries: dict[str, dict]) -> sources.Work:
         """A work's row as the list shows it: how far it is refined (U1.a), its extent and its series' (5.a, 6.a), its
-        edition in the Year cell's words and the card's, and whether a cover can be made for it (89.a)."""
+        edition in the Year cell's words and the card's, whether a cover can be made for it (89.a), and its one line (10.a),
+        found by its shelf row's source id as `work_summaries.summary` finds it."""
         shelf = shelves[work.knowledge_base] or {}
         row = coverage_ladder.row_for(shelf, work.id, work.epub_key)
+        found = summaries.get(work.knowledge_base, {}).get(row['source_id'] if row and row.get('source_id') else work.id) or {}
         short, said = sources.edition_words(work.edition)
         series = work.series.model_copy(update={'extent': sources.extent_of((shelf.get('series') or {}).get(work.series.id))}) \
             if work.series else None
         return work.model_copy(update={
             'ladder': coverage_ladder.work_ladder(row, work.readings.states if work.readings else None, shelf.get('built_at')),
             'extent': sources.extent_of(row.get('extent') if row else None), 'series': series,
-            'edition_short': short, 'edition_said': said,
+            'edition_short': short, 'edition_said': said, 'summary': found.get('summary'),
             'cover': work_covers.file_of(bases[work.knowledge_base], work.knowledge_base, work.epub_key or work.id) is not None or None})
 
     def with_code(listed: list[sources.Work], code: dict[str, list[readings.CatalogEntry]],

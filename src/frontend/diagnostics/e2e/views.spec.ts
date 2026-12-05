@@ -4219,7 +4219,7 @@ test('every row of a one-line title stands as high as the next, its knowledge ba
   // the rows whose work stands on its title and its id alone, their cells' lines and their heights
   const shape = () => page.locator('table.works').evaluate(table => {
     const plain = [...table.querySelectorAll('tbody tr[data-work]')].filter(row =>
-      [...row.querySelector('.work-card')!.children].every(part => part.matches('.work-title, .work-id, .hover-card')))
+      [...row.querySelector('.work-card')!.children].every(part => part.matches('.work-title, .work-id, .work-summary, .hover-card')))
     return {
       head: linesOf(table.querySelector('th.kb-head')!),
       kb: [...new Set(plain.map(row => linesOf(row.querySelector('.kb-cell')!)))],
@@ -4236,6 +4236,10 @@ test('every row of a one-line title stands as high as the next, its knowledge ba
     await page.setViewportSize({ width, height: 900 })
     await page.mouse.move(0, 0)
     expect(await shape(), `at ${width} px`).toEqual({ head: 1, kb: [1], year: [1], even: true, bases: ['free', 'licensed'] })
+    // each work's one line under its title (10.a) on one line, cut with an ellipsis where the column is narrower
+    const summaries = await page.locator('table.works tbody .work-summary').evaluateAll(all => all.map(line => `${linesOf(line)} ${getComputedStyle(line).textOverflow}`))
+    expect(summaries.length, `at ${width} px`).toBeGreaterThan(3)
+    expect(new Set(summaries), `at ${width} px`).toEqual(new Set(['1 ellipsis']))
   }
   // the long edition cut in its cell, whole in the row's card; an ordinal short, "3rd ed."
   const rule = page.locator('tr[data-work="rule"]')
@@ -4243,6 +4247,12 @@ test('every row of a one-line title stands as high as the next, its knowledge ba
   await expect(page.locator('tr[data-work="book"] .year-cell')).toHaveText('2001 · 3rd ed.')
   await rule.locator('.work-title').hover()
   await expect(rule.locator('[data-part="hover-card"] [data-row="edition"] .card-value')).toHaveText(LONG)
+  await page.mouse.move(0, 0)
+  // a work's one line whole in its row's card (10.a), as the row holds it before the column cuts it
+  const lined = page.locator('table.works tbody tr[data-work]:has(.work-summary)').first()
+  const whole = await lined.locator('.work-summary').textContent()
+  await lined.locator('.work-title').hover()
+  await expect(lined.locator('[data-part="hover-card"] [data-row="summary"] .card-value')).toHaveText(whole!)
   await page.mouse.move(0, 0)
   // and the check sees a cell that wraps where it does, and the row it makes taller: the year's let free to break
   await page.addStyleTag({ content: '.works td.year-cell { white-space: normal !important; }' })

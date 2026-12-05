@@ -129,6 +129,9 @@ class Work(BaseModel):
     edition_said: str | None = None
     # a cover can be made for it (89.a): a PDF's or an EPUB's file is on this machine; its route says whether one was
     cover: bool | None = None
+    # what it is and what it offers, in one line (the operator's 10.a): written by a model, read by line 1 in the session;
+    # None where it has none
+    summary: str | None = None
 
 
 ORDINAL = re.compile(r'\d+(st|nd|rd|th)', re.I)

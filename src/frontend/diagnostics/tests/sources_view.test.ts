@@ -428,6 +428,21 @@ describe('SourcesView', () => {
     expect([row.find('[data-part="cover"]').exists(), row.find('[data-part="cover-placeholder"]').attributes('data-glyph')]).toEqual([false, 'format-book'])
   })
 
+  it('says under each title what the work is in one line, in place of its id, the whole line and the id in the card (10.a)', async () => {
+    const line = 'An invented line on what this work is and what it offers, long enough to be cut to the column it stands in.'
+    vi.mocked(getWorks).mockResolvedValue([aWork({ id: 'with_a_line', title: 'With a Line', summary: line }),
+      aWork({ id: 'without_one', title: 'Without One', summary: null })])
+    const view = mountView()
+    await flushPromises()
+    const row = rowOf(view, 'with_a_line')
+    expect([row.find('[data-part="summary"]').text(), row.find('.work-id').exists()]).toEqual([line, false])
+    // a work without a line keeps its id where the line would stand
+    expect(rowOf(view, 'without_one').find('.work-id').text()).toBe('without_one')
+    await row.find('.work-card').trigger('mouseenter')
+    const card = row.find('[data-part="hover-card"]')
+    expect([card.find('[data-row="summary"] .card-value').text(), card.find('[data-row="id"] .card-value').text()]).toEqual([line, 'with_a_line'])
+  })
+
   it('draws a hairline of a work\'s extent under its title, its numbers in the card, and sorts by it, largest first (6.a)', async () => {
     const extent = (share: number, said: string) => ({ words: 1000, pages: null, pages_printed: null, sections: 3, images: 0, share, said })
     vi.mocked(getWorks).mockResolvedValue([
