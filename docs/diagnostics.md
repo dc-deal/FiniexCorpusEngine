@@ -2565,3 +2565,18 @@ and what it offers, in one line written by a model and read by line 1 in the ses
 - The browser check of one-line rows: every work's line on one line, cut with an ellipsis, at 1,600 and 2,000 px, and
   whole in its card. It was shown failing once with the line let free to wrap.
 436 unit tests, 112 checks in the browser (2 skipped on today's data), 1,906 Python tests.
+
+**A PDF's free facts in its card (the operator's 14.a, 5 Dec: the pilot round's first step).** The facts a work is chosen by
+before the local chain reads it whole now stand in the row's card, under its extent, as one line of counts. The shelf gives
+them for each PDF; the API puts them in words (`Work.facts_said`), for example "595 scans, 595 without a text layer · 41 with
+formula signs".
+- The line counts the scans and those without a text layer, the pages with an empty text layer, the pages a /Rotate turns,
+  those with formula signs, and those with drawn charts or ruled tables.
+- A zero is left out, and the pages are left to the extent beside it.
+- An EPUB, a web page and a source file have no facts and say none. The facts take no column of their own.
+
+**Measured:**
+- Python tests: the line with every kind of fact, a zero left out, and none with nothing to say or no facts; the free PDFs
+  carrying their facts and a web page none.
+- A unit test: the facts' row right under the extent in the card, no column of its own, and none for a web page.
+437 unit tests, 112 checks in the browser (2 skipped on today's data), 1,910 Python tests.

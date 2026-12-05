@@ -132,6 +132,9 @@ class Work(BaseModel):
     # what it is and what it offers, in one line (the operator's 10.a): written by a model, read by line 1 in the session;
     # None where it has none
     summary: str | None = None
+    # a PDF's free facts in one line of counts (the operator's 14.a, the pilot round's first step: what a work is chosen by
+    # before the local chain reads it whole); None for an EPUB, a web page or a source file, which the shelf gives none
+    facts_said: str | None = None
 
 
 ORDINAL = re.compile(r'\d+(st|nd|rd|th)', re.I)
@@ -158,6 +161,24 @@ def extent_of(found: dict | None) -> Extent | None:
     parts += [counted_as(extent.words, 'word')] if extent.words is not None else []
     parts += [counted_as(extent.images, 'image')] if extent.images is not None else []
     return extent.model_copy(update={'said': ' · '.join(parts) or None})
+
+
+def facts_said(facts: dict | None) -> str | None:
+    """A PDF's free facts as its card says them (14.a): its scans and how many of them hold no text layer, its pages with an
+    empty text layer, the pages a /Rotate turns, those with formula signs, and those with drawn charts or ruled tables; a
+    zero left out, its pages left to the extent beside it. "595 scans, 595 without a text layer · 41 with formula signs"."""
+    if not facts:
+        return None
+
+    def count(field: str) -> int:
+        return int(facts.get(field) or 0)
+
+    parts = [counted_as(count('scans'), 'scan') + (f", {count('scans_without_text'):,} without a text layer"
+                                                   if count('scans_without_text') else '')] if count('scans') else []
+    parts += [f'{count(field):,} {words}' for field, words in (('empty_text', 'with an empty text layer'), ('turned', 'turned'),
+                                                                ('formula_signs', 'with formula signs'),
+                                                                ('drawn', 'with drawn charts or tables')) if count(field)]
+    return ' · '.join(parts) or None
 
 
 def works(catalog: Path = CATALOG) -> list[Work]:

@@ -13927,6 +13927,17 @@
               }
             ],
             "title": "Summary"
+          },
+          "facts_said": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Facts Said"
           }
         },
         "type": "object",

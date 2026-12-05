@@ -81,6 +81,8 @@ function cardRows(work: Work): CardRow[] {
     { label: 'format', value: work.format },
     // how large it is (6.a), in the API's words: "512 pages · 176,900 words · 220 images"
     { label: 'extent', value: work.extent?.said },
+    // a PDF's free facts beneath (14.a), in the API's words: "595 scans, 595 without a text layer · 41 with formula signs"
+    { label: 'facts', value: work.facts_said },
     { label: 'topic', value: work.shelf },
     { label: 'series', value: series },
     { label: 'notes', value: work.notes },

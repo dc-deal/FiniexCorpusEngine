@@ -117,3 +117,22 @@ def test_a_work_s_one_line_is_served_by_its_shelf_row_s_source_id_and_none_where
 def test_every_free_work_carries_its_one_line_from_the_tracked_summaries():
     works = TestClient(create_app(public_only=True), base_url=LOCAL).get('/api/works').json()
     assert works and all(work['summary'] and len(work['summary']) < 300 for work in works)
+
+
+def test_a_pdf_s_free_facts_are_one_line_of_counts_a_zero_left_out():
+    """14.a: what a work is chosen by before the local chain reads it whole, in its card under its extent."""
+    facts = {'pages': 595, 'turned': 0, 'scans': 595, 'scans_without_text': 595, 'empty_text': 0, 'formula_signs': 41, 'drawn': 0}
+    assert sources.facts_said(facts) == '595 scans, 595 without a text layer · 41 with formula signs'
+    every = {'pages': 9, 'turned': 2, 'scans': 1, 'scans_without_text': 0, 'empty_text': 3, 'formula_signs': 4, 'drawn': 5}
+    assert sources.facts_said(every) == ('1 scan · 3 with an empty text layer · 2 turned · 4 with formula signs · '
+                                         '5 with drawn charts or tables')
+    # nothing to say, and no facts at all (an EPUB, a web page): none
+    assert sources.facts_said({'pages': 10, 'turned': 0, 'scans': 0}) is None and sources.facts_said(None) is None
+
+
+@pytest.mark.corpus
+@pytest.mark.readings
+def test_the_free_pdfs_carry_their_facts_and_a_web_page_none():
+    works = TestClient(create_app(public_only=True), base_url=LOCAL).get('/api/works').json()
+    assert any(work['facts_said'] for work in works if work['format'] == 'pdf')
+    assert all(work['facts_said'] is None for work in works if work['format'] == 'html')

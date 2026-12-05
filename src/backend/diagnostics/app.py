@@ -244,6 +244,7 @@ def create_app(public_only: bool = False, warm_search: bool = False, librarian_c
             'ladder': coverage_ladder.work_ladder(row, work.readings.states if work.readings else None, shelf.get('built_at')),
             'extent': sources.extent_of(row.get('extent') if row else None), 'series': series,
             'edition_short': short, 'edition_said': said, 'summary': found.get('summary'),
+            'facts_said': sources.facts_said(row.get('facts') if row else None),
             'cover': work_covers.file_of(bases[work.knowledge_base], work.knowledge_base, work.epub_key or work.id) is not None or None})
 
     def with_code(listed: list[sources.Work], code: dict[str, list[readings.CatalogEntry]],

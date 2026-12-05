@@ -1226,9 +1226,13 @@ test('a page stacks its panes on a phone, its form scrolling in its own box, and
   })
   expect(Math.abs(await middle('.trail .kb-mark') - await middle('.trail a'))).toBeLessThanOrEqual(2)
   await page.setViewportSize({ width: 390, height: 900 })
-  const image = (await page.locator('[data-zone="analysis"] figure.original').boundingBox())!
-  const reading = (await page.locator('[data-zone="analysis"] .reading').boundingBox())!
-  expect(reading.y).toBeGreaterThanOrEqual(image.y + image.height - 1)
+  // waited for: the original's pane takes its phone height a moment after the window narrows, and a reading measured in that
+  // moment stood above the figure's old bottom (found 5 Dec, after the page images began turning scans)
+  await expect.poll(async () => {
+    const image = (await page.locator('[data-zone="analysis"] figure.original').boundingBox())!
+    const reading = (await page.locator('[data-zone="analysis"] .reading').boundingBox())!
+    return reading.y >= image.y + image.height - 1
+  }, { message: 'the reading does not stand beneath the original' }).toBe(true)
   await expect(page.locator('[data-part="page-form"] [data-panel="readings"]')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false)
 })

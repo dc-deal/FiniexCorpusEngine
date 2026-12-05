@@ -443,6 +443,23 @@ describe('SourcesView', () => {
     expect([card.find('[data-row="summary"] .card-value').text(), card.find('[data-row="id"] .card-value').text()]).toEqual([line, 'with_a_line'])
   })
 
+  it('says a PDF\'s free facts in its card, the row under its extent, and a work without facts none (14.a)', async () => {
+    const extent = { words: 1000, pages: 10, pages_printed: false, sections: null, images: null, share: 0.1, said: '10 pages · 1,000 words' }
+    vi.mocked(getWorks).mockResolvedValue([
+      aWork({ id: 'a_scanned_pdf', title: 'A Scanned PDF', extent, facts_said: '10 scans, 10 without a text layer · 2 with formula signs' }),
+      aWork({ id: 'a_web_page', title: 'A Web Page', format: 'html', facts_said: null })])
+    const view = mountView()
+    await flushPromises()
+    await rowOf(view, 'a_scanned_pdf').find('.work-card').trigger('mouseenter')
+    const rows = rowOf(view, 'a_scanned_pdf').findAll('[data-part="hover-card"] .card-row').map(row => row.attributes('data-row'))
+    expect(rows.slice(rows.indexOf('extent'), rows.indexOf('extent') + 2)).toEqual(['extent', 'facts'])
+    expect(rowOf(view, 'a_scanned_pdf').find('[data-row="facts"] .card-value').text()).toBe('10 scans, 10 without a text layer · 2 with formula signs')
+    // and no column of its own
+    expect(view.findAll('thead th').map(cell => cell.text())).not.toContain('Facts')
+    await rowOf(view, 'a_web_page').find('.work-card').trigger('mouseenter')
+    expect(rowOf(view, 'a_web_page').find('[data-row="facts"]').exists()).toBe(false)
+  })
+
   it('draws a hairline of a work\'s extent under its title, its numbers in the card, and sorts by it, largest first (6.a)', async () => {
     const extent = (share: number, said: string) => ({ words: 1000, pages: null, pages_printed: null, sections: 3, images: 0, share, said })
     vi.mocked(getWorks).mockResolvedValue([

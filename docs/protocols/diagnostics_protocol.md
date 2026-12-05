@@ -1364,3 +1364,12 @@ The record of how the diagnostics frontend came about, mistakes included.
   - The one-line rows' browser check counts `.work-summary` among a row's plain lines.
   - Kept from now on: no licensed key, title or file stem in docs, the protocol or tests (251.a). Line 1 found one in the
     loader 8 entry before it was committed, and a scan of every file line 2 touches found no other.
+- **14.a** (5 Dec), on line 1's dac3a25 (a PDF shelf row's `facts`).
+  - API: `sources.facts_said` and `Work.facts_said`, set in `finished()` from the row's facts.
+  - View: the card's row "facts" under "extent".
+  - Line 1's example kept "0 turned" while its rule said to leave a zero out; the rule was followed.
+  - What went wrong: the full browser run failed "a page stacks its panes on a phone", which this round did not touch, and
+    it failed again alone and on every repeat. Measured, the panes do stack. The check measured the instant the window
+    narrowed, before the original's pane took its phone height, and read the reading as standing above the figure's old
+    bottom. It now waits until the reading stands beneath the original, and passed six repeats. It was first seen after line
+    1's change that turns scans, which may have moved that timing.
