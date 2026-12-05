@@ -35,8 +35,9 @@ from backend.ingestion.sections import Section
 # 82.a (5 Dec 2026): styled headings read as headings, an overlong section split; 3: styled spans (F1); 4 (the EPUB review of
 # 5 Dec): no text dropped (h5 and h6, a table's caption, text standing beside a block in a div or an aside), a nested list's
 # items each a line of its own; 5 (84.a): a formula the publisher keeps as MathML is its LaTeX, checked by a round trip, in
-# place of its image; 6 (88.a): a link inside the book names the section and block it leads to, a note's mark its note
-LOADER_VERSION = 6
+# place of its image; 6 (88.a): a link inside the book names the section and block it leads to, a note's mark its note;
+# 7 (2.a, the operator, 5 Dec): a typesetter's proof's running heads and margin marks are dropped
+LOADER_VERSION = 7
 IMAGE_MARK = '⟦image⟧'
 # A paragraph whose class names a heading is one, where a publisher styles its headings instead of tagging them (5 Dec 2026:
 # one book set every subheading as <p class="heading-3">, so each of its 30 chapters was one section, the longest 79,607
@@ -239,6 +240,30 @@ def read_loose_text(soup: BeautifulSoup) -> int:
     return made
 
 
+# A typesetter's proof converted to an EPUB (one book, 5 Dec 2026: a calibre conversion of the publisher's proof PDF) keeps
+# each page's running head as paragraphs of their own, "Trim Size: 6in x 9in", the job's name, its TeX file, "V1 -
+# 03/15/2021", "10:23am", "Page 141", and the proof's margin mark "k" (796 of them): furniture, never the book's text. Only
+# a document that carries the proof's stamp is cleaned, so no other book loses a line that reads alike.
+PROOF_STAMP = re.compile(r'^Trim Size: [\d.]+ ?in x [\d.]+ ?in$')
+PROOF_FURNITURE = (PROOF_STAMP, re.compile(r'^[A-Z][A-Za-z]+\d{5,}$'), re.compile(r'^[\w-]+\.tex$'),
+                   re.compile(r'^V\d+ - \d\d/\d\d/\d{4}$'), re.compile(r'^\d{1,2}:\d\d ?[ap]m$', re.I),
+                   re.compile(r'^Page [ivxlcdm\d]+$', re.I), re.compile(r'^k$'))
+
+
+def drop_proof_furniture(soup: BeautifulSoup) -> int:
+    """A proof's running heads and margin marks dropped, in a document that carries the proof's stamp; how many."""
+    paragraphs = [element for element in soup.find_all(['p', 'div']) if element.find(['p', 'div', *html_sections.BLOCKS]) is None]
+    texts = [' '.join(element.get_text(' ').split()) for element in paragraphs]
+    if not any(PROOF_STAMP.match(text) for text in texts):
+        return 0
+    dropped = 0
+    for element, text in zip(paragraphs, texts):
+        if any(pattern.match(text) for pattern in PROOF_FURNITURE):
+            element.decompose()
+            dropped += 1
+    return dropped
+
+
 def mathml_of(soup: BeautifulSoup) -> list[str]:
     """Every formula a document keeps as MathML: live in the text, or in a comment right after the image that sets it."""
     found = [str(element) for element in soup.find_all(True) if element.name.split(':')[-1] == 'math'
@@ -287,6 +312,7 @@ def marked(html, document: str, formulas: Formulas | None = None) -> tuple[str, 
     own becomes a paragraph of its own, so the walker, which reads paragraphs and headings, keeps its place. A formula the
     publisher keeps as MathML is set first (`set_formulas`): its image is then no image of the section."""
     soup = html if isinstance(html, BeautifulSoup) else BeautifulSoup(html, 'html.parser')
+    drop_proof_furniture(soup)
     placed = set_formulas(soup, formulas)
     read_minor_headings(soup)
     read_loose_text(soup)

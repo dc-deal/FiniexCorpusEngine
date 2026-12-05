@@ -533,6 +533,13 @@ were usable as text. What it found is taken up here:
   with the same mark. The note's own mark, leading back, and an index's page number, landing wherever its page starts,
   carry no note. Over the held EPUBs no raw link is left in a run and every section still lines up block for line; the
   text is the same, so nothing is embedded again.
+- **A typesetter's proof cleaned of its furniture** (2.a, the operator, 5 Dec; `LOADER_VERSION` 7). One EPUB is a
+  conversion of the publisher's proof PDF: every page's running head stands in the text as paragraphs of their own
+  ("Trim Size: 6in x 9in", the job's name, its TeX file, the version's date and time, "Page 141"), and so does the
+  proof's margin mark, a lone "k". The EPUB loader drops exactly these paragraphs, and only in a document that carries
+  the proof's stamp (`drop_proof_furniture`), so no other book loses a line that reads alike: that book lost about one
+  line in seven, all of them furniture; every other book reads as before. Its charts' axis labels stay, as lines of
+  text: they are the book's content, set badly by the conversion.
 - **A work's cover** (89.a, 5 Dec; the operator: a thumbnail before each title in the sources list, large under the
   pointer). `search/covers.py` makes a work's cover once into a small JPEG kept with the local working files, keyed by
   the file's name, time and size: an EPUB's cover as its package names it (EPUB 3's `cover-image` property, EPUB 2's

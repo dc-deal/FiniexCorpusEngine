@@ -300,3 +300,16 @@ def test_a_link_inside_the_book_names_its_block_and_a_note_mark_its_note(tmp_pat
     assert back['text'] == '1' and 'link' not in back  # its target is no id the book holds: plain text
     plain = load_epub_sections(an_epub(tmp_path), 'invented', formula_cache=None)
     assert [item.section.text for item in plain] == [item.section.text for item in sections]  # the text is the same
+
+
+def test_a_proofs_running_heads_and_margin_marks_are_dropped_only_where_its_stamp_stands(tmp_path, monkeypatch):
+    """2.a (the operator, 5 Dec): a typesetter's proof converted to an EPUB keeps each page's running head and the margin
+    mark "k" as paragraphs; they are dropped where the document carries the proof's stamp, and nowhere else."""
+    head = ('<p>Trim Size: 6in x 9in</p><p>Heron123456</p><p>c05.tex</p><p>V1 - 03/15/2021</p><p>10:23am</p>'
+            '<p>Page 141</p><p>k</p>')
+    body = f'<p>Herons wade.</p>{head}<p>They stand still.</p><p>k</p>'
+    monkeypatch.setattr(sys.modules[__name__], 'CHAPTER_ONE', f'<html><body><h1>Chapter One</h1>{body}</body></html>')
+    assert load_epub_sections(an_epub(tmp_path), 'invented')[0].section.text == 'Herons wade.\nThey stand still.'
+    unstamped = '<p>Herons wade.</p><p>Page 141</p><p>k</p>'
+    monkeypatch.setattr(sys.modules[__name__], 'CHAPTER_ONE', f'<html><body><h1>Chapter One</h1>{unstamped}</body></html>')
+    assert load_epub_sections(an_epub(tmp_path), 'invented')[0].section.text == 'Herons wade.\nPage 141\nk'
