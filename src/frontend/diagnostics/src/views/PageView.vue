@@ -26,6 +26,7 @@ import NumberedText from '@/components/base/NumberedText.vue'
 import PagerLinks from '@/components/base/PagerLinks.vue'
 import RecordRows from '@/components/base/RecordRows.vue'
 import RecordZone from '@/components/base/RecordZone.vue'
+import SideBySide from '@/components/base/SideBySide.vue'
 import PersonStanding from '@/components/PersonStanding.vue'
 import PersonVerdictList from '@/components/PersonVerdictList.vue'
 import VerdictPanel from '@/components/VerdictPanel.vue'
@@ -637,7 +638,7 @@ watch(box, async () => {
       </template>
       <ApiFailure v-if="recallId && recallError" :error="recallError" @retry="store.loadRecall(kb, work, page, recallId)" />
       <p v-else-if="recalled?.why_not" class="no-reading" data-part="recall-missing">{{ recalled.why_not }}</p>
-      <div class="side-by-side">
+      <SideBySide>
         <figure class="original">
           <div v-if="shown.image.available" ref="pane" class="original-pane" :style="paneRoom ? { maxHeight: `${paneRoom}px` } : undefined">
             <div class="page-frame">
@@ -727,7 +728,7 @@ watch(box, async () => {
             />
           </template>
         </div>
-      </div>
+      </SideBySide>
     </AnalysisSection>
     <!-- the verdict beside the page, over it, the page beneath unmoved (V1.a) -->
     <VerdictPanel
@@ -954,18 +955,6 @@ watch(box, async () => {
   margin-left: var(--space-sm);
 }
 
-.side-by-side {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--space-md);
-  align-items: start;
-}
-
-@media (max-width: 900px) {
-  .side-by-side {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 
 .original-pane {
   position: relative;

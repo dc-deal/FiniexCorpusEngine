@@ -75,6 +75,83 @@ def test_a_section_gives_its_text_in_runs_each_image_where_its_mark_stood(served
     assert client.get(f'/api/licensed/epub/{KEY}/sections/s9').status_code == 404
 
 
+@pytest.mark.corpus
+@pytest.mark.readings
+def test_a_section_serves_its_blocks_for_the_readable_view_each_image_at_its_mark(served):
+    _, client = served
+    section = client.get(f'/api/licensed/epub/{KEY}/sections/s1').json()
+    # 83.a: the core's blocks gathered for the view; the line the provenance list marks stripped, as the text's is
+    kinds = [group['kind'] for group in section['blocks']]
+    assert kinds == ['paragraph', 'image']
+    runs = section['blocks'][0]['lines'][0]['runs']
+    assert [(run['text'], (run['image'] or {}).get('alt')) for run in runs] == [('The return is ', None), (None, 'eq1'), (' per year.', None)]
+    assert section['blocks'][1]['lines'][0]['image']['inline'] is False
+    assert 'A paragraph set as a div.' not in str(section['blocks'])
+    # the same images as the parts, in the same order
+    assert [part['image']['href'] for part in section['parts'] if part['kind'] == 'image'] == [
+        runs[1]['image']['href'], section['blocks'][1]['lines'][0]['image']['href']]
+
+
+def test_blocks_are_gathered_into_lists_tables_and_term_lists_and_a_stamped_line_never_shifts_an_image():
+    images = [epub_works.EpubImage(href=f'{name}.png', alt=name, inline=inline) for name, inline in (('a', True), ('b', False), ('c', True))]
+    blocks = [
+        {'kind': 'paragraph', 'text': f'x {IMAGE_MARK} y', 'runs': [{'text': 'x ', 'style': None}, {'text': f'{IMAGE_MARK} y', 'style': 'italic'}]},
+        {'kind': 'paragraph', 'text': f'a stamped line {IMAGE_MARK}', 'runs': [{'text': f'a stamped line {IMAGE_MARK}', 'style': None}]},
+        {'kind': 'list_item', 'text': 'one', 'runs': [{'text': 'one', 'style': None}], 'numbered': True},
+        {'kind': 'list_item', 'text': 'two', 'runs': [{'text': 'two', 'style': 'bold'}], 'numbered': True},
+        {'kind': 'list_item', 'text': 'bullet', 'runs': [{'text': 'bullet', 'style': None}], 'numbered': False},
+        {'kind': 'row', 'text': 'h', 'cells': [{'text': 'h', 'header': True, 'runs': [{'text': 'h', 'style': None}], 'colspan': 2}]},
+        {'kind': 'row', 'text': f'v | {IMAGE_MARK}', 'cells': [{'text': 'v', 'header': False, 'runs': [{'text': 'v', 'style': None}], 'colspan': 1},
+                                                    {'text': '', 'header': False, 'runs': [{'text': IMAGE_MARK, 'style': None}], 'colspan': 1}]},
+        {'kind': 'term', 'text': 'T', 'runs': [{'text': 'T', 'style': None}]},
+        {'kind': 'definition', 'text': 'D\x00', 'runs': [{'text': 'D\x00', 'style': None}]},
+        {'kind': 'code', 'text': 'x = 1', 'runs': [{'text': 'x = 1', 'style': None}]},
+        {'kind': 'code', 'text': 'y = 2', 'runs': [{'text': 'y = 2', 'style': None}]},
+    ]
+    groups = epub_works.blocks_of(blocks, images, ['a stamped line'])
+    assert [(group.kind, group.numbered, len(group.lines)) for group in groups] == [
+        ('paragraph', None, 1), ('list', True, 2), ('list', False, 1), ('table', None, 2), ('terms', None, 2), ('code', None, 2)]
+    # an image at its mark, the style of its run kept beside it; the stamped line took its image along, so the row's is the third
+    assert [(run.text, run.style, run.image.alt if run.image else None) for run in groups[0].lines[0].runs] == [
+        ('x ', None, None), (None, None, 'a'), (' y', 'italic', None)]
+    row = groups[3].lines[1].cells
+    assert (row[0].runs[0].text, row[1].runs[0].image.alt) == ('v', 'c')
+    assert (groups[3].lines[0].cells[0].header, groups[3].lines[0].cells[0].colspan) == (True, 2)
+    # NUL never served; no blocks from the core, none served
+    assert groups[4].lines[1].runs[0].text == 'D'
+    assert epub_works.blocks_of(None, images, []) is None
+
+
+def test_a_line_that_holds_only_an_image_is_the_image_standing_alone():
+    image = epub_works.EpubImage(href='f.png', alt='a figure', inline=False)
+    [group] = epub_works.blocks_of([{'kind': 'paragraph', 'text': IMAGE_MARK, 'runs': [{'text': IMAGE_MARK, 'style': None}]}], [image], [])
+    assert (group.kind, group.lines[0].image.alt, group.lines[0].runs) == ('image', 'a figure', [])
+
+
+def test_a_section_s_chunks_come_from_the_private_index_placed_in_its_indexed_text(tmp_path):
+    import sqlite3
+    database = tmp_path / 'knowledge.sqlite3'
+    with sqlite3.connect(database) as connection:
+        connection.execute('create table sections (id text primary key, text text)')
+        connection.execute('create table chunks (id text primary key, source_id text, section_id text, text text, metadata text)')
+        connection.execute('insert into sections values (?, ?)', ('invented:0001', 'Alpha beta gamma. Delta epsilon.'))
+        connection.executemany('insert into chunks values (?, ?, ?, ?, ?)', [
+            ('invented:0001:0', 'invented', 'invented:0001', 'Alpha beta gamma.', '{"tokens": 4}'),
+            ('invented:0001:1', 'invented', 'invented:0001', 'gamma. Delta epsilon.', '{}'),
+            ('invented:0001:2', 'invented', 'invented:0001', 'not in the text', '{}'),
+            # another work's chunk under the same section name never joins it
+            ('other:0001:0', 'other', 'invented:0001', 'Alpha beta gamma.', '{}')])
+    connection.close()
+    # s2 is the section of ordinal 1: `<work key>:<ordinal>`, as the private index names it
+    assert epub_works.index_section_id('invented', 's2') == 'invented:0001'
+    chunks, characters, not_found = epub_works.section_chunks('invented', 's2', database)
+    assert [(chunk.number, chunk.start, chunk.end, chunk.tokens) for chunk in chunks] == [(1, 0, 17, 4), (2, 11, 32, None), (3, None, None, None)]
+    assert (characters, not_found, chunks[1].overlap) == (32, 1, 6)
+    # a section the index does not hold, or an index not built here, gives none
+    assert epub_works.section_chunks('invented', 's9', database) is None
+    assert epub_works.section_chunks('invented', 's2', tmp_path / 'absent.sqlite3') is None
+
+
 def test_a_mark_without_an_image_stays_out_rather_than_stand_as_a_broken_one():
     one = epub_works.EpubImage(href='a.png', alt='', inline=True)
     parts = epub_works.parts_of(f'a {IMAGE_MARK} b {IMAGE_MARK} c', [one])
@@ -143,7 +220,7 @@ def test_a_second_list_parses_no_epub_and_counts_no_readings_again_until_a_file_
     path, client = served
     parsed, counted = [], []
     load, summed = epub_works.load_epub_sections, readings.readings_of
-    monkeypatch.setattr(epub_works, 'load_epub_sections', lambda *args: parsed.append(args[0]) or load(*args))
+    monkeypatch.setattr(epub_works, 'load_epub_sections', lambda *args, **kwargs: parsed.append(args[0]) or load(*args, **kwargs))
     monkeypatch.setattr(readings, 'readings_of', lambda rows: counted.append(len(rows)) or summed(rows))
     client.get('/api/works')
     cut_through()

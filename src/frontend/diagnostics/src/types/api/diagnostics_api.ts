@@ -1481,6 +1481,42 @@ export interface components {
             current?: string | null;
         };
         /**
+         * EpubCell
+         * @description A table cell: its runs, whether it heads its column, and how many columns it spans; an empty one is kept, so the
+         *     grid stands.
+         */
+        EpubCell: {
+            /** Runs */
+            runs: components["schemas"]["EpubRun"][];
+            /**
+             * Header
+             * @default false
+             */
+            header: boolean;
+            /**
+             * Colspan
+             * @default 1
+             */
+            colspan: number;
+        };
+        /**
+         * EpubGroup
+         * @description What the view sets as one: a paragraph, a quote, a caption or an image of one line; a code block of its lines;
+         *     the list a run of list items stands in, numbered where its list is; the table a run of rows makes; the term list a run
+         *     of terms and definitions makes.
+         */
+        EpubGroup: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "paragraph" | "quote" | "code" | "caption" | "image" | "list" | "table" | "terms";
+            /** Lines */
+            lines: components["schemas"]["EpubLine"][];
+            /** Numbered */
+            numbered?: boolean | null;
+        };
+        /**
          * EpubImage
          * @description One image where its mark stands: its path inside the EPUB, its alt text, and whether it stands inside a line of text (an
          *     inline formula, most often) or on its own.
@@ -1494,6 +1530,26 @@ export interface components {
             inline: boolean;
         };
         /**
+         * EpubLine
+         * @description One block of the section, one line of its text (the core's `blocks`): its kind, its runs, a row's cells; an image
+         *     standing alone where a line holds nothing but its mark.
+         */
+        EpubLine: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "paragraph" | "list_item" | "row" | "quote" | "code" | "caption" | "term" | "definition" | "image";
+            /**
+             * Runs
+             * @default []
+             */
+            runs: components["schemas"]["EpubRun"][];
+            /** Cells */
+            cells?: components["schemas"]["EpubCell"][] | null;
+            image?: components["schemas"]["EpubImage"] | null;
+        };
+        /**
          * EpubPart
          * @description A section's text in its order: a run of text, or an image where its mark stood.
          */
@@ -1505,6 +1561,18 @@ export interface components {
             kind: "text" | "image";
             /** Text */
             text?: string | null;
+            image?: components["schemas"]["EpubImage"] | null;
+        };
+        /**
+         * EpubRun
+         * @description A run of a line's text in one style (83.a): none, bold, italic, sup, sub or code, as the book sets it; or an image
+         *     where its mark stands, inline in the line. Text only, never the book's markup: the view builds its elements from it.
+         */
+        EpubRun: {
+            /** Text */
+            text?: string | null;
+            /** Style */
+            style?: ("bold" | "italic" | "sup" | "sub" | "code") | null;
             image?: components["schemas"]["EpubImage"] | null;
         };
         /** EpubSection */
@@ -1527,6 +1595,16 @@ export interface components {
             place: string | null;
             /** Parts */
             parts: components["schemas"]["EpubPart"][];
+            /** Blocks */
+            blocks?: components["schemas"]["EpubGroup"][] | null;
+            /** Chunks */
+            chunks?: components["schemas"]["HtmlChunk"][] | null;
+            /** Indexed Characters */
+            indexed_characters?: number | null;
+            /** Not Found */
+            not_found?: number | null;
+            /** Chunks Why Not */
+            chunks_why_not?: string | null;
             /** Previous */
             previous: string | null;
             /** Next */

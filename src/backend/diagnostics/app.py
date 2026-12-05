@@ -444,8 +444,14 @@ def create_app(public_only: bool = False, warm_search: bool = False, librarian_c
         # its own ladder (V2.a): the librarian serves a licensed EPUB under the key this route takes, by section label
         _, held = page_ladder.held_of(store_of(knowledge_base), source_id)
         kept = page_ladder.kept_of(store_of(knowledge_base), source_id)  # a kept edition's section says so (E1.a)
-        return found.model_copy(update={'ladder': page_ladder.section_ladder(knowledge_base, label, None, source_id, search.ready(),
-                                                                             held, kept)})
+        # what the search holds of it (83.a's addendum): its chunks in the private index, never for a file held back
+        chunks = None if held else epub_works.section_chunks(source_id, label, page_ladder.INDEX_DB[knowledge_base]())
+        why_not = (coverage_ladder.not_embedded(knowledge_base, held) if held
+                   else 'the private index holds no chunk of this section on this machine' if chunks is None else None)
+        return found.model_copy(update={
+            'ladder': page_ladder.section_ladder(knowledge_base, label, None, source_id, search.ready(), held, kept),
+            'chunks': chunks[0] if chunks else None, 'indexed_characters': chunks[1] if chunks else None,
+            'not_found': chunks[2] if chunks else None, 'chunks_why_not': why_not})
 
     @app.get('/api/{knowledge_base}/epub/{source_id}/image', response_class=Response,
              responses={200: {'content': {'image/png': {}, 'image/jpeg': {}, 'image/gif': {}}}})

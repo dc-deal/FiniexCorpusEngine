@@ -1,0 +1,131 @@
+<script setup lang="ts">
+import { epubImageUrl } from '@/api/api_client'
+import EpubRuns from '@/components/EpubRuns.vue'
+import type { EpubSection } from '@/types/api/epub_types'
+import type { KnowledgeBase } from '@/types/api/source_types'
+
+type Group = NonNullable<EpubSection['blocks']>[number]
+
+/**
+ * An EPUB section as the book sets it (the operator's 83.a, 5 Dec: "EPUB more readable, for the eye"): the core's typed
+ * blocks, gathered by the API, each in its own element. A paragraph with its spacing; a list as one list, numbered where
+ * the book's is; rows as one table, header cells as headers, spans honoured; a quote set in; code at the one size on its
+ * own surface; a caption quieter; terms and definitions as a term list; an image at its mark, inline in its line or a
+ * figure of its own with its alt text. Every element is built from text: the book's text is untrusted input and never
+ * reaches the page as markup. The raw text stays a switch away, in the view.
+ */
+defineProps<{
+  groups: Group[]
+  kb: KnowledgeBase
+  work: string
+}>()
+</script>
+
+<template>
+  <div class="epub-blocks" data-part="epub-blocks">
+    <template v-for="(group, at) in groups" :key="at">
+      <p v-if="group.kind === 'paragraph'" class="block-paragraph" data-kind="paragraph">
+        <EpubRuns :runs="group.lines[0]?.runs ?? []" :kb="kb" :work="work" />
+      </p>
+      <blockquote v-else-if="group.kind === 'quote'" class="block-quote" data-kind="quote">
+        <EpubRuns :runs="group.lines[0]?.runs ?? []" :kb="kb" :work="work" />
+      </blockquote>
+      <pre v-else-if="group.kind === 'code'" class="block-code" data-kind="code"><template v-for="(line, row) in group.lines" :key="row"><EpubRuns :runs="line.runs" :kb="kb" :work="work" /><template v-if="row < group.lines.length - 1">{{ '\n' }}</template></template></pre>
+      <p v-else-if="group.kind === 'caption'" class="block-caption" data-kind="caption">
+        <EpubRuns :runs="group.lines[0]?.runs ?? []" :kb="kb" :work="work" />
+      </p>
+      <figure v-else-if="group.kind === 'image' && group.lines[0]?.image" class="block-image" data-kind="image">
+        <img :src="epubImageUrl(kb, work, group.lines[0].image.href)" :alt="group.lines[0].image.alt" loading="lazy">
+        <figcaption v-if="group.lines[0].image.alt">{{ group.lines[0].image.alt }}</figcaption>
+      </figure>
+      <component :is="group.numbered ? 'ol' : 'ul'" v-else-if="group.kind === 'list'" class="block-list" data-kind="list">
+        <li v-for="(line, row) in group.lines" :key="row"><EpubRuns :runs="line.runs" :kb="kb" :work="work" /></li>
+      </component>
+      <div v-else-if="group.kind === 'table'" class="block-table scroll-x" data-kind="table">
+        <table>
+          <tbody>
+            <tr v-for="(line, row) in group.lines" :key="row">
+              <component :is="cell.header ? 'th' : 'td'" v-for="(cell, column) in line.cells ?? []" :key="column" :colspan="cell.colspan > 1 ? cell.colspan : undefined">
+                <EpubRuns :runs="cell.runs" :kb="kb" :work="work" />
+              </component>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <dl v-else-if="group.kind === 'terms'" class="block-terms" data-kind="terms">
+        <template v-for="(line, row) in group.lines" :key="row">
+          <dt v-if="line.kind === 'term'"><EpubRuns :runs="line.runs" :kb="kb" :work="work" /></dt>
+          <dd v-else><EpubRuns :runs="line.runs" :kb="kb" :work="work" /></dd>
+        </template>
+      </dl>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+/* the book's text held to a line a person reads at once, its blocks apart by a line's space */
+.epub-blocks {
+  max-width: 80ch;
+  line-height: 1.6;
+}
+
+.epub-blocks > * + * {
+  margin-top: var(--space-sm);
+}
+
+.block-quote {
+  padding-left: var(--space-md);
+  border-left: 2px solid var(--color-border);
+  color: var(--color-text-secondary);
+}
+
+.block-code {
+  white-space: pre-wrap;
+  font: inherit;
+  padding: var(--space-xs) var(--space-sm);
+  background-color: var(--color-bg-elevated);
+}
+
+.block-caption {
+  color: var(--color-text-secondary);
+}
+
+.block-list {
+  padding-left: var(--space-lg);
+}
+
+.block-table table {
+  border-collapse: collapse;
+}
+
+.block-table th,
+.block-table td {
+  border: 1px solid var(--color-border);
+  padding: 2px var(--space-sm);
+  vertical-align: top;
+  text-align: left;
+}
+
+.block-table th {
+  font-weight: bold;
+}
+
+.block-terms dt {
+  font-weight: bold;
+}
+
+.block-terms dd {
+  margin-left: var(--space-lg);
+}
+
+.block-image img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  background-color: #ffffff;
+}
+
+.block-image figcaption {
+  color: var(--color-text-secondary);
+}
+</style>

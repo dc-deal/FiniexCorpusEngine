@@ -1250,3 +1250,22 @@ The record of how the diagnostics frontend came about, mistakes included.
     - A whitespace between the origin line's spans was lost to Vue's condensing; the spaces are written explicitly now.
     - A ruled table drew its line between a reading and its own origin line.
     - The first look at p. 446 found the set's name wrapped at 11rem.
+- **83.a and its addendum** (5 Dec), on line 1's handoff (the core's typed blocks from 2614307).
+  - `epub_works`: `EpubRun`, `EpubCell`, `EpubLine` and `EpubGroup`; `blocks_of` gathers the core's blocks and gives each
+    image mark its image before the stamped lines are dropped. `section_chunks` places a section's chunks from the
+    private index.
+  - The route serves `blocks`, `chunks`, `indexed_characters`, `not_found` and `chunks_why_not`.
+  - Views: `EpubBlocks` and `EpubRuns` for the readable mode; `EpubSectionView` in `RecordZone` and `AnalysisSection`.
+    The epub-section route is marked wide.
+  - Unified as we went: `SideBySide` replaces the own grids of `PageView` and `HtmlSectionBody`; `ChunkList` is taken out
+    of `HtmlSectionBody`; `CodePageView` moved into the record zone and the analysis heading. `SectionRecord` says once
+    "born digital, read by no model" where it had seven rows of "none".
+  - What went wrong:
+    - `not_found: int = 0` made the generated type's field required and broke the fixtures; it defaults to None now.
+    - The test's stand-in for the loader dropped the new `with_blocks` keyword.
+    - A Python edit script turned a `\n` inside a TypeScript string into a real line break.
+    - The epub-section route lacked `wide`, so its analysis would have stayed in the standard width.
+    - The first browser check turned the pager on from the first section and on to the last, where a control is
+      absent. Like the HTML check, it now turns in the middle of the work.
+    - The chunk lookup by section alone scanned the whole licensed index, 10.5 s a section. By work and section it takes
+      0.1 s.

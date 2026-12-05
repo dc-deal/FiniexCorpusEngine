@@ -11,6 +11,7 @@ Only the licensed knowledge base has EPUB works, and only a licensed route reach
 once and kept while its file is unchanged; the app's warm-up cuts them all ahead (`warm`).
 """
 
+import json
 import mimetypes
 import threading
 import zipfile
@@ -23,7 +24,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from backend.diagnostics import stamps
-from backend.diagnostics.html_works import HtmlNode, outline_of
+from backend.diagnostics.html_works import HtmlChunk, HtmlNode, connect, outline_of, placed
 from backend.diagnostics.ladder_types import Ladder, PageLadder
 from backend.diagnostics.work_editions import Editions
 from backend.diagnostics.readings import KnowledgeBase
@@ -48,6 +49,44 @@ class EpubPart(BaseModel):
     kind: Literal['text', 'image']
     text: str | None = None
     image: EpubImage | None = None
+
+
+class EpubRun(BaseModel):
+    """A run of a line's text in one style (83.a): none, bold, italic, sup, sub or code, as the book sets it; or an image
+    where its mark stands, inline in the line. Text only, never the book's markup: the view builds its elements from it."""
+
+    text: str | None = None
+    style: Literal['bold', 'italic', 'sup', 'sub', 'code'] | None = None
+    image: EpubImage | None = None
+
+
+class EpubCell(BaseModel):
+    """A table cell: its runs, whether it heads its column, and how many columns it spans; an empty one is kept, so the
+    grid stands."""
+
+    runs: list[EpubRun]
+    header: bool = False
+    colspan: int = 1
+
+
+class EpubLine(BaseModel):
+    """One block of the section, one line of its text (the core's `blocks`): its kind, its runs, a row's cells; an image
+    standing alone where a line holds nothing but its mark."""
+
+    kind: Literal['paragraph', 'list_item', 'row', 'quote', 'code', 'caption', 'term', 'definition', 'image']
+    runs: list[EpubRun] = []
+    cells: list[EpubCell] | None = None
+    image: EpubImage | None = None
+
+
+class EpubGroup(BaseModel):
+    """What the view sets as one: a paragraph, a quote, a caption or an image of one line; a code block of its lines;
+    the list a run of list items stands in, numbered where its list is; the table a run of rows makes; the term list a run
+    of terms and definitions makes."""
+
+    kind: Literal['paragraph', 'quote', 'code', 'caption', 'image', 'list', 'table', 'terms']
+    lines: list[EpubLine]
+    numbered: bool | None = None  # a list's: an ordered one
 
 
 class EpubSectionRow(BaseModel):
@@ -82,6 +121,14 @@ class EpubSection(BaseModel):
     heading_path: str
     place: str | None  # where it stands in the EPUB, `<document>#<anchor>`
     parts: list[EpubPart]
+    # the section in its typed blocks, gathered for the readable view (83.a); None where the core gave none
+    blocks: list[EpubGroup] | None = None
+    # what the search holds of it (83.a's addendum): its chunks in the private index, placed in its text as indexed, and that
+    # text's length; why there are none where the index cannot say. Set by the app, beside the ladder
+    chunks: list[HtmlChunk] | None = None
+    indexed_characters: int | None = None
+    not_found: int | None = None  # chunks not found in that text; None where there are no chunks
+    chunks_why_not: str | None = None
     previous: str | None
     next: str | None
     # the section's own coverage ladder (V2.a), which the app sets from the search; None where it has not
@@ -97,6 +144,7 @@ class Cut:
     place: str | None
     text: str
     images: list[EpubImage]
+    blocks: list[EpubGroup] | None = None
 
 
 _cut: dict[tuple[str, stamps.Stamp | None], list[Cut]] = {}
@@ -122,13 +170,14 @@ def cut(key: str, path: Path) -> list[Cut]:
             return _cut[stamp]
     marks = search_server.stamps()
     sections = []
-    for item in load_epub_sections(path, key):
+    for item in load_epub_sections(path, key, with_blocks=True):
         text = search_server.strip_stamps(item.section.text, marks)
         if not text.strip():
             continue
         place = item.section.url.split('/', 1)[1] if item.section.url and '/' in item.section.url else item.section.url
-        sections.append(Cut(label_of(item.section.ordinal), ' > '.join(item.section.heading_path), place, text,
-                            [EpubImage(href=image.href, alt=image.alt, inline=image.inline) for image in item.images]))
+        images = [EpubImage(href=image.href, alt=image.alt, inline=image.inline) for image in item.images]
+        sections.append(Cut(label_of(item.section.ordinal), ' > '.join(item.section.heading_path), place, text, images,
+                            blocks_of(item.section.blocks, images, marks)))
     with _lock:
         _cut[stamp] = sections
     return sections
@@ -202,6 +251,59 @@ def parts_of(text: str, images: list[EpubImage]) -> list[EpubPart]:
     return parts
 
 
+def runs_of(runs: list[dict], images: Iterator[EpubImage]) -> list[EpubRun]:
+    """A line's runs, each split where an image's mark stands and the image set there, the next of the section's images;
+    a mark without an image stays out, as in the parts. NUL is never served, as the text's is not."""
+    out: list[EpubRun] = []
+    for run in runs:
+        pieces = str(run.get('text') or '').replace('\x00', '').split(IMAGE_MARK)
+        for at, piece in enumerate(pieces):
+            if piece:
+                out.append(EpubRun(text=piece, style=run.get('style')))
+            if at < len(pieces) - 1 and (image := next(images, None)) is not None:
+                out.append(EpubRun(image=image))
+    return out
+
+
+def line_of(block: dict, images: Iterator[EpubImage]) -> EpubLine:
+    if block.get('kind') == 'row':
+        return EpubLine(kind='row', cells=[EpubCell(runs=runs_of(cell.get('runs') or [], images), header=bool(cell.get('header')),
+                                                    colspan=int(cell.get('colspan') or 1)) for cell in block.get('cells') or []])
+    runs = runs_of(block.get('runs') or [], images)
+    # a line that holds nothing but an image's mark is the image, standing alone
+    if str(block.get('text') or '').strip() == IMAGE_MARK and len(runs) == 1 and runs[0].image is not None:
+        return EpubLine(kind='image', image=runs[0].image)
+    kind = block.get('kind') if block.get('kind') in ('paragraph', 'list_item', 'quote', 'code', 'caption', 'term', 'definition') else 'paragraph'
+    return EpubLine(kind=kind, runs=runs)
+
+
+GATHERED = {'list_item': 'list', 'row': 'table', 'term': 'terms', 'definition': 'terms', 'code': 'code'}
+
+
+def blocks_of(blocks: list[dict] | None, images: list[EpubImage], marks: list[str]) -> list[EpubGroup] | None:
+    """A section's blocks for the readable view (83.a): each image set at its mark, in the section's order, before a line
+    the provenance list marks is dropped (as the text drops it, so the n-th mark stays the n-th image); then consecutive list
+    items gathered into one list, numbered or not, rows into one table, terms and definitions into one term list, code lines
+    into one block. None where the core gave no blocks."""
+    if blocks is None:
+        return None
+    queue = iter(images)
+    groups: list[EpubGroup] = []
+    for block in blocks:
+        line = line_of(block, queue)
+        text = str(block.get('text') or '')
+        if marks and any(mark in text.lower() for mark in marks):
+            continue
+        gathered = GATHERED.get(line.kind)
+        numbered = bool(block.get('numbered')) if line.kind == 'list_item' else None
+        last = groups[-1] if groups else None
+        if gathered and last is not None and last.kind == gathered and last.numbered == numbered:
+            last.lines.append(line)
+        else:
+            groups.append(EpubGroup(kind=gathered or line.kind, lines=[line], numbered=numbered))
+    return groups
+
+
 def section(key: str, label: str, title: str) -> EpubSection | None:
     """One section of an EPUB work by its label, as the librarian names it; None where there is no such work or section."""
     path = epubs().get(key)
@@ -213,8 +315,37 @@ def section(key: str, label: str, title: str) -> EpubSection | None:
         return None
     one = sections[at]
     return EpubSection(source_id=key, work_title=title, label=one.label, heading_path=one.heading_path, place=one.place,
-                       parts=parts_of(one.text, one.images), previous=sections[at - 1].label if at > 0 else None,
+                       parts=parts_of(one.text, one.images), blocks=one.blocks, previous=sections[at - 1].label if at > 0 else None,
                        next=sections[at + 1].label if at + 1 < len(sections) else None)
+
+
+def index_section_id(key: str, label: str) -> str:
+    """A section's name in the licensed private index (#8): `<work key>:<ordinal>`, its ordinal its position from 0."""
+    return f'{key}:{int(label[1:]) - 1:04d}'
+
+
+def section_chunks(key: str, label: str, database: Path) -> tuple[list[HtmlChunk], int, int] | None:
+    """An EPUB section's chunks in the private index, in order, each placed in the section's text as indexed by its text (the
+    HTML sections' rule), with that text's length and how many were not found in it; None where the index is not built
+    here or holds no such section. Asked for by work and section, as the HTML sections' are: the index's `chunks_by_source`
+    serves it, where the section alone scans every chunk of the index (10.5 s a section against 0.1 s, 5 Dec)."""
+    connection = connect(database)
+    if connection is None:
+        return None
+    section_id = index_section_id(key, label)
+    with connection:
+        row = connection.execute('select text from sections where id = ?', (section_id,)).fetchone()
+        rows = connection.execute('select id, text, metadata from chunks where source_id = ? and section_id = ? order by id',
+                                  (key, section_id)).fetchall()
+    connection.close()
+    if row is None:
+        return None
+    text = row[0] or ''
+    places = placed(text, [chunk_text for _, chunk_text, _ in rows])
+    chunks = [HtmlChunk(id=chunk_id, number=number, text=chunk_text, start=start, end=end, overlap=overlap,
+                        tokens=(json.loads(metadata or '{}') or {}).get('tokens'))
+              for number, ((chunk_id, chunk_text, metadata), (start, end, overlap)) in enumerate(zip(rows, places), 1)]
+    return chunks, len(text), sum(1 for chunk in chunks if chunk.start is None)
 
 
 def image(key: str, href: str) -> tuple[bytes, str] | None:

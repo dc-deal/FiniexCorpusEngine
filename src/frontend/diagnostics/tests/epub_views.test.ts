@@ -115,14 +115,82 @@ describe('a licensed EPUB work (123.a)', () => {
     expect(view.find('[data-part="next"]').attributes('href')).toBe(`#/licensed/epub/${KEY}/s2`)
   })
 
-  it('stands a section\'s record in the rows every page has, each but its coverage saying none (H1.a)', async () => {
+  it('says once that a section is born digital and read by no model, beside its own ladder (83.a addendum)', async () => {
     vi.mocked(getEpubSection).mockResolvedValue(aSection({ ladder: aPageLadderOf() }))
     const view = mount(EpubSectionView, { props: { kb: 'licensed', work: KEY, section: 's1' }, global: { plugins: [createPinia(), router] } })
     await flushPromises()
     const rows = view.find('[data-part="section-record"]')
-    expect(rows.findAll('.fold-label').map(label => label.text())).toEqual(
-      ['Check:', 'Route:', 'Reading:', 'Findings:', 'Coverage:', 'Reading History:', 'Lab:', 'Details:'])
-    expect(rows.findAll('.fold.plain .fold-title').map(title => title.text())).toEqual(Array(7).fill('none'))
+    expect(rows.findAll('.fold-label').map(label => label.text())).toEqual(['Reading:', 'Coverage:'])
+    expect(rows.find('[data-part="born-digital"]').text()).toBe('born digital, read by no model, so no check, findings or Lab')
     expect(rows.find('[data-label="Coverage"] [data-part="ladder-line"]').exists()).toBe(true)
+    // the record in the standard width, the analysis below it under its own heading, two panes in it
+    expect(view.find('[data-zone="record"] [data-part="section-record"]').exists()).toBe(true)
+    const analysis = view.find('[data-part="analysis"]')
+    expect(analysis.find('[data-part="side-by-side"] [data-part="book-pane"]').exists()).toBe(true)
+    expect(analysis.find('[data-part="side-by-side"] [data-part="chunks"]').exists()).toBe(true)
+  })
+
+  it('sets a section as the book does, each block its own element built from text, the raw text a switch away (83.a)', async () => {
+    const image = { href: 'OEBPS/images/eq 1.png', alt: 'eq1', inline: true }
+    const figure = { href: 'OEBPS/images/figure.jpg', alt: 'a figure', inline: false }
+    vi.mocked(getEpubSection).mockResolvedValue(aSection({ blocks: [
+      { kind: 'paragraph', numbered: null, lines: [{ kind: 'paragraph', cells: null, image: null, runs: [
+        { text: 'The return is ', style: null, image: null }, { text: null, style: null, image },
+        { text: 'per year', style: 'italic', image: null }, { text: ' and ', style: null, image: null },
+        { text: 'never', style: 'bold', image: null }, { text: '2', style: 'sup', image: null },
+        { text: '<script>alert(1)</script>', style: 'code', image: null }] }] },
+      { kind: 'list', numbered: true, lines: [
+        { kind: 'list_item', cells: null, image: null, runs: [{ text: 'first', style: null, image: null }] },
+        { kind: 'list_item', cells: null, image: null, runs: [{ text: 'second', style: null, image: null }] }] },
+      { kind: 'table', numbered: null, lines: [
+        { kind: 'row', image: null, runs: [], cells: [{ runs: [{ text: 'Strategy', style: null, image: null }], header: true, colspan: 2 }] },
+        { kind: 'row', image: null, runs: [], cells: [{ runs: [{ text: 'a', style: null, image: null }], header: false, colspan: 1 },
+          { runs: [], header: false, colspan: 1 }] }] },
+      { kind: 'quote', numbered: null, lines: [{ kind: 'quote', cells: null, image: null, runs: [{ text: 'a quote', style: null, image: null }] }] },
+      { kind: 'code', numbered: null, lines: [
+        { kind: 'code', cells: null, image: null, runs: [{ text: 'x = 1', style: null, image: null }] },
+        { kind: 'code', cells: null, image: null, runs: [{ text: 'y = 2', style: null, image: null }] }] },
+      { kind: 'caption', numbered: null, lines: [{ kind: 'caption', cells: null, image: null, runs: [{ text: 'a caption', style: null, image: null }] }] },
+      { kind: 'terms', numbered: null, lines: [
+        { kind: 'term', cells: null, image: null, runs: [{ text: 'Delta', style: null, image: null }] },
+        { kind: 'definition', cells: null, image: null, runs: [{ text: 'the change', style: null, image: null }] }] },
+      { kind: 'image', numbered: null, lines: [{ kind: 'image', cells: null, runs: [], image: figure }] },
+    ], chunks: [{ id: 'k:0000:0', number: 1, text: 'The return is per year', start: 0, end: 22, overlap: 0, tokens: 6 }],
+    indexed_characters: 22, not_found: 0 }))
+    const view = mount(EpubSectionView, { props: { kb: 'licensed', work: KEY, section: 's1' }, global: { plugins: [createPinia(), router] } })
+    await flushPromises()
+    const blocks = view.find('[data-part="epub-blocks"]')
+    expect(blocks.findAll('[data-kind]').map(one => one.attributes('data-kind'))).toEqual(
+      ['paragraph', 'list', 'table', 'quote', 'code', 'caption', 'terms', 'image'])
+    // runs as their elements, from text: the book's markup never reaches the page
+    const paragraph = blocks.find('[data-kind="paragraph"]')
+    expect([paragraph.find('em').text(), paragraph.find('strong').text(), paragraph.find('sup').text()]).toEqual(['per year', 'never', '2'])
+    expect([paragraph.find('code').text(), paragraph.find('script').exists()]).toEqual(['<script>alert(1)</script>', false])
+    expect(paragraph.find('[data-part="inline-image"]').attributes('alt')).toBe('eq1')
+    // a numbered list, a table with its header cell spanning, an empty cell kept, a term list, a figure with its alt
+    expect(blocks.find('[data-kind="list"]').element.tagName).toBe('OL')
+    expect(blocks.findAll('[data-kind="list"] li').map(item => item.text())).toEqual(['first', 'second'])
+    const header = blocks.find('[data-kind="table"] th')
+    expect([header.text(), header.attributes('colspan')]).toEqual(['Strategy', '2'])
+    expect(blocks.findAll('[data-kind="table"] td')).toHaveLength(2)
+    expect(blocks.find('[data-kind="code"]').text()).toBe('x = 1\ny = 2')
+    expect([blocks.find('[data-kind="terms"] dt').text(), blocks.find('[data-kind="terms"] dd').text()]).toEqual(['Delta', 'the change'])
+    expect(blocks.find('[data-kind="image"] figcaption').text()).toBe('a figure')
+    // the chunks beside, the search's
+    expect(view.find('[data-part="chunks"] .chunks-head').text()).toBe('1 chunk · 22 characters, as indexed')
+    // the raw text a switch away, never replaced
+    expect(view.find('[data-part="section-text"]').exists()).toBe(false)
+    await view.find('[data-mode="raw"]').trigger('click')
+    expect(view.find('[data-part="section-text"]').text()).toContain('The return is')
+    expect(view.find('[data-part="epub-blocks"]').exists()).toBe(false)
+  })
+
+  it('says why the search holds no chunk of a section, in the API\'s words', async () => {
+    vi.mocked(getEpubSection).mockResolvedValue(aSection({ chunks: null, chunks_why_not: 'the private index holds no chunk of this section on this machine' }))
+    const view = mount(EpubSectionView, { props: { kb: 'licensed', work: KEY, section: 's1' }, global: { plugins: [createPinia(), router] } })
+    await flushPromises()
+    expect(view.find('[data-part="chunks-why-not"]').text()).toBe('the private index holds no chunk of this section on this machine')
+    // without blocks the raw text stands alone, no switch to show
+    expect(view.find('[data-mode="readable"]').exists()).toBe(false)
   })
 })

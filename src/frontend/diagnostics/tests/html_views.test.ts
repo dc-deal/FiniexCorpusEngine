@@ -231,7 +231,7 @@ describe('HtmlArticleView', () => {
     await flushPromises()
     const entry = view.find('[data-entry="d1"]')
     expect(entry.classes()).toEqual(expect.arrayContaining(['dropped', 'chosen']))
-    expect(entry.find('[data-part="dropped"]').text()).toContain('not indexed, so no chunks')
+    expect(entry.find('[data-part="chunks-why-not"]').text()).toContain('not indexed, so no chunks')
     expect(entry.findAll('.chunk')).toHaveLength(0)
     expect(entry.find('[data-part="original"] h2').text()).toBe('See also')
   })

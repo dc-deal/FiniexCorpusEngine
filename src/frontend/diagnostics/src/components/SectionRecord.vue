@@ -12,17 +12,15 @@ import type { PageLadder } from '@/types/api/ladder_types'
 defineProps<{
   ladder: PageLadder | null | undefined
 }>()
-
-const NONE_BEFORE = ['Check', 'Route', 'Reading', 'Findings']
-const NONE_AFTER = ['Reading History', 'Lab', 'Details']
 </script>
 
 <template>
+  <!-- the operator's 83.a addendum (5 Dec): where everything is fine nothing is printed; a section has no check, reading,
+       findings or Lab, so it says once why, instead of a column of "none" -->
   <RecordRows class="summary section-record" data-part="section-record">
-    <FoldSection v-for="label in NONE_BEFORE" :key="label" :label="label" plain><template #title><span class="none">none</span></template></FoldSection>
+    <FoldSection label="Reading" plain><template #title><span data-part="born-digital">born digital, read by no model, so no check, findings or Lab</span></template></FoldSection>
     <PageLadderLines v-if="ladder" :ladder="ladder" label="Coverage" />
     <FoldSection v-else label="Coverage" plain><template #title><span class="none">none</span></template></FoldSection>
-    <FoldSection v-for="label in NONE_AFTER" :key="label" :label="label" plain><template #title><span class="none">none</span></template></FoldSection>
   </RecordRows>
 </template>
 
