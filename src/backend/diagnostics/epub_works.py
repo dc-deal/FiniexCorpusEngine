@@ -21,10 +21,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, PrivateAttr
 
 from backend.diagnostics import stamps
-from backend.diagnostics.html_works import HtmlChunk, HtmlNode, connect, outline_of, placed
+from backend.diagnostics.html_works import HtmlChunk, HtmlNode, connect, holding, lines_placed, outline_of, placed
 from backend.diagnostics.ladder_types import Ladder, PageLadder
 from backend.diagnostics.work_editions import Editions
 from backend.diagnostics.readings import KnowledgeBase
@@ -77,6 +77,22 @@ class EpubLine(BaseModel):
     runs: list[EpubRun] = []
     cells: list[EpubCell] | None = None
     image: EpubImage | None = None
+    # the chunks that hold it (86.a), by their numbers: where its place in the section's indexed text meets theirs; [] where
+    # none does, None where the search holds no chunk of the section
+    chunks: list[int] | None = None
+    _text: str = PrivateAttr(default='')
+
+    @classmethod
+    def standing_for(cls, text: str, **fields) -> 'EpubLine':
+        """A line with the line of the section's text it stands for, image marks and all, kept to place it among the
+        chunks (86.a) and never served."""
+        line = cls(**fields)
+        line._text = text
+        return line
+
+    @property
+    def source_text(self) -> str:
+        return self._text
 
 
 class EpubGroup(BaseModel):
@@ -87,6 +103,8 @@ class EpubGroup(BaseModel):
     kind: Literal['paragraph', 'quote', 'code', 'caption', 'image', 'list', 'table', 'terms']
     lines: list[EpubLine]
     numbered: bool | None = None  # a list's: an ordered one
+    # the chunks that hold any of its lines (86.a), for a group the view draws as one element: a paragraph, a code block
+    chunks: list[int] | None = None
 
 
 class EpubSectionRow(BaseModel):
@@ -266,15 +284,17 @@ def runs_of(runs: list[dict], images: Iterator[EpubImage]) -> list[EpubRun]:
 
 
 def line_of(block: dict, images: Iterator[EpubImage]) -> EpubLine:
+    text = str(block.get('text') or '')
     if block.get('kind') == 'row':
-        return EpubLine(kind='row', cells=[EpubCell(runs=runs_of(cell.get('runs') or [], images), header=bool(cell.get('header')),
-                                                    colspan=int(cell.get('colspan') or 1)) for cell in block.get('cells') or []])
+        return EpubLine.standing_for(text, kind='row', cells=[
+            EpubCell(runs=runs_of(cell.get('runs') or [], images), header=bool(cell.get('header')), colspan=int(cell.get('colspan') or 1))
+            for cell in block.get('cells') or []])
     runs = runs_of(block.get('runs') or [], images)
     # a line that holds nothing but an image's mark is the image, standing alone
-    if str(block.get('text') or '').strip() == IMAGE_MARK and len(runs) == 1 and runs[0].image is not None:
-        return EpubLine(kind='image', image=runs[0].image)
+    if text.strip() == IMAGE_MARK and len(runs) == 1 and runs[0].image is not None:
+        return EpubLine.standing_for(text, kind='image', image=runs[0].image)
     kind = block.get('kind') if block.get('kind') in ('paragraph', 'list_item', 'quote', 'code', 'caption', 'term', 'definition') else 'paragraph'
-    return EpubLine(kind=kind, runs=runs)
+    return EpubLine.standing_for(text, kind=kind, runs=runs)
 
 
 GATHERED = {'list_item': 'list', 'row': 'table', 'term': 'terms', 'definition': 'terms', 'code': 'code'}
@@ -304,6 +324,22 @@ def blocks_of(blocks: list[dict] | None, images: list[EpubImage], marks: list[st
     return groups
 
 
+def covered(groups: list[EpubGroup] | None, text: str, chunks: list[HtmlChunk]) -> list[EpubGroup] | None:
+    """A section's blocks with the chunks that hold each line (86.a), so the view can outline a chunk's blocks and a block's
+    chunks: a line's place in the section's indexed text (`lines_placed`) met by a chunk's place there (`holding`), a group
+    the view draws as one element held by every chunk that holds one of its lines. New groups and lines: the cut's, kept
+    while the file is unchanged, stay as they are."""
+    if groups is None:
+        return None
+    lines = [line for group in groups for line in group.lines]
+    held = iter([holding(chunks, place) for place in lines_placed([line.source_text for line in lines], text)])
+    out: list[EpubGroup] = []
+    for group in groups:
+        mine = [line.model_copy(update={'chunks': next(held)}) for line in group.lines]
+        out.append(group.model_copy(update={'lines': mine, 'chunks': sorted({number for line in mine for number in line.chunks or []})}))
+    return out
+
+
 def section(key: str, label: str, title: str) -> EpubSection | None:
     """One section of an EPUB work by its label, as the librarian names it; None where there is no such work or section."""
     path = epubs().get(key)
@@ -324,9 +360,9 @@ def index_section_id(key: str, label: str) -> str:
     return f'{key}:{int(label[1:]) - 1:04d}'
 
 
-def section_chunks(key: str, label: str, database: Path) -> tuple[list[HtmlChunk], int, int] | None:
+def section_chunks(key: str, label: str, database: Path) -> tuple[list[HtmlChunk], str, int] | None:
     """An EPUB section's chunks in the private index, in order, each placed in the section's text as indexed by its text (the
-    HTML sections' rule), with that text's length and how many were not found in it; None where the index is not built
+    HTML sections' rule), with that text and how many were not found in it; None where the index is not built
     here or holds no such section. Asked for by work and section, as the HTML sections' are: the index's `chunks_by_source`
     serves it, where the section alone scans every chunk of the index (10.5 s a section against 0.1 s, 5 Dec)."""
     connection = connect(database)
@@ -345,7 +381,7 @@ def section_chunks(key: str, label: str, database: Path) -> tuple[list[HtmlChunk
     chunks = [HtmlChunk(id=chunk_id, number=number, text=chunk_text, start=start, end=end, overlap=overlap,
                         tokens=(json.loads(metadata or '{}') or {}).get('tokens'))
               for number, ((chunk_id, chunk_text, metadata), (start, end, overlap)) in enumerate(zip(rows, places), 1)]
-    return chunks, len(text), sum(1 for chunk in chunks if chunk.start is None)
+    return chunks, text, sum(1 for chunk in chunks if chunk.start is None)
 
 
 def image(key: str, href: str) -> tuple[bytes, str] | None:

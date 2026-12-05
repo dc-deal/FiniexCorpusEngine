@@ -10,14 +10,18 @@ type Chunk = HtmlSection['chunks'][number]
  * What the search holds of a section (the operator's 6.a; 83.a's addendum for an EPUB section): its text as the index holds
  * it, chunk by chunk, each in a fine box with its id, its characters in the section's text and the characters it shares with
  * the chunk before, marked as such; a chunk the API did not find in the section's text says so. Where the index holds none,
- * the API's reason stands instead. Shared by the HTML and the EPUB sections, one look for one kind of thing (221.a).
+ * the API's reason stands instead. Shared by the HTML and the EPUB sections, one look for one kind of thing (221.a). The
+ * pointer on a chunk says so (86.a), and the view outlines the blocks it holds; the chunks `lit` stand outlined.
  */
 defineProps<{
   chunks: Chunk[]
   characters: number  // the section's text as indexed
   notFound?: number | null
   whyNot?: string | null
+  lit?: number[]  // the chunks to outline: the one under the pointer, or those that hold the block under it (86.a)
 }>()
+
+const emit = defineEmits<{ point: [chunk: number | null] }>()
 
 // A chunk's text in its paragraphs: the index joins a section's blocks with one '\n', drawn here as a paragraph break (the operator,
 // 10 Nov: it read as one run). The characters it shares with the chunk before stay marked within them. Display only: the
@@ -43,7 +47,15 @@ function paragraphsOf(text: string, overlap: number): { shared: string, rest: st
         <AppIcon name="status-error" /> {{ notFound }} of these chunks were not found in the section's text
       </p>
       <ol class="chunk-list">
-        <li v-for="chunk in chunks" :key="chunk.id" class="chunk" :data-chunk="chunk.number">
+        <li
+          v-for="chunk in chunks"
+          :key="chunk.id"
+          class="chunk"
+          :class="{ 'cover-lit': lit?.includes(chunk.number) }"
+          :data-chunk="chunk.number"
+          @mouseenter="emit('point', chunk.number)"
+          @mouseleave="emit('point', null)"
+        >
           <p class="chunk-head">
             <span>chunk {{ chunk.number }} of {{ chunks.length }}</span>
             <span class="chunk-id">{{ chunk.id }}</span>

@@ -13,7 +13,8 @@ from test_ingestion_epub_sections import an_epub
 
 from backend.diagnostics import epub_works, readings, sources, stamps, unread_pages
 from backend.diagnostics.app import create_app
-from backend.ingestion.clean_sections.epub_sections import IMAGE_MARK
+from backend.diagnostics.html_works import HtmlChunk
+from backend.ingestion.clean_sections.epub_sections import IMAGE_MARK, load_epub_sections
 from backend.search import search_server
 
 KEY = 'invented'
@@ -122,6 +123,47 @@ def test_blocks_are_gathered_into_lists_tables_and_term_lists_and_a_stamped_line
     assert epub_works.blocks_of(None, images, []) is None
 
 
+def test_each_line_names_the_chunks_that_hold_it_a_group_drawn_as_one_every_chunk_of_its_lines():
+    images = [epub_works.EpubImage(href='f.png', alt='a figure', inline=False)]
+    raw = [{'kind': 'paragraph', 'text': 'One.', 'runs': [{'text': 'One.', 'style': None}]},
+           {'kind': 'paragraph', 'text': 'a stamped line', 'runs': [{'text': 'a stamped line', 'style': None}]},
+           {'kind': 'list_item', 'text': 'Two', 'runs': [{'text': 'Two', 'style': None}], 'numbered': False},
+           {'kind': 'list_item', 'text': 'One.', 'runs': [{'text': 'One.', 'style': None}], 'numbered': False},
+           {'kind': 'code', 'text': 'x = 1', 'runs': [{'text': 'x = 1', 'style': None}]},
+           {'kind': 'code', 'text': 'y = 2', 'runs': [{'text': 'y = 2', 'style': None}]},
+           {'kind': 'paragraph', 'text': IMAGE_MARK, 'runs': [{'text': IMAGE_MARK, 'style': None}]}]
+    groups = epub_works.blocks_of(raw, images, ['a stamped line'])
+    # the indexed text holds the stamped line the view leaves out; the image's mark stands in it as in the section's text
+    text = '\n'.join(block['text'] for block in raw)
+    at = text.index
+    chunks = [HtmlChunk(id='c1', number=1, text='', start=0, end=at('Two') + 3, overlap=0),
+              HtmlChunk(id='c2', number=2, text='', start=at('Two'), end=at('y = 2'), overlap=3),
+              HtmlChunk(id='c3', number=3, text='', start=at('y = 2'), end=len(text), overlap=0)]
+    shown = epub_works.covered(groups, text, chunks)
+    said = [(group.kind, group.chunks, [line.chunks for line in group.lines]) for group in shown]
+    # the list's second "One." is the one after "Two", never the first paragraph again; the code block drawn as one holds
+    # both chunks of its lines; the figure is held where its mark stands
+    assert said == [('paragraph', [1], [[1]]), ('list', [1, 2], [[1, 2], [2]]), ('code', [2, 3], [[2], [3]]), ('image', [3], [[3]])]
+    # the cut's groups stay as they were, kept while the file is unchanged
+    assert groups[0].chunks is None and groups[0].lines[0].chunks is None
+    assert epub_works.covered(None, text, chunks) is None
+
+
+@pytest.mark.corpus
+@pytest.mark.readings
+def test_a_served_section_names_for_each_block_the_chunks_that_hold_it(served, monkeypatch):
+    path, client = served
+    text = load_epub_sections(path, KEY)[0].section.text
+    first = text.split('\n')[0]
+    chunks = [HtmlChunk(id=f'{KEY}:0000:0', number=1, text=first, start=0, end=len(first), overlap=0),
+              HtmlChunk(id=f'{KEY}:0000:1', number=2, text=text[len(first) + 1:], start=len(first) + 1, end=len(text), overlap=0)]
+    monkeypatch.setattr(epub_works, 'section_chunks', lambda key, label, database: (chunks, text, 0))
+    section = client.get(f'/api/licensed/epub/{KEY}/sections/s1').json()
+    # the first line in the first chunk, the figure after the stamped line in the second; the chunks and the text's length
+    assert [(group['kind'], group['chunks']) for group in section['blocks']] == [('paragraph', [1]), ('image', [2])]
+    assert (len(section['chunks']), section['indexed_characters']) == (2, len(text))
+
+
 def test_a_line_that_holds_only_an_image_is_the_image_standing_alone():
     image = epub_works.EpubImage(href='f.png', alt='a figure', inline=False)
     [group] = epub_works.blocks_of([{'kind': 'paragraph', 'text': IMAGE_MARK, 'runs': [{'text': IMAGE_MARK, 'style': None}]}], [image], [])
@@ -144,9 +186,9 @@ def test_a_section_s_chunks_come_from_the_private_index_placed_in_its_indexed_te
     connection.close()
     # s2 is the section of ordinal 1: `<work key>:<ordinal>`, as the private index names it
     assert epub_works.index_section_id('invented', 's2') == 'invented:0001'
-    chunks, characters, not_found = epub_works.section_chunks('invented', 's2', database)
+    chunks, text, not_found = epub_works.section_chunks('invented', 's2', database)
     assert [(chunk.number, chunk.start, chunk.end, chunk.tokens) for chunk in chunks] == [(1, 0, 17, 4), (2, 11, 32, None), (3, None, None, None)]
-    assert (characters, not_found, chunks[1].overlap) == (32, 1, 6)
+    assert (text, not_found, chunks[1].overlap) == ('Alpha beta gamma. Delta epsilon.', 1, 6)
     # a section the index does not hold, or an index not built here, gives none
     assert epub_works.section_chunks('invented', 's9', database) is None
     assert epub_works.section_chunks('invented', 's2', tmp_path / 'absent.sqlite3') is None

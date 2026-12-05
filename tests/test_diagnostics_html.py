@@ -8,6 +8,7 @@ import sqlite3
 from types import SimpleNamespace
 
 import pytest
+from bs4 import BeautifulSoup
 from fastapi.testclient import TestClient
 
 from backend.diagnostics import html_works
@@ -87,9 +88,41 @@ def test_a_section_stands_beside_its_stripped_original_and_a_dropped_heading_gre
     assert titles[-2:] == [('See also', 'd1', root), ('References', 'd2', root)]
     section = client.get(f'/api/free/html/{WIKIPEDIA}/sections/s2').json()
     assert section['original'].startswith('<h3 id="Early">') and section['original_why_not'] is None
+    # its block names the chunk that holds it (86.a); the heading is the section's own, no line of its text
+    assert '<p data-chunks="1">w0 w1</p>' in section['original']
     dropped = client.get(f'/api/free/html/{WIKIPEDIA}/sections/d1').json()
     assert (dropped['dropped'], dropped['chunks'], dropped['heading_path'], dropped['next']) == (True, [], 'See also', 'd2')
     assert client.get(f'/api/free/html/{WIKIPEDIA}/sections/d3').status_code == 404
+
+
+def a_chunk(number: int, text: str, part: str) -> html_works.HtmlChunk:
+    start = text.index(part)
+    return html_works.HtmlChunk(id=f'c{number}', number=number, text=part, start=start, end=start + len(part), overlap=0)
+
+
+def test_each_block_of_an_original_names_the_chunks_that_hold_it_two_where_the_overlap_holds_it():
+    original = ('<h3 id="h">A heading</h3><p>One <em>two</em>.</p><ul><li>a</li><li>b</li></ul>'
+                '<table><tbody><tr><td>c</td><td>d</td></tr></tbody></table><dl><dt>T</dt><dd>D</dd></dl><pre>x = 1</pre>')
+    text = 'One two.\na\nb\nc | d\nT\nD\nx = 1'
+    # chunk 2 runs in over the end of chunk 1, so the list's second item is held by both
+    chunks = [a_chunk(1, text, 'One two.\na\nb'), a_chunk(2, text, 'b\nc | d\nT'), a_chunk(3, text, 'D\nx = 1')]
+    soup = BeautifulSoup(html_works.marked(original, text, chunks), 'html.parser')
+    said = [(element.name, element.get('data-chunks')) for element in html_works.line_elements(soup)]
+    assert said == [('p', '1'), ('li', '1'), ('li', '1 2'), ('tr', '2'), ('dt', '2'), ('dd', '3'), ('pre', '3')]
+    assert soup.find('h3').get('data-chunks') is None and soup.find('em').get('data-chunks') is None
+    # a section with no chunks keeps its original as it came
+    assert html_works.marked(original, text, []) == original
+
+
+def test_a_line_is_found_in_order_a_left_out_one_passed_over_and_a_chunk_holds_what_its_place_meets():
+    text = 'a stamp\nAlpha\nAlpha\nBeta'
+    # the second "Alpha" is the one after the first, never the first again; a line not in the text is not placed
+    assert html_works.lines_placed(['Alpha', 'Alpha', 'Gamma', 'Beta'], text) == [(8, 13), (14, 19), None, (20, 24)]
+    chunks = [html_works.HtmlChunk(id='c1', number=1, text='', start=0, end=13, overlap=0),
+              html_works.HtmlChunk(id='c2', number=2, text='', start=13, end=24, overlap=0),
+              html_works.HtmlChunk(id='c3', number=3, text='', start=None, end=None, overlap=0)]
+    # a chunk that ends where a line starts does not hold it; one not found in the text holds nothing
+    assert [html_works.holding(chunks, place) for place in [(8, 13), (14, 19), None]] == [[1], [2], []]
 
 
 def test_without_the_raw_file_a_section_says_how_to_fetch_it(index):
@@ -202,8 +235,13 @@ def test_on_the_real_index_the_verified_cases_hold_and_no_chunk_is_lost():
     # the dropped headings, greyed at their place: Wikipedia's References, See also and the like, Lefèvre's CONTENTS
     assert len([node for node in wikipedia.outline if node.dropped]) == 32 and len([node for node in lefevre if node.dropped]) == 1
     assert html_works.section(WIKIPEDIA, 's1', titles[WIKIPEDIA]).original
-    missed = 0
+    missed = unmarked = 0
     for source_id, title in titles.items():
         for row in html_works.work(source_id, title).rows:
-            missed += html_works.section(source_id, row.label, title).not_found
+            section = html_works.section(source_id, row.label, title)
+            missed += section.not_found
+            if section.original and section.chunks:
+                blocks = html_works.line_elements(BeautifulSoup(section.original, 'html.parser'))
+                unmarked += sum(1 for block in blocks if not block.get('data-chunks'))
     assert missed == 0  # every chunk's text stands in its section's text
+    assert unmarked == 0  # and every block of an original names a chunk that holds it (86.a)

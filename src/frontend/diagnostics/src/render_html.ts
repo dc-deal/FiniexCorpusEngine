@@ -7,7 +7,8 @@ import katex from 'katex'
  * core's kept elements and no more: headings with their id, prose and lists, tables with their spans, code, quotes and
  * emphasis, links over http(s) or to an anchor; every other element the core turns into a plain `<span>`, an image into an
  * empty `<span data-image="alt text">`, which the view shows as a placeholder, and a formula into
- * `<span data-tex="LaTeX" data-display="inline|block">LaTeX</span>` (line 1, 10 Nov). No style, class or handler, and
+ * `<span data-tex="LaTeX" data-display="inline|block">LaTeX</span>` (line 1, 10 Nov); a block names the chunks that hold it
+ * in `data-chunks="1 2"`, as the diagnostics API marks it (86.a). No style, class or handler, and
  * nothing that loads: the Markdown list of the chat would drop the spans, the ids and the table spans this needs.
  *
  * After the sanitiser, each formula is typeset by KaTeX from its `data-tex`, as `MathTex` does it (trust off, so the LaTeX
@@ -16,7 +17,7 @@ import katex from 'katex'
 // a plain `div` stands where the core keeps a line break a browser makes at an element it does not keep (loader 4, line 1)
 const ALLOWED_TAGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'ul', 'ol', 'li', 'dl', 'dt', 'dd', 'table', 'thead', 'tbody',
   'tr', 'th', 'td', 'pre', 'code', 'blockquote', 'em', 'strong', 'i', 'b', 'sub', 'sup', 'br', 'a', 'span', 'div']
-const ALLOWED_ATTR = ['href', 'id', 'colspan', 'rowspan', 'data-image', 'data-tex', 'data-display']
+const ALLOWED_ATTR = ['href', 'id', 'colspan', 'rowspan', 'data-image', 'data-tex', 'data-display', 'data-chunks']
 const ALLOWED_URI_REGEXP = /^(?:https?:|#)/i
 
 // an instance of its own, so its hook touches no other sanitising in the app; an outward link opens a new tab, out of reach
@@ -29,9 +30,9 @@ purify.addHook('afterSanitizeAttributes', node => {
 })
 
 // DOMPurify tests the value of every attribute it does not know to be inert against the URI rule: a table's spans, an
-// image's alt text and a formula's LaTeX are inert, so they are named as such, or "2", "A chart" and "S_{a}" would fail
-// `https?:|#` and be dropped
-const ADD_URI_SAFE_ATTR = ['colspan', 'rowspan', 'data-image', 'data-tex', 'data-display']
+// image's alt text, a formula's LaTeX and a block's chunk numbers are inert, so they are named as such, or "2", "A chart",
+// "S_{a}" and "1 2" would fail `https?:|#` and be dropped
+const ADD_URI_SAFE_ATTR = ['colspan', 'rowspan', 'data-image', 'data-tex', 'data-display', 'data-chunks']
 
 function typeset(fragment: DocumentFragment): void {
   for (const formula of fragment.querySelectorAll<HTMLElement>('span[data-tex]')) {

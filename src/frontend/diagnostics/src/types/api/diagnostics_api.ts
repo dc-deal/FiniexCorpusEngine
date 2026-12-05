@@ -1515,6 +1515,8 @@ export interface components {
             lines: components["schemas"]["EpubLine"][];
             /** Numbered */
             numbered?: boolean | null;
+            /** Chunks */
+            chunks?: number[] | null;
         };
         /**
          * EpubImage
@@ -1548,6 +1550,8 @@ export interface components {
             /** Cells */
             cells?: components["schemas"]["EpubCell"][] | null;
             image?: components["schemas"]["EpubImage"] | null;
+            /** Chunks */
+            chunks?: number[] | null;
         };
         /**
          * EpubPart

@@ -2313,3 +2313,50 @@ be") gave the section a PDF page's frame.
 - The book sets its emphasis in styled spans, not in em or strong, so the core gives its runs no style. That question went
   to line 1.
 425 unit tests, 106 checks in the browser (2 skipped on today's data), 1,848 Python tests.
+
+**A chunk and the blocks it holds, outlined together (the operator's 86.a, 5 Dec).** In an EPUB section and in an HTML section,
+the pointer on a chunk outlines every block of the book's pane that the chunk holds, and the chunk itself. The pointer on a
+block outlines the chunks that hold it, and the block. A PDF page frames a block's box on its image in the same way. The
+outline is in the annotation role, dashed, 2 px wide and 2 px outside the box. An outline takes no room, so nothing moves
+("the frame may move nothing in the design").
+- **Which chunks hold which block comes from the API.** A block is one line of the section's indexed text. Its place there is
+  found in order, starting where the line before it ended (`lines_placed`), and a chunk holds the block where their places
+  meet (`holding`). A line in the overlap is held by both chunks.
+  - An EPUB line carries its chunks in `chunks`. A block the view draws as one element (a paragraph, a code block, a figure)
+    carries its group's.
+  - An HTML section's stripped original names them in `data-chunks="1 2"` on each block (`marked`); the block's text is read
+    as the loader reads it, and the view's sanitiser keeps the attribute.
+  - One rule serves both. Measured 5 Dec: every block of the licensed EPUBs and of every free HTML section was found in its
+    section's indexed text, in order.
+- **The view only remembers where the pointer is** (`use_cover_hover.ts`). One class, `cover-lit`, draws the outline on the
+  EPUB's blocks, on the HTML original's blocks and on the chunks beside both.
+
+**Measured:**
+- Python tests of the placing:
+  - a repeated line is found after the one before it, a line the view leaves out is passed over, and a line not in the
+    text is not placed;
+  - a chunk that ends where a line starts does not hold it.
+- Python tests of the marking:
+  - each block of an original names its chunks, two where the overlap holds it; the heading and inline elements stay
+    unmarked, and a section with no chunks keeps its original unchanged;
+  - an EPUB section's lines name their chunks: a list's repeated line is placed after the first, a code block names the
+    chunks of all its lines, and a figure is held where its mark stands; the cut's own groups stay unchanged;
+  - the route over the invented EPUB serves each block's chunks;
+  - on the real index, every block of every free HTML section names a chunk.
+- Unit tests of the EPUB and the HTML section: a chunk under the pointer outlines its blocks and itself, a block its chunks
+  and itself, and nothing is outlined once the pointer leaves both. A block no chunk holds names none and outlines nothing,
+  and the sanitiser keeps the marks.
+- Two browser checks, on the invented EPUB and on a free Wikipedia section:
+  - the outlined blocks are exactly those the API names, dashed in the annotation's colour;
+  - no box in the analysis moves by a tenth of a pixel, measured from the analysis's corner;
+  - the outline leaves with the pointer.
+  The EPUB check ends on its own failing case: a border in the outline's place, which moves the boxes.
+- On this machine, measured without any text leaving the browser:
+  - every line of two licensed EPUBs names a chunk, every chunk names a block, and no line names a chunk that is not
+    served;
+  - in three sections, each chunk under the pointer outlined exactly the blocks that name it, and each kind of block
+    outlined its own chunks;
+  - nothing moved, and nothing stayed outlined after the pointer left.
+- An image that loads late, when a hover scrolls to it, moves what stands below it. That shift is the image's, not the
+  outline's, so the boxes are measured once every image has loaded.
+427 unit tests, 108 checks in the browser (2 skipped on today's data), 1,853 Python tests.

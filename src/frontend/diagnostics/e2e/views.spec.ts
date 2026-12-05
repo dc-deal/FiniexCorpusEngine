@@ -1239,27 +1239,33 @@ test('a page stacks its panes on a phone, its form scrolling in its own box, and
 const EPUB_KEY = 'an_invented_epub'
 const EPUB_PATHS = ['One', 'Two', 'Chapter Three › A Subsection Whose Heading Runs Long Enough to Wrap on a Phone', 'Four › Short', 'Five']
 const epubRun = (text: string, style: string | null = null) => ({ text, style, image: null })
-const epubLine = (kind: string, runs: object[]) => ({ kind, runs, cells: null, image: null })
+const epubLine = (kind: string, runs: object[], chunks: number[]) => ({ kind, runs, cells: null, image: null, chunks })
 
+// each block names the chunks that hold it, as the API places them (86.a): chunk 1 the paragraph and the list, chunk 2 from the
+// list's second item, which both hold, to the figure
 function anEpubSection(at: number): object {
   return {
     knowledge_base: 'licensed', source_id: EPUB_KEY, work_title: 'An Invented EPUB', label: `s${at + 1}`, heading_path: EPUB_PATHS[at],
     place: `OEBPS/text/ch${at + 1}.xhtml`, parts: [{ kind: 'text', text: 'An invented paragraph, its words in its runs.\n', image: null }],
     blocks: [
-      { kind: 'paragraph', numbered: null, lines: [epubLine('paragraph', [epubRun('An invented paragraph, '), epubRun('its words', 'italic'),
-        epubRun(' in its '), epubRun('runs', 'bold'), epubRun(' beside '),
-        { text: null, style: null, image: { href: 'OEBPS/images/eq.svg', alt: 'an invented formula', inline: true } }, epubRun('.')])] },
-      { kind: 'list', numbered: true, lines: [epubLine('list_item', [epubRun('a first item')]), epubLine('list_item', [epubRun('a second item')])] },
-      { kind: 'table', numbered: null, lines: [
-        { kind: 'row', runs: [], image: null, cells: [{ runs: [epubRun('An invented strategy')], header: true, colspan: 2 }] },
-        { kind: 'row', runs: [], image: null, cells: [{ runs: [epubRun('long')], header: false, colspan: 1 },
+      { kind: 'paragraph', numbered: null, chunks: [1], lines: [epubLine('paragraph', [epubRun('An invented paragraph, '),
+        epubRun('its words', 'italic'), epubRun(' in its '), epubRun('runs', 'bold'), epubRun(' beside '),
+        { text: null, style: null, image: { href: 'OEBPS/images/eq.svg', alt: 'an invented formula', inline: true } }, epubRun('.')], [1])] },
+      { kind: 'list', numbered: true, chunks: [1, 2], lines: [epubLine('list_item', [epubRun('a first item')], [1]),
+        epubLine('list_item', [epubRun('a second item')], [1, 2])] },
+      { kind: 'table', numbered: null, chunks: [2], lines: [
+        { kind: 'row', runs: [], image: null, chunks: [2], cells: [{ runs: [epubRun('An invented strategy')], header: true, colspan: 2 }] },
+        { kind: 'row', runs: [], image: null, chunks: [2], cells: [{ runs: [epubRun('long')], header: false, colspan: 1 },
           { runs: [epubRun('short')], header: false, colspan: 1 }] }] },
-      { kind: 'image', numbered: null, lines: [{ kind: 'image', runs: [], cells: null,
+      { kind: 'image', numbered: null, chunks: [2], lines: [{ kind: 'image', runs: [], cells: null, chunks: [2],
         image: { href: 'OEBPS/images/figure.svg', alt: 'an invented figure', inline: false } }] },
     ],
-    chunks: [{ id: `${EPUB_KEY}:000${at}:0`, number: 1, text: 'An invented paragraph, its words in its runs.', start: 0, end: 45,
-      overlap: 0, tokens: 9 }],
-    indexed_characters: 45, not_found: 0, chunks_why_not: null,
+    chunks: [
+      { id: `${EPUB_KEY}:000${at}:0`, number: 1, text: 'An invented paragraph, its words in its runs.\na first item\na second item',
+        start: 0, end: 72, overlap: 0, tokens: 16 },
+      { id: `${EPUB_KEY}:000${at}:1`, number: 2, text: 'a second item\nAn invented strategy\nlong | short\n⟦image⟧', start: 59, end: 120,
+        overlap: 0, tokens: 14 }],
+    indexed_characters: 120, not_found: 0, chunks_why_not: null,
     previous: at > 0 ? `s${at}` : null, next: at < EPUB_PATHS.length - 1 ? `s${at + 2}` : null, ladder: null,
   }
 }
@@ -1313,7 +1319,7 @@ test('an EPUB section stands as a PDF page: its record above, the book beside it
     await expect.poll(() => image.evaluate(element => (element as HTMLImageElement).naturalWidth), { message: 'an image drew nothing' })
       .toBeGreaterThan(0)
   }
-  await expect(page.locator('[data-part="chunks"] .chunks-head')).toHaveText('1 chunk · 45 characters, as indexed')
+  await expect(page.locator('[data-part="chunks"] .chunks-head')).toHaveText('2 chunks · 120 characters, as indexed')
   expect(await sizesOffScale(page)).toEqual([])
   await page.screenshot({ path: `${SHOTS}/epub_section.png` })
   await page.setViewportSize({ width: 1280, height: 900 })
@@ -1350,6 +1356,105 @@ test('an EPUB section stands as a PDF page: its record above, the book beside it
   await page.addStyleTag({ content: '.epub-section { display: flex; flex-direction: column-reverse; } '
     + '[data-part="side-by-side"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; }' })
   expect(await layout()).toMatchObject({ recordAbove: false, panes: 'side by side' })
+})
+
+// Every box in the analysis, to a tenth of a pixel and from the analysis's own corner, so a scroll to the control moves none:
+// what an outline must never move (86.a, the operator: "the frame may move nothing in the design")
+async function analysisBoxes(page: Page, root = '[data-part="analysis"]'): Promise<string[]> {
+  return page.locator(root).first().evaluate(analysis => {
+    const corner = analysis.getBoundingClientRect()
+    return [...analysis.querySelectorAll('*')].map(element => {
+      const box = element.getBoundingClientRect()
+      return [box.x - corner.x, box.y - corner.y, box.width, box.height].map(value => value.toFixed(1)).join(',')
+    })
+  })
+}
+
+// what stands outlined: the book's blocks by the chunks they name, the chunks by their number, and how the first is drawn
+async function coverLit(page: Page, root = '[data-part="analysis"]'): Promise<{ blocks: (string | null)[], chunks: (string | null)[], drawn: string[] }> {
+  return page.locator(root).first().evaluate(analysis => {
+    const lit = [...analysis.querySelectorAll(':is([data-part="epub-blocks"], [data-part="original"]) .cover-lit')]
+    const chunks = [...analysis.querySelectorAll('[data-part="chunks"] .chunk.cover-lit')]
+    const probe = document.createElement('span')
+    probe.style.color = 'var(--color-annotation)'
+    document.body.append(probe)
+    const annotation = getComputedStyle(probe).color
+    probe.remove()
+    return { blocks: lit.map(element => element.getAttribute('data-chunks')), chunks: chunks.map(element => element.getAttribute('data-chunk')),
+      drawn: [...new Set([...lit, ...chunks].map(element => {
+        const style = getComputedStyle(element)
+        return `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor === annotation ? 'annotation' : style.outlineColor}`
+      }))] }
+  })
+}
+
+const NONE_LIT = { blocks: [], chunks: [], drawn: [] }
+const DASHED = ['dashed 2px annotation']
+
+// 86.a (the operator, 5 Dec): the pointer on a chunk outlines every block of the book it holds, on a block the chunks that hold
+// it, as a PDF page frames a block's box on its image; in the annotation's role, dashed, and nothing moves by a pixel
+test('an EPUB chunk outlines the blocks it holds and a block the chunks that hold it, nothing moving (86.a)', async ({ page }) => {
+  await anInventedEpub(page)
+  await page.goto(`/#/licensed/epub/${EPUB_KEY}/s2`)
+  await settled(page)
+  const blocks = page.locator('[data-part="epub-blocks"]')
+  await expect(blocks.locator('img')).toHaveCount(2)
+  // measured once every image stands: a lazy one arriving as a hover scrolls to it moves what is below it, an outline never
+  await expect.poll(() => blocks.locator('img').evaluateAll(images => images.every(image => (image as HTMLImageElement).naturalWidth > 0)))
+    .toBe(true)
+  await page.mouse.move(0, 0)
+  const still = await analysisBoxes(page)
+  // chunk 2: the list's second item, which chunk 1 holds too, the table's two rows and the figure, and the chunk itself
+  await page.locator('[data-part="chunks"] .chunk[data-chunk="2"]').hover()
+  await expect.poll(() => coverLit(page)).toEqual({ blocks: ['1 2', '2', '2', '2'], chunks: ['2'], drawn: DASHED })
+  expect(await analysisBoxes(page), 'a box moved under the outline').toEqual(still)
+  await page.screenshot({ path: `${SHOTS}/epub_cover.png` })
+  await page.mouse.move(0, 0)
+  await expect.poll(() => coverLit(page)).toEqual(NONE_LIT)
+  // the list's second item: it and both chunks that hold it
+  await blocks.locator('li').nth(1).hover()
+  await expect.poll(() => coverLit(page)).toEqual({ blocks: ['1 2'], chunks: ['1', '2'], drawn: DASHED })
+  expect(await analysisBoxes(page), 'a box moved under the outline').toEqual(still)
+  await page.mouse.move(0, 0)
+  await expect.poll(() => coverLit(page)).toEqual(NONE_LIT)
+  // and the check sees a frame that moves things: a border in the outline's place
+  await page.addStyleTag({ content: '.cover-lit { border: 2px solid; }' })
+  await page.locator('[data-part="chunks"] .chunk[data-chunk="2"]').hover()
+  await expect.poll(() => coverLit(page)).toMatchObject({ chunks: ['2'] })
+  expect(await analysisBoxes(page)).not.toEqual(still)
+})
+
+// 86.a in an HTML section, on the free Wikipedia set as the API marks its original: every block a chunk holds, as the API names
+// it, outlined while the pointer is on the chunk; a block's chunks while it is on the block; nothing moving
+test('an HTML chunk outlines the blocks of the original it holds and a block its chunks, nothing moving (86.a)', async ({ page, request }) => {
+  const WIKIPEDIA = 'wikipedia_trading_set'
+  const work = await (await request.get(`/api/free/html/${WIKIPEDIA}`)).json() as { why_not: string | null, rows: { label: string, chunks: number }[] }
+  test.skip(Boolean(work.why_not), 'no search index on this machine, as on a clone')
+  const row = work.rows.find(one => one.chunks >= 3)!
+  const section = await (await request.get(`/api/free/html/${WIKIPEDIA}/sections/${row.label}`)).json() as { original: string | null }
+  test.skip(!section.original, 'no raw file to strip on this machine')
+  // the blocks chunk 2 holds, as the API marked them, in the original's order
+  const marks = [...section.original!.matchAll(/data-chunks="([^"]+)"/g)].map(found => found[1]!)
+  const heldBy2 = marks.filter(mark => mark.split(' ').includes('2'))
+  expect(heldBy2.length).toBeGreaterThan(0)
+  await page.goto(`/#/free/html/${WIKIPEDIA}/${row.label}`)
+  await settled(page)
+  const entry = `[data-entry="${row.label}"]`
+  await expect(page.locator(`${entry} [data-part="original"] [data-chunks]`)).toHaveCount(marks.length)
+  await page.mouse.move(0, 0)
+  const still = await analysisBoxes(page, entry)
+  await page.locator(`${entry} [data-part="chunks"] .chunk[data-chunk="2"]`).hover()
+  await expect.poll(() => coverLit(page, entry)).toEqual({ blocks: heldBy2, chunks: ['2'], drawn: DASHED })
+  expect(await analysisBoxes(page, entry), 'a box moved under the outline').toEqual(still)
+  await page.screenshot({ path: `${SHOTS}/html_cover.png` })
+  await page.mouse.move(0, 0)
+  await expect.poll(() => coverLit(page, entry)).toEqual(NONE_LIT)
+  // the first block chunk 2 holds: it and the chunks it names
+  await page.locator(`${entry} [data-part="original"] [data-chunks~="2"]`).first().hover()
+  await expect.poll(() => coverLit(page, entry)).toEqual({ blocks: [heldBy2[0]], chunks: heldBy2[0]!.split(' '), drawn: DASHED })
+  expect(await analysisBoxes(page, entry), 'a box moved under the outline').toEqual(still)
+  await page.mouse.move(0, 0)
+  await expect.poll(() => coverLit(page, entry)).toEqual(NONE_LIT)
 })
 
 // 179 (the operator: "Lab has no indentation ... the same style and indentation concept"): every fold is the one FoldSection, its

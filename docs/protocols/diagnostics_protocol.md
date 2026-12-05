@@ -1269,3 +1269,17 @@ The record of how the diagnostics frontend came about, mistakes included.
       absent. Like the HTML check, it now turns in the middle of the work.
     - The chunk lookup by section alone scanned the whole licensed index, 10.5 s a section. By work and section it takes
       0.1 s.
+- **86.a** (5 Dec), on line 1's handoff.
+  - `html_works`: `lines_placed`, `holding`, `line_elements` and `marked`; `section()` marks its original.
+  - `epub_works`: `EpubLine.chunks` and `EpubGroup.chunks`; each line keeps its own text privately (`standing_for`), and
+    `covered` places it. `section_chunks` now returns the indexed text. The route covers the blocks.
+  - View: `use_cover_hover.ts`. `ChunkList` takes `lit` and emits `point`. `EpubBlocks`' `cover()` binds each block's
+    chunks, outline and pointer. `HtmlSectionBody` finds the block under the pointer in the original and outlines it by
+    class. `render_html` keeps `data-chunks`, and `base.css` holds `.cover-lit`.
+  - What went wrong:
+    - A Python edit script again turned a `\n` inside a TypeScript string into a real line break.
+    - The licensed probe saw boxes move under every hover. The cause was lazy images arriving as the hover scrolled to
+      them; once every image had loaded first, none moved. The browser check waits for its images too.
+    - Line 1 reported a grey box before a superscript in a licensed section; it was not reproduced. No element or
+      pseudo-element stands over those characters, and the runs there are plain text and then `sup`. In Chromium, in both
+      themes and at three widths, the pixels there hold only the ground and the glyphs.
