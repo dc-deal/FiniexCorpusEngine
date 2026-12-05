@@ -143,6 +143,9 @@ TEST_READING_CELLS = {cell.name: cell for cell in [
     # the work's served readings
     Cell('LAB-PADDLE-P1', 'paddleocr-vl-1.6', 'hi', 'markdown', PILOT_7A, max_tokens=4096, mode=LOCAL,
          reader_version='paddleocr-vl/pipeline'),
+    # 16.a (5 Dec): P1's answers assembled again with /12, prose words from the born-digital text layer
+    Cell('LAB-PADDLE-P1-L', 'paddleocr-vl-1.6', 'hi', 'markdown', PILOT_7A, max_tokens=4096, mode=LOCAL,
+         reader_version='paddleocr-vl/pipeline'),
 ]}
 
 

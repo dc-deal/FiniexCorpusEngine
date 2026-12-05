@@ -365,7 +365,7 @@ def test_a_code_blocks_dollars_stay_as_read():
 
 
 def test_every_assembly_number_is_known_and_an_unknown_one_refused():
-    assert sorted(local_reader.ASSEMBLIES) == [2, 5, 6, 7, 8, 9, 10, 11]
+    assert sorted(local_reader.ASSEMBLIES) == [2, 5, 6, 7, 8, 9, 10, 11, 12]
     with pytest.raises(ValueError):
         local_reader.blocks_page(RESULT, PAGE, 4)
 
@@ -377,3 +377,24 @@ def test_prose_keeps_its_money_sign_and_an_unknown_label_is_kept_as_other():
     other = next(one for one in page.blocks if one.cls == 'other')
     assert other.attrs['why'] == 'layout label mystery'
     assert next(one for one in page.blocks if one.cls == 'figure').attrs['kind'] == 'other'
+
+
+def test_assembly_12_takes_a_prose_block_s_words_from_a_born_digital_layer_and_lists_the_change(monkeypatch):
+    """16.a: the layer is asked for once per page; a paragraph inside the bound takes its words, a table never does, and
+    the notes name the layer's state and each change."""
+    from backend.conversion.checks.page_checks import LayerWord
+    from backend.conversion.reading import prose_from_layer
+
+    printed = 'The firm shall keep records under Article 65 of this Regulation for five years'.split()
+    words = tuple(LayerWord(token, (10.0 + 20 * at, 160.0, 28.0 + 20 * at, 180.0), 'Times', 1) for at, token in enumerate(printed))
+    monkeypatch.setattr(prose_from_layer, 'layer_for', lambda page: (prose_from_layer.Layer(words, 1.0, 1.0), 'born-digital'))
+    result = {'blocks': [
+        block('text', [0, 150, 1000, 190], 'The firm shall keep records under Articles 65 of this Regulation for five years'),
+        block('table', [100, 400, 900, 600], '<fcel>Articles 65<nl>', html_from_raw='<table><tr><td>Articles 65</td></tr></table>'),
+    ]}
+    text, notes = local_reader.blocks_page(result, PAGE, 12)
+    assert 'records under Article 65 of this Regulation' in text and '<td>Articles 65</td>' in text
+    assert notes['converter'] == 'paddle-blocks-to-page1/12' and notes['layer'] == 'born-digital'
+    assert notes['prose_from_layer'] == {'b01': [{'read': 'Articles', 'layer': 'Article'}]}
+    text_11, notes_11 = local_reader.blocks_page(result, PAGE, 11)
+    assert 'under Articles 65' in text_11 and 'prose_from_layer' not in notes_11

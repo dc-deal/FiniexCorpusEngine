@@ -32,7 +32,7 @@ from html import escape
 from pathlib import Path
 
 from backend.configuration import data_paths
-from backend.conversion.reading import parameter_sets, reader_requests, reading_cells, vision_batches
+from backend.conversion.reading import parameter_sets, prose_from_layer, reader_requests, reading_cells, vision_batches
 from backend.conversion.store import pipeline_db
 from backend.conversion.store.reading_store import open_store
 
@@ -140,6 +140,10 @@ MODELS = {
     'paddleocr-vl-p1': {'cell': 'LAB-PADDLE-P1', 'answer': 'blocks', 'prompt': None,
                         'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V (llama.cpp)',
                         'parameter_set': 'paddleocr-vl-glm45v/18', 'assembly': 11},
+    # 16.a (5 Dec): the same answers with assembly /12, prose words from the born-digital text layer
+    'paddleocr-vl-p1-layer': {'cell': 'LAB-PADDLE-P1-L', 'folder': 'paddleocr-vl-p1', 'answer': 'blocks', 'prompt': None,
+                              'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V (llama.cpp)',
+                              'parameter_set': 'paddleocr-vl-glm45v/19', 'assembly': 12},
 }
 STOP_REASONS = {'stop': 'end_turn', 'length': 'max_tokens', None: 'end_turn'}
 BOX = re.compile(r'bbox="(\d+) (\d+) (\d+) (\d+)"')
@@ -268,7 +272,9 @@ BLOCKS_CONVERTER = 'paddle-blocks-to-page1/2'  # /1 on 28 Nov: equation numbers 
 # no LaTeX left, never a numbered formula (F5), a second reader's table or formula kept where the first read nothing
 # (F9), a power taken for a number only where it is one (F11), `\&` in code (F12), cell breaks outside `$…$` and
 # `\[…\]` too (F13), an equation number never bound across columns (F16).
-ASSEMBLIES = {number: f'paddle-blocks-to-page1/{number}' for number in (2, 5, 6, 7, 8, 9, 10, 11)}
+# /12 (the operator's 16.a, 5 Dec): on a born-digital page a prose block's words are taken from the text layer where the
+# two differ in a few words (`prose_from_layer`), each change listed in the notes; structure stays as read.
+ASSEMBLIES = {number: f'paddle-blocks-to-page1/{number}' for number in (2, 5, 6, 7, 8, 9, 10, 11, 12)}
 # The layout model's labels as page/1 classes. Read as text: every label the vendor reads with "OCR:". A label not listed
 # becomes `other`, its label said in why=, so nothing is dropped unseen.
 PROSE_LABELS = {'text', 'content', 'abstract', 'reference', 'reference_content', 'algorithm', 'vertical_text', 'aside_text',
@@ -523,6 +529,7 @@ def blocks_page(result: dict, page: dict, assembly: int = 2) -> tuple[str, dict]
     repair, second, layout, formulas, code, by_content, strict = (assembly >= floor for floor in (5, 6, 7, 8, 9, 10, 11))
     width, height = page['width'], page['height']
     counts = Counter()
+    layer, layer_said, from_layer = (*prose_from_layer.layer_for(page), {}) if assembly >= 12 else (None, None, {})
     blocks = [block for block in result['blocks'] if (block.get('raw') or '').strip() or block['label'] in FLOAT_LABELS
               or block['label'] in DECORATION_LABELS or (layout and (block.get('second_text') or '').strip())
               or (strict and ((block.get('second_html') or '').strip() or (block.get('qwen_latex') or '').strip()))]
@@ -632,6 +639,11 @@ def blocks_page(result: dict, page: dict, assembly: int = 2) -> tuple[str, dict]
         else:
             cls, body = 'other', ' '.join(raw.split())
             attrs.append(f'why="layout label {label}"')
+        if layer is not None and cls in prose_from_layer.PROSE_CLASSES and body:  # /12: 16.a
+            body, attrs, said = prose_from_layer.mend(body, attrs, block['box'], layer)
+            if isinstance(said, list):
+                from_layer[bid] = said
+            counts[f'prose {said.split(":")[0] if isinstance(said, str) else "words from the layer"}'] += 1
         counts[cls] += 1
         fence = ':' * max(3, 1 + max((len(run) for run in re.findall(r'^(:{3,})', body, re.M)), default=0))
         head = ' '.join([f'#{bid}', f'.{cls}', *attrs, f'bbox="{_box(block["box"], width, height)}"'])
@@ -647,7 +659,9 @@ def blocks_page(result: dict, page: dict, assembly: int = 2) -> tuple[str, dict]
              # (held-out set B, finance p. 219: the error stood in the third of four regions, and only the first was read again)
              **({'joined_regions': joined} if (joined := {ids[id(block)]: block['_members'] for block in written
                                                          if block.get('_members')}) else {}),
-             **({'repaired': 'the form mended: a bare $ in a formula, $…$ math in prose'} if repair else {})}
+             **({'repaired': 'the form mended: a bare $ in a formula, $…$ math in prose'} if repair else {}),
+             # /12 (16.a): whether the page's layer was taken as the print's text, and each block's words as read and as taken
+             **({'layer': layer_said, 'prose_from_layer': from_layer} if assembly >= 12 else {})}
     text = '\n'.join(front) + '\n'.join(out)
     return (form_repaired(text, money=formulas, code_as_read=code, bounded=strict) if repair else text), notes
 
