@@ -16,7 +16,9 @@ library's zipfile and ElementTree do this in a few lines without a new dependenc
 route's walker either way. Pandoc would need a system program, which the project does not require.
 """
 
+import dataclasses
 import posixpath
+import re
 import xml.etree.ElementTree as ElementTree
 import zipfile
 from dataclasses import dataclass, field
@@ -28,8 +30,15 @@ from bs4 import BeautifulSoup
 from backend.ingestion.clean_sections import html_sections
 from backend.ingestion.sections import Section
 
-LOADER_VERSION = 1
+LOADER_VERSION = 2  # 82.a (5 Dec 2026): headings set as styled paragraphs read as headings; an overlong section split
 IMAGE_MARK = '⟦image⟧'
+# A paragraph whose class names a heading is one, where a publisher styles its headings instead of tagging them (5 Dec 2026:
+# one book set every subheading as <p class="heading-3">, so each of its 30 chapters was one section, the longest 79,607
+# characters; others use "Heading-6", "heading5", "h1"). A class that only contains the word ("Table-header", "box_head")
+# names something else and is left alone.
+HEADING_CLASS = re.compile(r'^(?:heading[-_]?([1-6])?|h(?:ead)?[-_]?([1-6]))(?:[-_][a-z0-9-]*)?$', re.I)
+HEADING_MAX_CHARS = 150  # a heading is a line, never a paragraph that happens to carry the class
+MAX_SECTION_CHARS = 20_000  # a section longer than this, with no heading inside, is split at its paragraphs' edges
 DOCUMENT_TYPES = ('application/xhtml+xml', 'text/html')
 NAMESPACES = {'container': 'urn:oasis:names:tc:opendocument:xmlns:container', 'opf': 'http://www.idpf.org/2007/opf',
               'dc': 'http://purl.org/dc/elements/1.1/', 'ncx': 'http://www.daisy.org/z3986/2005/ncx/'}
@@ -106,6 +115,46 @@ def read_book(archive: zipfile.ZipFile) -> Book:
     return Book(title, documents)
 
 
+def heading_level(classes: list[str]) -> int | None:
+    """The heading level a paragraph's classes name, or None: "heading-3" is 3, "h1" is 1, a bare "heading" 3. The walker cuts
+    at h1 to h4 (`html_sections.HEADINGS`), so a deeper level stands as 4."""
+    for name in classes:
+        found = HEADING_CLASS.match(name)
+        if found:
+            return min(int(found.group(1) or found.group(2) or 3), 4)
+    return None
+
+
+def promote_styled_headings(soup: BeautifulSoup) -> int:
+    """Each short paragraph whose class names a heading becomes that heading, so the walker cuts the document there."""
+    promoted = 0
+    for paragraph in soup.find_all('p'):
+        level = heading_level(paragraph.get('class') or [])
+        text = paragraph.get_text(' ', strip=True)
+        if level and text and len(text) <= HEADING_MAX_CHARS and paragraph.find(html_sections.BLOCKS) is None:
+            paragraph.name = f'h{level}'
+            promoted += 1
+    return promoted
+
+
+def split_long(section: Section, limit: int = MAX_SECTION_CHARS) -> list[Section]:
+    """A section over `limit` characters as consecutive parts, each cut at a paragraph's edge (the walker joins paragraphs by
+    a line break), each under the limit unless one paragraph alone is longer; every part keeps the section's headings and
+    place. A book with no heading markup at all (5 Dec 2026: one with sections of 133,112 characters) is read in parts a
+    citation can point into."""
+    if len(section.text) <= limit:
+        return [section]
+    parts, current = [], []
+    for line in section.text.split('\n'):
+        if current and len('\n'.join(current + [line])) > limit:
+            parts.append('\n'.join(current))
+            current = []
+        current.append(line)
+    if current:
+        parts.append('\n'.join(current))
+    return [dataclasses.replace(section, text=part) for part in parts]
+
+
 def marked(html: bytes, document: str) -> tuple[str, list[Image]]:
     """The document with each image replaced by `IMAGE_MARK` where it stands, and the images in that order. An image on its
     own becomes a paragraph of its own, so the walker, which reads paragraphs and headings, keeps its place."""
@@ -115,6 +164,7 @@ def marked(html: bytes, document: str) -> tuple[str, list[Image]]:
     for division in soup.find_all('div'):
         if division.find(['div', *html_sections.BLOCKS, *html_sections.HEADINGS]) is None and division.get_text(strip=True):
             division.name = 'p'
+    promote_styled_headings(soup)
     images = []
     for image in soup.find_all('img'):
         holder = image.find_parent(html_sections.BLOCKS)
@@ -144,7 +194,8 @@ def load_epub_sections(path: Path, source_id: str) -> list[EpubSection]:
         book = read_book(archive)
         for document, label in book.documents:
             html, images = marked(archive.read(document), document)
-            for section in html_sections.parse_sections(html, PROFILE, source_id, f'{path.name}/{document}', label or book.title):
+            cut = html_sections.parse_sections(html, PROFILE, source_id, f'{path.name}/{document}', label or book.title)
+            for section in (part for whole in cut for part in split_long(whole)):
                 count = section.text.count(IMAGE_MARK)
                 section.ordinal = len(out)
                 out.append(EpubSection(section, images[:count]))
