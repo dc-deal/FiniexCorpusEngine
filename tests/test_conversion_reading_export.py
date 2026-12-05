@@ -319,9 +319,10 @@ def test_a_reader_prototype_s_readings_are_listed_beside_a_page_never_chosen():
     from backend.conversion.reading import reading_cells
 
     free = reading_export.BASES['free']
-    assert reading_export.prototypes_beside(free) == tuple(sorted({**reading_cells.READER_PROTOTYPE_CELLS,
-                                                                   **reading_cells.TEST_READING_CELLS}))  # #17 beside them
-    assert reading_export.prototypes_beside(reading_export.BASES['licensed']) == ()
+    beside = {**reading_cells.READER_PROTOTYPE_CELLS, **reading_cells.TEST_READING_CELLS}
+    assert reading_export.prototypes_beside(free) == tuple(sorted(  # #17 beside them, each with its own knowledge base
+        name for name, cell in beside.items() if reading_cells.knowledge_base_of(cell) == 'free'))
+    assert reading_export.prototypes_beside(reading_export.BASES['licensed']) == ('LAB-PADDLE-LW1',)  # 18.a, licensed
     assert not set(reading_export.prototypes_beside(free)) & set(free.cells() + reading_export.cells_beside(free))
     assert reading_export.purpose_of({'cell': 'P2-WALK-SM'}) == 'a reader prototype (page/2), never served'
     assert reading_export.purpose_of({'cell': 'FREE-SM', 'attempt': 0}) == 'first reading'

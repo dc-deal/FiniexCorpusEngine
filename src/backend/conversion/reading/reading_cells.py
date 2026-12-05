@@ -29,6 +29,8 @@ HELDOUT = Path(__file__).resolve().parent / 'heldout_pages.json'
 HELDOUT_B = Path(__file__).resolve().parent / 'heldout_pages_b.json'  # set B (29 Nov), chosen after /10 was frozen
 HELDOUT_C = Path(__file__).resolve().parent / 'heldout_pages_c.json'  # set C (1 Dec, 73.a), to test the witness's rule
 PILOT_7A = Path(__file__).resolve().parent / 'pilot_pages_7a.json'  # pilot 7.a (5 Dec): one free work read whole
+# 18.a (5 Dec): a licensed book read whole; its page list lies with the licensed data, never in the repository
+LICENSED_WHOLE_1 = data_paths.LICENSED_WORKING / 'local_readers' / 'licensed_whole_1_2026-12-06' / 'pages.json'
 PROVENANCE = data_paths.LICENSED_WORKING / 'provenance.json'
 LICENSED_ARCHIVE = data_paths.LICENSED_ARCHIVE
 FREE_ARCHIVE = data_paths.FREE_RAW
@@ -148,6 +150,9 @@ TEST_READING_CELLS = {cell.name: cell for cell in [
          reader_version='paddleocr-vl/pipeline'),
     # 20.a (5 Dec): with /13, footnotes written as other and the words of table cells from the layer too
     Cell('LAB-PADDLE-P1-LT', 'paddleocr-vl-1.6', 'hi', 'markdown', PILOT_7A, max_tokens=4096, mode=LOCAL,
+         reader_version='paddleocr-vl/pipeline'),
+    # 18.a (5 Dec): the chain with /13 on every page of a licensed book, the first local reading of the licensed base
+    Cell('LAB-PADDLE-LW1', 'paddleocr-vl-1.6', 'hi', 'markdown', LICENSED_WHOLE_1, max_tokens=4096, mode=LOCAL,
          reader_version='paddleocr-vl/pipeline'),
 ]}
 

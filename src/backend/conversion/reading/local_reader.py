@@ -37,6 +37,7 @@ from backend.conversion.store import pipeline_db
 from backend.conversion.store.reading_store import open_store
 
 RUNS = data_paths.FREE_WORKING / 'local_readers'
+RUNS_BY_BASE = {'free': RUNS, 'licensed': data_paths.LICENSED_WORKING / 'local_readers'}  # 18.a: a licensed run stays there
 MIRROR = 'free'  # the mini pilot's pages are free; a test reading of a licensed page needs its own decision
 PROVIDER = 'local'
 DEVIATION = 'a test reading by a local model, never served'
@@ -148,6 +149,10 @@ MODELS = {
     'paddleocr-vl-p1-layer-tables': {'cell': 'LAB-PADDLE-P1-LT', 'folder': 'paddleocr-vl-p1', 'answer': 'blocks',
                                      'prompt': None, 'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V (llama.cpp)',
                                      'parameter_set': 'paddleocr-vl-glm45v/20', 'assembly': 13},
+    # 18.a (5 Dec): the chain with /13 on a licensed book read whole, its run folder under _work/licensed/local_readers/
+    'paddleocr-vl-lw1': {'cell': 'LAB-PADDLE-LW1', 'answer': 'blocks', 'prompt': None,
+                         'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V (llama.cpp)',
+                         'parameter_set': 'paddleocr-vl-glm45v/21', 'assembly': 13},
 }
 STOP_REASONS = {'stop': 'end_turn', 'length': 'max_tokens', None: 'end_turn'}
 BOX = re.compile(r'bbox="(\d+) (\d+) (\d+) (\d+)"')
@@ -702,11 +707,25 @@ def reading_spec(*, image_sha: str, model: str, adapter: str, system_sha: str | 
             'mode': reading_cells.LOCAL, 'converter': converter}
 
 
+def mirror_of(file_name: str) -> str:
+    """The knowledge base a run's page lies in, by its file (18.a, 5 Dec: the first licensed book read whole); a file in
+    neither archive, as a test's invented one, is taken as free, as every run was before."""
+    try:
+        return reading_cells.source_of(file_name)[0]
+    except FileNotFoundError:
+        return MIRROR
+
+
 def import_run(run: Path, store=None) -> Counter:
-    """Every answer of a run as a test reading; an answer stored before is left as it is."""
-    store = store or open_store(MIRROR)
+    """Every answer of a run as a test reading; an answer stored before is left as it is. The run's knowledge base comes
+    from its pages' files, so a licensed run's readings go to the licensed store and its pipeline database."""
     gold = run / 'gold'
     manifest = {page['id']: page for page in json.loads((gold / 'manifest.json').read_text(encoding='utf-8'))['pages']}
+    mirrors = {mirror_of(page['file']) for page in manifest.values()}
+    if len(mirrors) != 1:
+        raise ValueError(f'{run.name}: pages of one knowledge base only, not {sorted(mirrors)}')
+    mirror = mirrors.pop()
+    store = store or open_store(mirror)
     system_text = (gold / 'system_page1_markdown.txt').read_bytes().decode('utf-8')
     if reader_requests.sha256_text(system_text) != reader_requests.sha256_text(reader_requests.system_prompt('markdown')):
         raise ValueError(f'{gold.name}: the system prompt differs from page/1 as the pipeline holds it')
@@ -756,7 +775,7 @@ def import_run(run: Path, store=None) -> Counter:
                 continue
             entry = {'reading_key': key, 'custom_id': reader_requests.custom_id(key), 'cell': cell.name,
                      'page_id': f"{listed['work']}:p{listed['pdf_page']:04d}", 'file': listed['file'],
-                     'pdf_page': listed['pdf_page'], 'work': listed['work'], 'mirror': MIRROR, 'model': cell.model,
+                     'pdf_page': listed['pdf_page'], 'work': listed['work'], 'mirror': mirror, 'model': cell.model,
                      'resolution': cell.resolution, 'form': cell.form, 'replicate': 0, 'attempt': 0,
                      'max_tokens': cell.max_tokens, 'image_sha256': image_sha, 'image_size': [page['width'], page['height']],
                      'system_sha256': system_sha, 'user_sha256': user_sha, 'mode': cell.mode, 'retry_of': None}
@@ -774,9 +793,9 @@ def import_run(run: Path, store=None) -> Counter:
                       'text_sha256': reader_requests.sha256_text(text), 'text_chars': len(text), 'contract': checked}
             store.save_reading(key, record, text)
             outcome[f"{cell.name} {result_class}"] += 1
-    if getattr(store, 'mirror', None) == MIRROR:  # a test's store writes into no pipeline database (found 30 Nov: two did)
+    if getattr(store, 'mirror', None) == mirror:  # a test's store writes into no pipeline database (found 30 Nov: two did)
         for name, keys in produced.items():
-            outcome[f'{name} recorded'] += pipeline_db.record_cell_readings(MIRROR, name, keys, run.name)
+            outcome[f'{name} recorded'] += pipeline_db.record_cell_readings(mirror, name, keys, run.name)
     return outcome
 
 
@@ -797,7 +816,7 @@ def judge_plan(cell_name: str, store=None, pages: set[str] | None = None) -> dic
 
     if not reading_cells.is_test_cell(cell_name):
         raise ValueError(f'{cell_name} is no test cell: the pipeline plans its own (`check_run plan`)')
-    store = store or open_store(MIRROR)
+    store = store or check_run.store_of([cell_name])  # the cell's own knowledge base, by its pages (18.a)
     skipped, entries = Counter(), []
     newest_first = sorted(vision_batches.readings_of([cell_name], store), key=lambda record: record.get('stored_at') or '',
                           reverse=True)  # every test reading is attempt 0: of two on a page (a new converter) the newer stands
@@ -964,14 +983,16 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     commands = parser.add_subparsers(dest='command', required=True)
     importing = commands.add_parser('import', help="a run's answers as test readings in the Lab")
-    importing.add_argument('--run', required=True, help='the run folder under _work/free/local_readers/')
+    importing.add_argument('--run', required=True, help='the run folder under _work/<knowledge base>/local_readers/')
+    importing.add_argument('--knowledge-base', choices=sorted(RUNS_BY_BASE), default='free',
+                           help="where the run folder lies (18.a); its readings go to the base its pages' files are in")
     planning = commands.add_parser('judge-plan', help="the judge's requests on test cells, one plan per cell")
     planning.add_argument('--cells', required=True, help='test cells, comma-separated (LAB-QWEN3VL-MP,...)')
     planning.add_argument('--pages', help='only these pages, comma-separated (deep-walk-forward-2025:p0009,...)')
     commands.add_parser('report', help='every test cell beside the served readings of the same pages')
     args = parser.parse_args(argv)
     if args.command == 'import':
-        outcome = import_run(RUNS / args.run)
+        outcome = import_run(RUNS_BY_BASE[args.knowledge_base] / args.run)
         print(json.dumps(dict(sorted(outcome.items())), indent=1))
     elif args.command == 'report':
         for name, side in report()['sides'].items():

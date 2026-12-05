@@ -96,11 +96,16 @@ def test_an_answer_cut_at_its_token_limit_is_stored_as_truncated(tmp_path):
 def test_test_cells_are_never_bought_and_stand_in_the_lab():
     assert not set(reading_cells.TEST_READING_CELLS) & set(reading_cells.submittable())
     assert set(reading_cells.TEST_READING_CELLS) <= set(reading_cells.known_cells())
+    free_cells = {name: cell for name, cell in reading_cells.TEST_READING_CELLS.items()
+                  if reading_cells.knowledge_base_of(cell) == 'free'}
+    licensed_cells = {name: cell for name, cell in reading_cells.TEST_READING_CELLS.items() if name not in free_cells}
+    assert set(licensed_cells) == {'LAB-PADDLE-LW1'}  # 18.a: its page list lies with the licensed data, never tracked
     assert all(len(reading_cells.pages_for(cell)) == (83 if cell.page_source == reading_cells.PILOT_7A else 20)
-               for cell in reading_cells.TEST_READING_CELLS.values())  # the sets 20 pages each, pilot 7.a one whole work
+               for cell in free_cells.values())  # the sets 20 pages each, pilot 7.a one whole work
     assert all(cell.mode == reading_cells.LOCAL for cell in reading_cells.TEST_READING_CELLS.values())
-    free = reading_export.BASES['free']
-    assert set(reading_cells.TEST_READING_CELLS) <= set(reading_export.prototypes_beside(free))
+    free, licensed = reading_export.BASES['free'], reading_export.BASES['licensed']
+    assert set(free_cells) <= set(reading_export.prototypes_beside(free))
+    assert set(licensed_cells) <= set(reading_export.prototypes_beside(licensed))
     assert not set(reading_cells.TEST_READING_CELLS) & set(free.cells() + reading_export.cells_beside(free))
     assert reading_export.purpose_of({'cell': 'LAB-GLMOCR-MP'}) == 'a test reading by glm-ocr (local), never served'
 
