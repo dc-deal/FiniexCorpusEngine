@@ -4130,6 +4130,11 @@
             "type": "integer",
             "title": "Colspan",
             "default": 1
+          },
+          "rowspan": {
+            "type": "integer",
+            "title": "Rowspan",
+            "default": 1
           }
         },
         "type": "object",
@@ -4137,7 +4142,7 @@
           "runs"
         ],
         "title": "EpubCell",
-        "description": "A table cell: its runs, whether it heads its column, and how many columns it spans; an empty one is kept, so the\ngrid stands."
+        "description": "A table cell: its runs, whether it heads its column, and how many columns and rows it spans (loader 4); an empty one\nis kept, so the grid stands."
       },
       "EpubGroup": {
         "properties": {
@@ -4269,6 +4274,31 @@
               }
             ]
           },
+          "items": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/EpubLine"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items"
+          },
+          "items_numbered": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items Numbered"
+          },
           "chunks": {
             "anyOf": [
               {
@@ -4289,7 +4319,7 @@
           "kind"
         ],
         "title": "EpubLine",
-        "description": "One block of the section, one line of its text (the core's `blocks`): its kind, its runs, a row's cells; an image\nstanding alone where a line holds nothing but its mark."
+        "description": "One block of the section, one line of its text (the core's `blocks`): its kind, its runs, a row's cells; an image\nstanding alone where a line holds nothing but its mark; a list item's own list, the items of a list inside it."
       },
       "EpubPart": {
         "properties": {

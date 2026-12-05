@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { epubImageUrl } from '@/api/api_client'
+import EpubList from '@/components/EpubList.vue'
 import EpubRuns from '@/components/EpubRuns.vue'
 import type { EpubSection } from '@/types/api/epub_types'
 import type { KnowledgeBase } from '@/types/api/source_types'
@@ -10,8 +11,9 @@ type Group = NonNullable<EpubSection['blocks']>[number]
 /**
  * An EPUB section as the book sets it (the operator's 83.a, 5 Dec: "EPUB more readable, for the eye"): the core's typed
  * blocks, gathered by the API, each in its own element. A paragraph with its spacing; a list as one list, numbered where
- * the book's is; rows as one table, header cells as headers, spans honoured; a quote set in; code at the one size on its
- * own surface; a caption quieter; terms and definitions as a term list; an image at its mark, inline in its line or a
+ * the book's is, a list inside an item set inside it (`EpubList`); rows as one table, header cells as headers, column and
+ * row spans honoured; a quote set in; code at the one size on its own surface, its lines and indentation as set; a caption
+ * quieter; terms and definitions as a term list; an image at its mark, inline in its line or a
  * figure of its own with its alt text. Every element is built from text: the book's text is untrusted input and never
  * reaches the page as markup. The raw text stays a switch away, in the view.
  *
@@ -55,14 +57,18 @@ function cover(chunks: number[] | null | undefined, key: string) {
         <img :src="epubImageUrl(kb, work, group.lines[0].image.href)" :alt="group.lines[0].image.alt" loading="lazy">
         <figcaption v-if="group.lines[0].image.alt">{{ group.lines[0].image.alt }}</figcaption>
       </figure>
-      <component :is="group.numbered ? 'ol' : 'ul'" v-else-if="group.kind === 'list'" class="block-list" data-kind="list">
-        <li v-for="(line, row) in group.lines" :key="row" v-bind="cover(line.chunks, `g${at}.${row}`)"><EpubRuns :runs="line.runs" :kb="kb" :work="work" /></li>
-      </component>
+      <EpubList v-else-if="group.kind === 'list'" data-kind="list" :lines="group.lines" :numbered="Boolean(group.numbered)" :at="`g${at}`" :kb="kb" :work="work" :cover="cover" />
       <div v-else-if="group.kind === 'table'" class="block-table scroll-x" data-kind="table">
         <table>
           <tbody>
             <tr v-for="(line, row) in group.lines" :key="row" v-bind="cover(line.chunks, `g${at}.${row}`)">
-              <component :is="cell.header ? 'th' : 'td'" v-for="(cell, column) in line.cells ?? []" :key="column" :colspan="cell.colspan > 1 ? cell.colspan : undefined">
+              <component
+                :is="cell.header ? 'th' : 'td'"
+                v-for="(cell, column) in line.cells ?? []"
+                :key="column"
+                :colspan="cell.colspan > 1 ? cell.colspan : undefined"
+                :rowspan="cell.rowspan > 1 ? cell.rowspan : undefined"
+              >
                 <EpubRuns :runs="cell.runs" :kb="kb" :work="work" />
               </component>
             </tr>
@@ -105,10 +111,6 @@ function cover(chunks: number[] | null | undefined, key: string) {
 
 .block-caption {
   color: var(--color-text-secondary);
-}
-
-.block-list {
-  padding-left: var(--space-lg);
 }
 
 .block-table table {

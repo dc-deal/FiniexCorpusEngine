@@ -61,22 +61,27 @@ class EpubRun(BaseModel):
 
 
 class EpubCell(BaseModel):
-    """A table cell: its runs, whether it heads its column, and how many columns it spans; an empty one is kept, so the
-    grid stands."""
+    """A table cell: its runs, whether it heads its column, and how many columns and rows it spans (loader 4); an empty one
+    is kept, so the grid stands."""
 
     runs: list[EpubRun]
     header: bool = False
     colspan: int = 1
+    rowspan: int = 1
 
 
 class EpubLine(BaseModel):
     """One block of the section, one line of its text (the core's `blocks`): its kind, its runs, a row's cells; an image
-    standing alone where a line holds nothing but its mark."""
+    standing alone where a line holds nothing but its mark; a list item's own list, the items of a list inside it."""
 
     kind: Literal['paragraph', 'list_item', 'row', 'quote', 'code', 'caption', 'term', 'definition', 'image']
     runs: list[EpubRun] = []
     cells: list[EpubCell] | None = None
     image: EpubImage | None = None
+    # a list item's: the items of the list inside it, in their order, and whether that list is numbered (loader 4: the
+    # core's `level`, served as the nesting it stands for, so the view sets nested lists as a browser does)
+    items: list['EpubLine'] | None = None
+    items_numbered: bool | None = None
     # the chunks that hold it (86.a), by their numbers: where its place in the section's indexed text meets theirs; [] where
     # none does, None where the search holds no chunk of the section
     chunks: list[int] | None = None
@@ -287,7 +292,8 @@ def line_of(block: dict, images: Iterator[EpubImage]) -> EpubLine:
     text = str(block.get('text') or '')
     if block.get('kind') == 'row':
         return EpubLine.standing_for(text, kind='row', cells=[
-            EpubCell(runs=runs_of(cell.get('runs') or [], images), header=bool(cell.get('header')), colspan=int(cell.get('colspan') or 1))
+            EpubCell(runs=runs_of(cell.get('runs') or [], images), header=bool(cell.get('header')),
+                     colspan=int(cell.get('colspan') or 1), rowspan=int(cell.get('rowspan') or 1))
             for cell in block.get('cells') or []])
     runs = runs_of(block.get('runs') or [], images)
     # a line that holds nothing but an image's mark is the image, standing alone
@@ -297,31 +303,57 @@ def line_of(block: dict, images: Iterator[EpubImage]) -> EpubLine:
     return EpubLine.standing_for(text, kind=kind, runs=runs)
 
 
-GATHERED = {'list_item': 'list', 'row': 'table', 'term': 'terms', 'definition': 'terms', 'code': 'code'}
+GATHERED = {'row': 'table', 'term': 'terms', 'definition': 'terms', 'code': 'code'}
 
 
 def blocks_of(blocks: list[dict] | None, images: list[EpubImage], marks: list[str]) -> list[EpubGroup] | None:
     """A section's blocks for the readable view (83.a): each image set at its mark, in the section's order, before a line
     the provenance list marks is dropped (as the text drops it, so the n-th mark stays the n-th image); then consecutive list
     items gathered into one list, numbered or not, rows into one table, terms and definitions into one term list, code lines
-    into one block. None where the core gave no blocks."""
+    into one block. A deeper list item (the core's `level`, loader 4) stands in the list inside the nearest item above its
+    depth, numbered or not by its own list, so a run of unnumbered sub-items never breaks the numbered list around it; an
+    item deeper than any open one stands where an item of its list would. None where the core gave no blocks."""
     if blocks is None:
         return None
     queue = iter(images)
     groups: list[EpubGroup] = []
+    open_items: list[tuple[int, EpubLine]] = []  # the last list's items a deeper one may stand under, by their depth
     for block in blocks:
         line = line_of(block, queue)
         text = str(block.get('text') or '')
         if marks and any(mark in text.lower() for mark in marks):
             continue
+        if line.kind == 'list_item':
+            level, numbered = max(1, int(block.get('level') or 1)), bool(block.get('numbered'))
+            in_list = bool(open_items) and groups[-1].kind == 'list'
+            parent = next((item for depth, item in reversed(open_items) if depth < level), None) if in_list else None
+            if parent is not None:
+                if parent.items is None:
+                    parent.items, parent.items_numbered = [], numbered
+                parent.items.append(line)
+            elif in_list and groups[-1].numbered == numbered:
+                groups[-1].lines.append(line)
+            else:
+                groups.append(EpubGroup(kind='list', lines=[line], numbered=numbered))
+                open_items = []
+            open_items = [(depth, item) for depth, item in open_items if depth < level] + [(level, line)]
+            continue
+        open_items = []
         gathered = GATHERED.get(line.kind)
-        numbered = bool(block.get('numbered')) if line.kind == 'list_item' else None
         last = groups[-1] if groups else None
-        if gathered and last is not None and last.kind == gathered and last.numbered == numbered:
+        if gathered and last is not None and last.kind == gathered:
             last.lines.append(line)
         else:
-            groups.append(EpubGroup(kind=gathered or line.kind, lines=[line], numbered=numbered))
+            groups.append(EpubGroup(kind=gathered or line.kind, lines=[line]))
     return groups
+
+
+def walked(lines: list[EpubLine]) -> Iterator[EpubLine]:
+    """Lines in the section's order: each list item, then the items of the list inside it."""
+    for line in lines:
+        yield line
+        if line.items:
+            yield from walked(line.items)
 
 
 def covered(groups: list[EpubGroup] | None, text: str, chunks: list[HtmlChunk]) -> list[EpubGroup] | None:
@@ -331,12 +363,22 @@ def covered(groups: list[EpubGroup] | None, text: str, chunks: list[HtmlChunk]) 
     while the file is unchanged, stay as they are."""
     if groups is None:
         return None
-    lines = [line for group in groups for line in group.lines]
+    lines = [line for group in groups for line in walked(group.lines)]
     held = iter([holding(chunks, place) for place in lines_placed([line.source_text for line in lines], text)])
+
+    # in the order walked: a line's own chunks first, then its list's items
+    def copied(lines: list[EpubLine]) -> list[EpubLine]:
+        out = []
+        for line in lines:
+            mine = next(held)
+            out.append(line.model_copy(update={'chunks': mine, 'items': copied(line.items) if line.items else line.items}))
+        return out
+
     out: list[EpubGroup] = []
     for group in groups:
-        mine = [line.model_copy(update={'chunks': next(held)}) for line in group.lines]
-        out.append(group.model_copy(update={'lines': mine, 'chunks': sorted({number for line in mine for number in line.chunks or []})}))
+        mine = copied(group.lines)
+        out.append(group.model_copy(update={'lines': mine,
+                                            'chunks': sorted({number for line in walked(mine) for number in line.chunks or []})}))
     return out
 
 

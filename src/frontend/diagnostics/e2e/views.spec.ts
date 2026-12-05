@@ -1251,12 +1251,15 @@ function anEpubSection(at: number): object {
       { kind: 'paragraph', numbered: null, chunks: [1], lines: [epubLine('paragraph', [epubRun('An invented paragraph, '),
         epubRun('its words', 'italic'), epubRun(' in its '), epubRun('runs', 'bold'), epubRun(' beside '),
         { text: null, style: null, image: { href: 'OEBPS/images/eq.svg', alt: 'an invented formula', inline: true } }, epubRun('.')], [1])] },
+      // a numbered list, a bulleted list inside its second item (loader 4); a cell spanning two rows
       { kind: 'list', numbered: true, chunks: [1, 2], lines: [epubLine('list_item', [epubRun('a first item')], [1]),
-        epubLine('list_item', [epubRun('a second item')], [1, 2])] },
+        { ...epubLine('list_item', [epubRun('a second item')], [1, 2]), items_numbered: false,
+          items: [epubLine('list_item', [epubRun('a nested point')], [2]), epubLine('list_item', [epubRun('another nested point')], [2])] }] },
       { kind: 'table', numbered: null, chunks: [2], lines: [
-        { kind: 'row', runs: [], image: null, chunks: [2], cells: [{ runs: [epubRun('An invented strategy')], header: true, colspan: 2 }] },
-        { kind: 'row', runs: [], image: null, chunks: [2], cells: [{ runs: [epubRun('long')], header: false, colspan: 1 },
-          { runs: [epubRun('short')], header: false, colspan: 1 }] }] },
+        { kind: 'row', runs: [], image: null, chunks: [2], cells: [{ runs: [epubRun('An invented strategy')], header: true, colspan: 2, rowspan: 1 }] },
+        { kind: 'row', runs: [], image: null, chunks: [2], cells: [{ runs: [epubRun('long')], header: false, colspan: 1, rowspan: 2 },
+          { runs: [epubRun('short')], header: false, colspan: 1, rowspan: 1 }] },
+        { kind: 'row', runs: [], image: null, chunks: [2], cells: [{ runs: [epubRun('shorter')], header: false, colspan: 1, rowspan: 1 }] }] },
       { kind: 'image', numbered: null, chunks: [2], lines: [{ kind: 'image', runs: [], cells: null, chunks: [2],
         image: { href: 'OEBPS/images/figure.svg', alt: 'an invented figure', inline: false } }] },
     ],
@@ -1313,7 +1316,15 @@ test('an EPUB section stands as a PDF page: its record above, the book beside it
   await expect(blocks.locator('em')).toHaveText('its words')
   await expect(blocks.locator('strong')).toHaveText('runs')
   await expect(blocks.locator('ol > li')).toHaveCount(2)
+  // the bulleted list inside the second item stands inside it, indented under it (loader 4)
+  const nested = blocks.locator('ol > li:nth-child(2) > ul > li > .item')
+  await expect(nested).toHaveText(['a nested point', 'another nested point'])
+  const [parentX, nestedX] = await Promise.all([blocks.locator('ol > li > .item').nth(1).boundingBox(), nested.first().boundingBox()])
+  expect(nestedX!.x).toBeGreaterThan(parentX!.x + 8)
   await expect(blocks.locator('table th')).toHaveAttribute('colspan', '2')
+  // a cell spanning two rows stands beside both
+  const [spanning, below] = await Promise.all([blocks.locator('td[rowspan="2"]').boundingBox(), blocks.locator('tr').nth(2).boundingBox()])
+  expect(spanning!.y + spanning!.height).toBeCloseTo(below!.y + below!.height, 0)
   await expect(blocks.locator('img')).toHaveCount(2)
   for (const image of await blocks.locator('img').all()) {
     await expect.poll(() => image.evaluate(element => (element as HTMLImageElement).naturalWidth), { message: 'an image drew nothing' })
@@ -1404,15 +1415,16 @@ test('an EPUB chunk outlines the blocks it holds and a block the chunks that hol
     .toBe(true)
   await page.mouse.move(0, 0)
   const still = await analysisBoxes(page)
-  // chunk 2: the list's second item, which chunk 1 holds too, the table's two rows and the figure, and the chunk itself
+  // chunk 2: the list's second item, which chunk 1 holds too, the two items nested in it, the table's three rows and the
+  // figure, and the chunk itself
   await page.locator('[data-part="chunks"] .chunk[data-chunk="2"]').hover()
-  await expect.poll(() => coverLit(page)).toEqual({ blocks: ['1 2', '2', '2', '2'], chunks: ['2'], drawn: DASHED })
+  await expect.poll(() => coverLit(page)).toEqual({ blocks: ['1 2', '2', '2', '2', '2', '2', '2'], chunks: ['2'], drawn: DASHED })
   expect(await analysisBoxes(page), 'a box moved under the outline').toEqual(still)
   await page.screenshot({ path: `${SHOTS}/epub_cover.png` })
   await page.mouse.move(0, 0)
   await expect.poll(() => coverLit(page)).toEqual(NONE_LIT)
-  // the list's second item: it and both chunks that hold it
-  await blocks.locator('li').nth(1).hover()
+  // the list's second item, its own text and not the list inside it: it and both chunks that hold it
+  await blocks.locator('li > .item').nth(1).hover()
   await expect.poll(() => coverLit(page)).toEqual({ blocks: ['1 2'], chunks: ['1', '2'], drawn: DASHED })
   expect(await analysisBoxes(page), 'a box moved under the outline').toEqual(still)
   await page.mouse.move(0, 0)
