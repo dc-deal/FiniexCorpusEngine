@@ -4112,6 +4112,76 @@
         "title": "Editions",
         "description": "A work held in more than one edition, as its row in the list and every edition's record show it."
       },
+      "EpubCell": {
+        "properties": {
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/EpubRun"
+            },
+            "type": "array",
+            "title": "Runs"
+          },
+          "header": {
+            "type": "boolean",
+            "title": "Header",
+            "default": false
+          },
+          "colspan": {
+            "type": "integer",
+            "title": "Colspan",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "runs"
+        ],
+        "title": "EpubCell",
+        "description": "A table cell: its runs, whether it heads its column, and how many columns it spans; an empty one is kept, so the\ngrid stands."
+      },
+      "EpubGroup": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "paragraph",
+              "quote",
+              "code",
+              "caption",
+              "image",
+              "list",
+              "table",
+              "terms"
+            ],
+            "title": "Kind"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/EpubLine"
+            },
+            "type": "array",
+            "title": "Lines"
+          },
+          "numbered": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numbered"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "lines"
+        ],
+        "title": "EpubGroup",
+        "description": "What the view sets as one: a paragraph, a quote, a caption or an image of one line; a code block of its lines;\nthe list a run of list items stands in, numbered where its list is; the table a run of rows makes; the term list a run\nof terms and definitions makes."
+      },
       "EpubImage": {
         "properties": {
           "href": {
@@ -4135,6 +4205,63 @@
         ],
         "title": "EpubImage",
         "description": "One image where its mark stands: its path inside the EPUB, its alt text, and whether it stands inside a line of text (an\ninline formula, most often) or on its own."
+      },
+      "EpubLine": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "paragraph",
+              "list_item",
+              "row",
+              "quote",
+              "code",
+              "caption",
+              "term",
+              "definition",
+              "image"
+            ],
+            "title": "Kind"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/EpubRun"
+            },
+            "type": "array",
+            "title": "Runs",
+            "default": []
+          },
+          "cells": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/EpubCell"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cells"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EpubImage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "EpubLine",
+        "description": "One block of the section, one line of its text (the core's `blocks`): its kind, its runs, a row's cells; an image\nstanding alone where a line holds nothing but its mark."
       },
       "EpubPart": {
         "properties": {
@@ -4174,6 +4301,52 @@
         ],
         "title": "EpubPart",
         "description": "A section's text in its order: a run of text, or an image where its mark stood."
+      },
+      "EpubRun": {
+        "properties": {
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "style": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "bold",
+                  "italic",
+                  "sup",
+                  "sub",
+                  "code"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Style"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EpubImage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "EpubRun",
+        "description": "A run of a line's text in one style (83.a): none, bold, italic, sup, sub or code, as the book sets it; or an image\nwhere its mark stands, inline in the line. Text only, never the book's markup: the view builds its elements from it."
       },
       "EpubSection": {
         "properties": {
@@ -4219,6 +4392,67 @@
             },
             "type": "array",
             "title": "Parts"
+          },
+          "blocks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/EpubGroup"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocks"
+          },
+          "chunks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/HtmlChunk"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chunks"
+          },
+          "indexed_characters": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Indexed Characters"
+          },
+          "not_found": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Found"
+          },
+          "chunks_why_not": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chunks Why Not"
           },
           "previous": {
             "anyOf": [

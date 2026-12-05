@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
+import AnalysisSection from '@/components/base/AnalysisSection.vue'
 import ApiFailure from '@/components/ApiFailure.vue'
 import KnowledgeBaseMark from '@/components/KnowledgeBaseMark.vue'
 import LabelledLine from '@/components/base/LabelledLine.vue'
@@ -8,6 +9,7 @@ import LabelledLines from '@/components/base/LabelledLines.vue'
 import LoadingLine from '@/components/base/LoadingLine.vue'
 import NumberedText from '@/components/base/NumberedText.vue'
 import PagerLinks from '@/components/base/PagerLinks.vue'
+import RecordZone from '@/components/base/RecordZone.vue'
 import { useCodeStore } from '@/stores/code_store'
 import { useViewName } from '@/view_name'
 import { recordRoute } from '@/edition_route'
@@ -59,6 +61,8 @@ function neighbour(label: string | null | undefined, name: string | null | undef
 
 <template>
   <section class="code-page">
+    <!-- the record in the standard width, the file below it alone wide, as a PDF page's (183, 83.a's addendum) -->
+    <RecordZone>
     <p class="trail" data-part="trail">
       <RouterLink to="/sources">Sources</RouterLink>
       <template v-if="shown?.companion">
@@ -104,12 +108,23 @@ function neighbour(label: string | null | undefined, name: string | null | undef
           {{ shown.route }}<template v-if="shown.code_language"> · {{ shown.code_language }}</template><template v-if="shown.licence"> · {{ shown.licence }}</template>
         </LabelledLine>
       </LabelledLines>
-      <NumberedText ref="codeText" class="code-text" data-part="code" :text="shown.text" :marked="marked" />
     </template>
+    </RecordZone>
+    <AnalysisSection v-if="shown && !pageError">
+      <template #hint>
+        <span class="analysis-hint">the file as the book's companion holds it, its lines numbered</span>
+      </template>
+      <NumberedText ref="codeText" class="code-text" data-part="code" :text="shown.text" :marked="marked" />
+    </AnalysisSection>
   </section>
 </template>
 
 <style scoped>
+.analysis-hint {
+  font-weight: normal;
+  color: var(--color-text-secondary);
+}
+
 .trail {
   display: flex;
   flex-wrap: wrap;

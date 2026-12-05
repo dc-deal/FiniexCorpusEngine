@@ -1232,6 +1232,126 @@ test('a page stacks its panes on a phone, its form scrolling in its own box, and
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false)
 })
 
+// An invented EPUB work's sections (83.a and its addendum), served under the licensed route the public-only app answers 404:
+// five sections whose heading paths differ in length, each with the blocks a book sets, an image that really loads, and the
+// chunks the search holds; the pager turns in the middle three, so both its controls stand on each. Its text is invented,
+// so a screenshot of it holds nothing of the private collection
+const EPUB_KEY = 'an_invented_epub'
+const EPUB_PATHS = ['One', 'Two', 'Chapter Three › A Subsection Whose Heading Runs Long Enough to Wrap on a Phone', 'Four › Short', 'Five']
+const epubRun = (text: string, style: string | null = null) => ({ text, style, image: null })
+const epubLine = (kind: string, runs: object[]) => ({ kind, runs, cells: null, image: null })
+
+function anEpubSection(at: number): object {
+  return {
+    knowledge_base: 'licensed', source_id: EPUB_KEY, work_title: 'An Invented EPUB', label: `s${at + 1}`, heading_path: EPUB_PATHS[at],
+    place: `OEBPS/text/ch${at + 1}.xhtml`, parts: [{ kind: 'text', text: 'An invented paragraph, its words in its runs.\n', image: null }],
+    blocks: [
+      { kind: 'paragraph', numbered: null, lines: [epubLine('paragraph', [epubRun('An invented paragraph, '), epubRun('its words', 'italic'),
+        epubRun(' in its '), epubRun('runs', 'bold'), epubRun(' beside '),
+        { text: null, style: null, image: { href: 'OEBPS/images/eq.svg', alt: 'an invented formula', inline: true } }, epubRun('.')])] },
+      { kind: 'list', numbered: true, lines: [epubLine('list_item', [epubRun('a first item')]), epubLine('list_item', [epubRun('a second item')])] },
+      { kind: 'table', numbered: null, lines: [
+        { kind: 'row', runs: [], image: null, cells: [{ runs: [epubRun('An invented strategy')], header: true, colspan: 2 }] },
+        { kind: 'row', runs: [], image: null, cells: [{ runs: [epubRun('long')], header: false, colspan: 1 },
+          { runs: [epubRun('short')], header: false, colspan: 1 }] }] },
+      { kind: 'image', numbered: null, lines: [{ kind: 'image', runs: [], cells: null,
+        image: { href: 'OEBPS/images/figure.svg', alt: 'an invented figure', inline: false } }] },
+    ],
+    chunks: [{ id: `${EPUB_KEY}:000${at}:0`, number: 1, text: 'An invented paragraph, its words in its runs.', start: 0, end: 45,
+      overlap: 0, tokens: 9 }],
+    indexed_characters: 45, not_found: 0, chunks_why_not: null,
+    previous: at > 0 ? `s${at}` : null, next: at < EPUB_PATHS.length - 1 ? `s${at + 2}` : null, ladder: null,
+  }
+}
+
+async function anInventedEpub(page: Page): Promise<void> {
+  await page.route(`**/api/licensed/epub/${EPUB_KEY}/**`, async route => {
+    const path = new URL(route.request().url()).pathname
+    if (path.endsWith('/image')) {
+      await route.fulfill({ contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="24"><rect width="48" height="24" fill="#888888"/></svg>' })
+      return
+    }
+    await route.fulfill({ json: anEpubSection(Number((path.split('/sections/')[1] ?? 's1').slice(1)) - 1) })
+  })
+}
+
+// 83.a and its addendum (the operator, 5 Dec: "every non-PDF layout as close to the PDF layout as it can be"): an EPUB section's
+// record in the standard width, its analysis below it alone wide, the book's blocks beside the search's chunks, stacked on a
+// phone; its pager and its mode switch under the pointer, section after section, the break between record and analysis kept
+test('an EPUB section stands as a PDF page: its record above, the book beside its chunks, its pager in place (83.a)', async ({ page }) => {
+  await anInventedEpub(page)
+  // where the parts stand: the record above the analysis, the book's pane beside the chunks' pane or above it
+  const layout = () => page.evaluate(() => {
+    const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
+    const record = box('.epub-section [data-zone="record"]')
+    const analysis = box('.epub-section [data-zone="analysis"]')
+    const book = box('[data-part="book-pane"]')
+    const chunks = box('[data-zone="analysis"] [data-part="chunks"]')
+    const beside = Math.abs(book.top - chunks.top) <= 1 && book.right <= chunks.left
+    return { recordAbove: record.bottom <= analysis.top + 1, recordWidth: Math.round(record.width), analysisWidth: Math.round(analysis.width),
+      panes: beside ? 'side by side' : chunks.top >= book.bottom - 1 ? 'stacked' : 'overlapping' }
+  })
+  await page.setViewportSize({ width: 2400, height: 1000 })
+  await page.goto(`/#/licensed/epub/${EPUB_KEY}/s2`)
+  await settled(page)
+  const blocks = page.locator('[data-part="book-pane"] [data-part="epub-blocks"]')
+  await expect(blocks).toBeVisible()
+  const wide = await layout()
+  expect(wide).toMatchObject({ recordAbove: true, panes: 'side by side' })
+  expect(wide.recordWidth).toBeLessThanOrEqual(1440)
+  expect(wide.analysisWidth).toBeGreaterThan(1440)
+  // said once in the record: born digital, read by no model
+  await expect(page.locator('[data-part="born-digital"]')).toHaveText('born digital, read by no model, so no check, findings or Lab')
+  // the book's blocks in their elements, its images drawn, the chunks beside, every text at the one size
+  await expect(blocks.locator('em')).toHaveText('its words')
+  await expect(blocks.locator('strong')).toHaveText('runs')
+  await expect(blocks.locator('ol > li')).toHaveCount(2)
+  await expect(blocks.locator('table th')).toHaveAttribute('colspan', '2')
+  await expect(blocks.locator('img')).toHaveCount(2)
+  for (const image of await blocks.locator('img').all()) {
+    await expect.poll(() => image.evaluate(element => (element as HTMLImageElement).naturalWidth), { message: 'an image drew nothing' })
+      .toBeGreaterThan(0)
+  }
+  await expect(page.locator('[data-part="chunks"] .chunks-head')).toHaveText('1 chunk · 45 characters, as indexed')
+  expect(await sizesOffScale(page)).toEqual([])
+  await page.screenshot({ path: `${SHOTS}/epub_section.png` })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  // the mode switch under the pointer, raw and back: the raw text a switch away, the readable view never gone for good
+  const raw = page.locator('[data-mode="raw"]')
+  const rawAt = await raw.boundingBox()
+  for (const turn of [1, 2]) {
+    await raw.click()
+    await expect(page.locator('[data-part="section-text"]')).toBeVisible()
+    await expect(blocks).toHaveCount(0)
+    inPlace(await raw.boundingBox(), rawAt, `raw, turn ${turn}`)
+    await page.locator('[data-mode="readable"]').click()
+    await expect(blocks).toBeVisible()
+    inPlace(await raw.boundingBox(), rawAt, `readable, turn ${turn}`)
+  }
+  // previous and next under the pointer, section after section, their heading paths of different lengths; the record above
+  // the analysis and the panes side by side on every one
+  for (const [side, order] of [['next', [2, 3]], ['previous', [2, 1]]] as const) {
+    const control = page.locator(`[data-part="${side}"]`)
+    const at = await control.boundingBox()
+    for (const index of order) {
+      await control.click()
+      await expect(page.locator('.view-title')).toHaveText(EPUB_PATHS[index]!)
+      inPlace(await control.boundingBox(), at, `${side} before s${index + 1}`)
+      expect(await layout(), `s${index + 1}`).toMatchObject({ recordAbove: true, panes: 'side by side' })
+    }
+  }
+  // on a phone the panes stack, and nothing runs out sideways
+  await page.setViewportSize({ width: 390, height: 900 })
+  expect(await layout()).toMatchObject({ recordAbove: true, panes: 'stacked' })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false)
+  await page.screenshot({ path: `${SHOTS}/epub_section_phone.png` })
+  // and the check sees the layout broken where it is: the analysis set above the record, the panes forced side by side
+  await page.addStyleTag({ content: '.epub-section { display: flex; flex-direction: column-reverse; } '
+    + '[data-part="side-by-side"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; }' })
+  expect(await layout()).toMatchObject({ recordAbove: false, panes: 'side by side' })
+})
+
 // 179 (the operator: "Lab has no indentation ... the same style and indentation concept"): every fold is the one FoldSection, its
 // content exactly one indent step right of its title at every depth, and the folds of one depth at one x
 async function foldsOffStep(page: Page): Promise<string[]> {
@@ -1808,7 +1928,7 @@ test('an HTML work opens from Sources by its headings, and a section shows its c
   test.skip(!dropped, 'no raw file to strip on this machine')
   await page.goto(`/#/free/html/${WIKIPEDIA}/${dropped!.dropped}`)
   const entry = page.locator(`[data-entry="${dropped!.dropped}"]`)
-  await expect(entry.locator('[data-part="dropped"]')).toContainText('not indexed')
+  await expect(entry.locator('[data-part="chunks-why-not"]')).toContainText('not indexed')
   await expect(entry.locator('.chunk')).toHaveCount(0)
   await expect(entry).toBeInViewport()
 })

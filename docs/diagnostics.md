@@ -2256,3 +2256,60 @@ names of two local models still wrap. **Measured:**
   its page (its document, its cells, a way onto every member's page) and the version to its set, open and marked. It ends on
   its failing case: a version changed, a moment.
 423 unit tests, 105 checks in the browser (2 skipped on today's data), 1,832 Python tests.
+
+**An EPUB section set as the book sets it, in a PDF page's layout (line 1's 83.a and its addendum, 5 Dec).** The core now
+gives each EPUB section its typed blocks: a paragraph, a list item, a table's row with its cells, a quote, code, a
+caption, a term or a definition, each line in runs of one style. The section's route serves them gathered for a view
+(`EpubSection.blocks`): consecutive list items become one list, numbered where the book's is; rows become one table;
+terms and definitions one term list; code lines one block. Every image mark is given its image before a line the
+provenance list marks is stripped, as the text's lines are, so a stripped line never shifts an image to another place;
+a line that holds only an image is that image standing alone. The view sets each block in its own element, built from
+text and never from the book's markup:
+- a paragraph with its spacing, its runs as strong, em, sup, sub or code;
+- a numbered list as a numbered list;
+- a table with its header cells and spans, in a scroll box of its own;
+- a quote set in, code on its own surface at the one size, a caption quieter;
+- a figure with its alt text.
+The raw text stays a switch away and is never replaced.
+
+The operator's rule for every view that is not a PDF page ("every non-PDF layout as close to the PDF layout as it can
+be") gave the section a PDF page's frame.
+- **The record** stands in the standard width: the trail, the pager, the heading path and place, and two rows. A Reading
+  row says once that the section is born digital and read by no model, so it has no check, findings or Lab, where seven
+  rows used to say "none"; beneath it stands its Coverage ladder.
+- **The analysis** sits below, under its own heading, and takes the wide container alone. On the left stands the section
+  as the book sets it; on the right what the search holds of it, its chunks in the private index (`<work key>:<ordinal>`),
+  each placed in its indexed text as an HTML section's are. For a section the provenance list holds back, the view shows
+  no chunks and says why.
+- **Shared parts.** `SideBySide` now holds the two panes for a PDF page, an HTML article's section and an EPUB section;
+  `ChunkList` holds the chunks for the HTML and the EPUB section alike. A code file takes the record zone and the
+  analysis heading; it has one pane, so it stays in the standard width. The rows `SectionRecord` gives an HTML section
+  changed with it, since an HTML section is born digital too.
+- **Its cost.** The first lookup asked for a section's chunks by the section alone, which scans every chunk of the
+  licensed index: 10.5 s a section. Asked for by work and section, as the HTML sections' chunks are, the index's
+  `chunks_by_source` serves the lookup in 0.1 s, and a section now opens in about 0.3 s.
+
+**Measured:**
+- Python tests of the gathering: lists by their numbering, a table with an empty cell, terms, code lines into one block,
+  an image standing alone, a stamped line dropped without shifting the next image, NUL never served.
+- A Python test of the route over the invented EPUB: its blocks, its images those of its parts, in their order.
+- A Python test of a section's chunks from an invented index: chunks placed and not found, another work's chunk under the
+  same section name left out, none where there is no index or no such section.
+- Unit tests of the readable view: each block's element, the runs built from text (a script tag shown as text), the
+  numbered list, the spanning header, the empty cell, the code lines, the term list, the figure.
+- Unit tests of the raw switch, the chunks beside the book, the record said once, and the reason given where the search
+  holds no chunk.
+- A browser check over an invented EPUB served under the licensed route:
+  - on a 2,400 px window, the record above the analysis, the record at most 1,440 px wide and the analysis wider;
+  - the panes side by side, and stacked on a phone, with no sideways scroll;
+  - the images drawn and every text at one size;
+  - the mode switch and the pager under the pointer section after section, the record above the analysis on each.
+  It was shown failing once with the pager moved 13 px. It ends on its own failing case: the analysis set above the
+  record, the panes forced side by side on a phone.
+- On this machine, measured without any text leaving the browser: every section of one licensed EPUB has blocks and
+  chunks, none not found. Five of its sections were checked, with tables, lists, a numbered list, spanning cells and
+  images: each set in its own elements, every image drawn, no table past its pane, one text size, no sideways scroll at
+  390 px. The pager and the mode switch stayed 0.0 px off over three turns each way, with no console error.
+- The book sets its emphasis in styled spans, not in em or strong, so the core gives its runs no style. That question went
+  to line 1.
+425 unit tests, 106 checks in the browser (2 skipped on today's data), 1,848 Python tests.
