@@ -279,3 +279,24 @@ def test_a_formula_whose_round_trip_fails_keeps_its_image(tmp_path, monkeypatch)
     monkeypatch.setattr(epub_formulas, 'verify', lambda items: [False for _ in items])
     first = load_epub_sections(an_epub(tmp_path), 'invented', formula_cache=None)[0]
     assert first.section.text == f'Price {IMAGE_MARK} here.' and first.formulas == 0 and len(first.images) == 1
+
+
+def test_a_link_inside_the_book_names_its_block_and_a_note_mark_its_note(tmp_path, monkeypatch):
+    """88.a: a footnote's mark leads to the note and carries its text, for a hover; the note's own mark leads back and carries
+    none; a cross reference leads to a heading's section; a link to the web stays plain text. Where a mark and its note's
+    number differ (i and 1), the note's container says it is one."""
+    body = ('<p>Herons wade<a href="#n1"><sup>1</sup></a> and stand<a href="#n2"><sup>i</sup></a>; '
+            'see <a href="ch%202.xhtml#start">the next chapter</a> or <a href="https://example.org/#x">the web</a>.</p>'
+            '<h2 id="notes">Notes</h2><p id="n1"><a href="#back1">1</a> Herons are birds.</p>'
+            '<aside class="noteEntry" id="n2"><sup>1</sup> Herons stand still.</aside>')
+    monkeypatch.setattr(sys.modules[__name__], 'CHAPTER_ONE', f'<html><body><h1>Chapter One</h1>{body}</body></html>')
+    sections = load_epub_sections(an_epub(tmp_path), 'invented', with_blocks=True, formula_cache=None)
+    runs = {run['text']: run for run in sections[0].section.blocks[0]['runs']}
+    assert runs['1']['link'] == {'label': 's2', 'block': 0} and runs['1']['note'] == '1 Herons are birds.'
+    assert runs['i']['link'] == {'label': 's2', 'block': 1} and runs['i']['note'] == '1 Herons stand still.'
+    assert runs['the next chapter']['link'] == {'label': 's3', 'block': 0} and 'note' not in runs['the next chapter']
+    assert all('link' not in run and 'href' not in run for text, run in runs.items() if 'web' in text)
+    back = sections[1].section.blocks[0]['runs'][0]
+    assert back['text'] == '1' and 'link' not in back  # its target is no id the book holds: plain text
+    plain = load_epub_sections(an_epub(tmp_path), 'invented', formula_cache=None)
+    assert [item.section.text for item in plain] == [item.section.text for item in sections]  # the text is the same

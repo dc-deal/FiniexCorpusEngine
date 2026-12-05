@@ -35,8 +35,8 @@ from backend.ingestion.sections import Section
 # 82.a (5 Dec 2026): styled headings read as headings, an overlong section split; 3: styled spans (F1); 4 (the EPUB review of
 # 5 Dec): no text dropped (h5 and h6, a table's caption, text standing beside a block in a div or an aside), a nested list's
 # items each a line of its own; 5 (84.a): a formula the publisher keeps as MathML is its LaTeX, checked by a round trip, in
-# place of its image
-LOADER_VERSION = 5
+# place of its image; 6 (88.a): a link inside the book names the section and block it leads to, a note's mark its note
+LOADER_VERSION = 6
 IMAGE_MARK = '⟦image⟧'
 # A paragraph whose class names a heading is one, where a publisher styles its headings instead of tagging them (5 Dec 2026:
 # one book set every subheading as <p class="heading-3">, so each of its 30 chapters was one section, the longest 79,607
@@ -174,8 +174,11 @@ def split_long(section: Section, limit: int = MAX_SECTION_CHARS) -> list[Section
         current.append(at)
     if current:
         parts.append(current)
+    ids = section.ids or {}
     return [dataclasses.replace(section, text='\n'.join(lines[i] for i in part),
-                                blocks=[blocks[i] for i in part] if blocks is not None else None)
+                                blocks=[blocks[i] for i in part] if blocks is not None else None,
+                                ids={name: part.index(at) for name, at in ids.items() if at in part}
+                                if section.ids is not None else None)
             for part in parts]
 
 
@@ -335,6 +338,7 @@ def load_epub_sections(path: Path, source_id: str, with_blocks: bool = False,
         book = read_book(archive)
         soups = [(document, label, BeautifulSoup(archive.read(document), 'html.parser')) for document, label in book.documents]
     formulas = formulas_of([soup for _, _, soup in soups], formula_cache)
+    notes = {(document, element['id']) for document, _, soup in soups for element in soup.find_all(id=True) if is_note(element)}
     for document, label, soup in soups:
         html, images, placed = marked(soup, document, formulas)
         cut = html_sections.parse_sections(html, PROFILE_WITH_BLOCKS if with_blocks else PROFILE, source_id,
@@ -345,4 +349,64 @@ def load_epub_sections(path: Path, source_id: str, with_blocks: bool = False,
             section.ordinal = len(out)
             out.append(EpubSection(section, images[:count], set_here))
             images, placed = images[count:], placed[set_here:]
+    if with_blocks:
+        follow_links(out, notes)
     return out
+
+
+# A note's mark as a link's whole text: a number, a letter, a roman numeral or a symbol, perhaps in brackets.
+NOTE_MARK = re.compile(r'^[\[(]?\s*(?:\d{1,3}|[a-z]|[ivxl]{1,5}|[*†‡§¶#]{1,3})\s*[\])]?$', re.I)
+NOTE_CHARS = 1_000  # a note's text as a reference shows it, cut where longer
+NOTE_CLASS = re.compile(r'(?:foot|end|rear)?note', re.I)  # a note's container, by its class or its epub:type
+NOT_A_NOTE = re.compile(r'link|ref|anchor|call', re.I)  # a note's mark in the text (noteref, _idFootnoteLink) is no note
+
+
+def is_note(element: Tag) -> bool:
+    """Whether an element is, or stands in, a note: by its class or its `epub:type` (footnote, endnote, rearnote, noteEntry)."""
+    for node in [element, *element.parents]:
+        if not isinstance(node, Tag) or node.name in ('body', 'html'):
+            return False
+        if any(NOTE_CLASS.search(name) and not NOT_A_NOTE.search(name)
+               for name in [*(node.get('class') or []), *(node.get('epub:type') or '').split()]):
+            return True
+    return False
+
+
+def _document_of(section: Section) -> str:
+    return section.url.split('/', 1)[1].split('#', 1)[0] if section.url and '/' in section.url else ''
+
+
+def follow_links(sections: list[EpubSection], notes: set[tuple[str, str]] = frozenset()) -> int:
+    """Each run in a link inside the book names where it leads (88.a): `link`, the section's label and the block's index
+    there; a link whose text is a note's mark (a number, a symbol) also carries the note's text, `note`, where the block it
+    leads to is a note (`notes`, by its container: endnotes set as a list's items too) or opens with that mark, so a view
+    can show a footnote where its mark stands; an index's page number, landing wherever its page starts, carries none. A link that leads nowhere the book holds stays plain text. Returns the links followed."""
+    where: dict[tuple[str, str], tuple[str, int]] = {}
+    for item in sections:
+        document = _document_of(item.section)
+        for name, at in (item.section.ids or {}).items():
+            where.setdefault((document, name), (f's{item.section.ordinal + 1}', at))
+    by_label = {f's{item.section.ordinal + 1}': item.section for item in sections}
+    followed = 0
+    for item in sections:
+        document = _document_of(item.section)
+        for block in item.section.blocks or []:
+            for run in [*block.get('runs', []), *(run for cell in block.get('cells') or [] for run in cell.get('runs', []))]:
+                href = run.pop('href', None)
+                if not href:
+                    continue
+                path, fragment = href.split('#', 1)
+                key = (_href(document, path) if path else document, unquote(fragment))
+                target = where.get(key)
+                if target is None:
+                    continue
+                run['link'] = {'label': target[0], 'block': target[1]}
+                followed += 1
+                mark = run['text'].strip()
+                if NOTE_MARK.match(mark):
+                    landing = by_label[target[0]].blocks[target[1]]
+                    opens = landing['text'].lstrip('[( ').startswith(mark.strip('[]() '))
+                    if opens or key in notes:
+                        note = landing['text']
+                        run['note'] = note if len(note) <= NOTE_CHARS else note[:NOTE_CHARS].rsplit(' ', 1)[0] + ' …'
+    return followed

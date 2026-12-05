@@ -156,6 +156,18 @@ CLASS_STYLES = ((re.compile(r'strong|bold', re.I), 'bold'), (re.compile(r'emphas
 STYLE_ORDER = ('math', 'bold', 'italic', 'sup', 'sub', 'code')
 
 
+def link_of(string, element: Tag) -> str | None:
+    """The link a piece of an element's text stands in, where it points inside the source (a fragment, with or without a
+    file): a footnote's mark, a cross reference, an index entry. A link to the web is no place in the source."""
+    for parent in string.parents:
+        if parent is element or not isinstance(parent, Tag):
+            return None
+        href = parent.get('href') if parent.name == 'a' else None
+        if href:
+            return href if '#' in href and not href.split('#', 1)[0].startswith(('http:', 'https:', 'mailto:', 'ftp:')) else None
+    return None
+
+
 def style_of(string, element: Tag) -> str | None:
     """The style of one piece of an element's text: from the tags and the classes between it and the element."""
     found = set()
@@ -207,10 +219,11 @@ def styled_runs(element: Tag, skip: frozenset = frozenset()) -> list[dict]:
         if not text.strip() and not runs:
             continue
         style = style_of(string, element)
-        if runs and runs[-1]['style'] == style and style != 'math':  # each formula a run of its own
+        href = link_of(string, element)
+        if runs and runs[-1]['style'] == style and style != 'math' and runs[-1].get('href') == href:  # a formula alone
             runs[-1]['text'] += text
         else:
-            runs.append({'text': text, 'style': style})
+            runs.append({'text': text, 'style': style, **({'href': href} if href else {})})
     if runs:
         runs[0]['text'] = runs[0]['text'].lstrip()
         runs[-1]['text'] = runs[-1]['text'].rstrip()
@@ -394,6 +407,8 @@ def parse_sections(html: str, profile: Profile, source_id: str, base_url: str,
     anchor, parts, borrowed = None, [], False
     blocks: list[dict] = []
     first_heading = True
+    placed: dict[int, tuple[int, int]] = {}  # an element read as a block or a heading, by id(): (section, block)
+    waiting: list[Tag] = []  # headings whose section has no block yet: they point to the next block read
 
     def flush():
         if parts:
@@ -406,6 +421,7 @@ def parse_sections(html: str, profile: Profile, source_id: str, base_url: str,
 
     for element in root.find_all(HEADINGS + BLOCKS):
         if element.name in HEADINGS:
+            waiting.append(element)
             if first_heading and profile.first_heading_is_title:
                 title = text_of(element) or title
                 first_heading = False
@@ -426,9 +442,33 @@ def parse_sections(html: str, profile: Profile, source_id: str, base_url: str,
         if text:
             parts.append(text)
             if profile.with_blocks:
+                for target in [*waiting, element]:
+                    placed[id(target)] = (len(sections), len(blocks))
+                waiting = []
                 blocks.append(block_of(element, text, skip))
     flush()
+    if profile.with_blocks:
+        for section, ids in zip(sections, ids_by_section(root, placed, len(sections))):
+            section.ids = ids
     return sections
+
+
+def ids_by_section(root: Tag, placed: dict[int, tuple[int, int]], count: int) -> list[dict[str, int]]:
+    """Each id of the source by the block that shows it, per section (88.a): an element read as a block or a heading is
+    placed already; one inside a block is its block's; a container's (a footnote's <div id>) is the first block read inside
+    or after it."""
+    out: list[dict[str, int]] = [{} for _ in range(count)]
+    for element in root.find_all(id=True):
+        node, where = element, None
+        while node is not None and where is None:
+            where = placed.get(id(node))
+            node = node.parent
+        if where is None:
+            following = element.find_next(lambda tag: id(tag) in placed)
+            where = placed.get(id(following)) if following is not None else None
+        if where is not None and where[0] < count:
+            out[where[0]].setdefault(element['id'], where[1])
+    return out
 
 
 def wikipedia_permalink(title: str, revision: int | None) -> str:

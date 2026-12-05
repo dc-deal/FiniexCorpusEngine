@@ -523,3 +523,13 @@ were usable as text. What it found is taken up here:
   project's mini-racer: it gave back 86.3 % exactly, wrapping a scripted base in parentheses it does not have, setting a
   bevelled fraction stacked, and writing `&` outside an array, `\euro`, `\hdots` and `\left{`, which KaTeX refuses;
   `mml2tex` (PyPI) has one release, 0.1.0.
+- **A link inside an EPUB followed** (88.a, 5 Dec; `LOADER_VERSION` 6). A footnote's mark, a cross reference and an index
+  entry are links inside the book, which a view showed as plain text ("a reference to 11: where to?", the operator). The
+  walker now keeps a run's link where it points inside the source (`html_sections.link_of`; a link to the web is none) and
+  places every id of the source at the block that shows it (`Section.ids`: an element read as a block, one inside a block,
+  a container's first block, a heading's section); the EPUB loader then names each link's target, `link` (the section's
+  label and the block's index), and gives a note's mark its note's text, `note`, where the block it leads to is a note by
+  its container (a class or `epub:type` naming a footnote, endnote or note entry, never the mark's own `noteref`) or opens
+  with the same mark. The note's own mark, leading back, and an index's page number, landing wherever its page starts,
+  carry no note. Over the held EPUBs no raw link is left in a run and every section still lines up block for line; the
+  text is the same, so nothing is embedded again.

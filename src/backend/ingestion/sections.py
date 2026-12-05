@@ -38,6 +38,9 @@ class Section:
     # table row with its cells, quote, code, caption, term, definition) and its text in styled runs, so a view can show the
     # section as the book sets it without ever taking its markup
     blocks: list[dict] | None = None
+    # where an id of the source stands, as the index of the block that shows it (a heading's: its section's first block);
+    # given with the blocks, so a link into the source can be followed to its block (88.a)
+    ids: dict[str, int] | None = None
 
     @property
     def id(self) -> str:
