@@ -515,7 +515,7 @@ were usable as text. What it found is taken up here:
   readers of 83.a set 86.9 % of one book's formulas exactly (phase 4). The EPUB loader now writes each such formula as
   LaTeX (`clean_sections/mathml_latex.py`) and serves it in the image's place, `\( … \)` in a line or `\[ … \]` as a
   block, as a PDF page's reading writes it, and a section counts its `formulas` beside its `images`; in a section's
-  blocks it becomes a run of style `math` with the view's round that sets it with KaTeX, and stands in its line till then. A formula is served only where the round trip holds: KaTeX renders the LaTeX and its
+  blocks it is a run of style `math` of its own, which the view sets with KaTeX. A formula is served only where the round trip holds: KaTeX renders the LaTeX and its
   canonical tokens equal the source MathML's, phase 1's instrument (`clean_sections/epub_formulas.py`). Of the held
   EPUBs' formulas 99.0 % hold; the rest (a euro sign KaTeX's strict mode refuses, an i with a diaeresis) keep their image
   or alt text. The verdicts are kept in a local cache keyed by the MathML's hash and the converter's version, so only a

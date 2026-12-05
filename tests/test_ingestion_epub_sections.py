@@ -260,8 +260,8 @@ def test_a_formula_kept_as_mathml_is_its_latex_in_place_of_its_image(tmp_path, m
     assert first.section.text.split('\n') == ['The weight \\(w_i\\) of asset i.', 'Spoken: \\[ e^2 \\]',
                                               f'Unread {IMAGE_MARK} stays an image.']
     assert first.formulas == 2 and [image.alt for image in first.images] == ['eq']
-    # a run of style math once the view's API knows the style (line 2's round); till then the formula reads in its line
-    assert ''.join(run['text'] for run in first.section.blocks[0]['runs']) == 'The weight \\(w_i\\) of asset i.'
+    runs = first.section.blocks[0]['runs']
+    assert [(run['text'], run['style']) for run in runs] == [('The weight ', None), ('\\(w_i\\)', 'math'), (' of asset i.', None)]
     stored = json.loads(cache.read_text(encoding='utf-8'))
     assert stored['converter'] == epub_formulas.CONVERTER_VERSION and len(stored['formulas']) == 2
 
