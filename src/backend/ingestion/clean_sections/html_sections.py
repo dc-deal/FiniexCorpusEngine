@@ -64,6 +64,7 @@ class Profile:
     noise: list[str] = field(default_factory=list)
     drop_headings: set[str] = field(default_factory=set)
     first_heading_is_title: bool = False
+    with_blocks: bool = False  # 83.a: give each section its blocks too (`Section.blocks`), for a view; the text is the same
 
 
 PROFILES = {
@@ -130,6 +131,46 @@ def text_of(element: Tag) -> str:
         cells = [_words(cell) for cell in element.find_all(['td', 'th'])]
         return ' | '.join(cell for cell in cells if cell)
     return _words(element)
+
+
+BLOCK_KINDS = {'p': 'paragraph', 'li': 'list_item', 'dd': 'definition', 'dt': 'term', 'pre': 'code', 'blockquote': 'quote',
+               'figcaption': 'caption', 'tr': 'row'}
+STYLES = (('strong', 'bold'), ('b', 'bold'), ('em', 'italic'), ('i', 'italic'), ('sup', 'sup'), ('sub', 'sub'), ('code', 'code'))
+
+
+def styled_runs(element: Tag) -> list[dict]:
+    """An element's text as runs of one style each (bold, italic, sup, sub, code, or none), whitespace collapsed and
+    neighbouring runs of one style joined: what a view needs to set the text as the book does, never its markup (83.a)."""
+    runs: list[dict] = []
+    for string in element.find_all(string=True):
+        text = _SPACE.sub(' ', str(string))
+        if not text.strip() and not runs:
+            continue
+        style = next((name for tag, name in STYLES for parent in string.parents
+                      if parent is not element and isinstance(parent, Tag) and parent.name == tag and element in parent.parents), None)
+        if runs and runs[-1]['style'] == style:
+            runs[-1]['text'] += text
+        else:
+            runs.append({'text': text, 'style': style})
+    if runs:
+        runs[0]['text'] = runs[0]['text'].lstrip()
+        runs[-1]['text'] = runs[-1]['text'].rstrip()
+    return [run for run in runs if run['text']]
+
+
+def block_of(element: Tag, text: str) -> dict:
+    """One block of a section, for a view (83.a): its kind, its text (the very line of the section's text) and its runs; a
+    table row with its cells, header or not, empty ones kept so the grid stands; a list item with whether its list is
+    numbered."""
+    block = {'kind': BLOCK_KINDS.get(element.name, 'paragraph'), 'text': text}
+    if element.name == 'tr':
+        block['cells'] = [{'text': _words(cell), 'header': cell.name == 'th', 'runs': styled_runs(cell),
+                           'colspan': int(cell.get('colspan') or 1)} for cell in element.find_all(['td', 'th'])]
+    else:
+        block['runs'] = styled_runs(element)
+    if element.name == 'li':
+        block['numbered'] = element.find_parent('ol') is not None
+    return block
 
 
 def latex_of(math: Tag) -> str:
@@ -234,6 +275,7 @@ def parse_sections(html: str, profile: Profile, source_id: str, base_url: str,
     sections: list[Section] = []
     stack: list[tuple[int, str]] = []  # the open headings, (level, text)
     anchor, parts, borrowed = None, [], False
+    blocks: list[dict] = []
     first_heading = True
 
     def flush():
@@ -242,7 +284,8 @@ def parse_sections(html: str, profile: Profile, source_id: str, base_url: str,
             url = f'{base_url}#{anchor}' if anchor else base_url
             if borrowed:  # the anchor is an earlier heading's: the text fragment takes the reader to this one
                 url += text_fragment(path[-1])
-            sections.append(Section(source_id, len(sections), path, '\n'.join(parts), url=url, anchor=anchor))
+            sections.append(Section(source_id, len(sections), path, '\n'.join(parts), url=url, anchor=anchor,
+                                    blocks=list(blocks) if profile.with_blocks else None))
 
     for element in root.find_all(HEADINGS + BLOCKS):
         if element.name in HEADINGS:
@@ -257,12 +300,15 @@ def parse_sections(html: str, profile: Profile, source_id: str, base_url: str,
                 stack.pop()
             stack.append((level, text_of(element)))
             anchor, parts, borrowed = anchor_of(element), [], borrows_anchor(element)
+            blocks = []
             continue
         if element.find_parent(BLOCKS) is not None:
             continue
         text = text_of(element)
         if text:
             parts.append(text)
+            if profile.with_blocks:
+                blocks.append(block_of(element, text))
     flush()
     return sections
 

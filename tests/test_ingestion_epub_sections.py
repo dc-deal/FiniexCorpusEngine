@@ -127,3 +127,36 @@ def test_an_overlong_section_is_split_at_its_paragraphs_and_keeps_its_place():
     assert '\n'.join(part.text for part in parts) == long.text  # nothing lost, nothing doubled, cut only at a paragraph's edge
     assert all(part.heading_path == ['Chapter Two'] and part.url == 'b.epub/c2.xhtml' for part in parts)
     assert epub_sections.split_long(long, limit=10 ** 6) == [long]
+
+
+def test_a_section_gives_its_blocks_one_per_line_with_kinds_runs_and_cells(tmp_path, monkeypatch):
+    """83.a: the same cut, each section with its blocks, so a view sets it as the book does without taking its markup."""
+    chapter = ('<html><body><h1>Chapter One</h1><p>A <strong>bold</strong> and an <em>italic</em> word, x<sup>2</sup>.</p>'
+               '<ol><li>First step</li><li>Second step</li></ol>'
+               '<table><tr><th>Instrument</th><th>Risk</th></tr><tr><td>Gold</td><td></td></tr></table>'
+               '<blockquote><p>A quoted line.</p></blockquote></body></html>')
+    monkeypatch.setattr(sys.modules[__name__], 'CHAPTER_ONE', chapter)
+    plain = load_epub_sections(an_epub(tmp_path), 'invented')
+    rich = load_epub_sections(an_epub(tmp_path), 'invented', with_blocks=True)
+    assert [item.section.text for item in plain] == [item.section.text for item in rich]  # the same sections, the same text
+    assert all(item.section.blocks is None for item in plain)
+    first = rich[0].section
+    assert [block['text'] for block in first.blocks] == first.text.split('\n')  # one block per line
+    assert [block['kind'] for block in first.blocks] == ['paragraph', 'list_item', 'list_item', 'row', 'row', 'quote']
+    assert first.blocks[0]['runs'] == [{'text': 'A ', 'style': None}, {'text': 'bold', 'style': 'bold'},
+                                       {'text': ' and an ', 'style': None}, {'text': 'italic', 'style': 'italic'},
+                                       {'text': ' word, x', 'style': None}, {'text': '2', 'style': 'sup'},
+                                       {'text': '.', 'style': None}]
+    assert first.blocks[1]['numbered'] is True
+    header, row = first.blocks[3]['cells'], first.blocks[4]['cells']
+    assert [(cell['text'], cell['header']) for cell in header] == [('Instrument', True), ('Risk', True)]
+    assert [cell['text'] for cell in row] == ['Gold', '']  # an empty cell kept, so the grid stands
+
+
+def test_a_split_section_carries_its_blocks_with_its_lines():
+    from backend.ingestion.sections import Section
+
+    lines = [f'Paragraph {n} ' + 'word ' * 40 for n in range(20)]
+    long = Section('book', 0, ['Chapter'], '\n'.join(lines), blocks=[{'kind': 'paragraph', 'text': line} for line in lines])
+    parts = epub_sections.split_long(long, limit=1_000)
+    assert all([block['text'] for block in part.blocks] == part.text.split('\n') for part in parts)
