@@ -68,6 +68,15 @@ MIN_BOOKMARKS = 5  # fewer bookmarks than this are a stub (one PDF has 3 for 447
 BEST_SECTIONS = 3  # the sections `search_works` names per work, its best pages' sections, each once
 
 
+def title_holds(title: str | None, query: str) -> bool:
+    """Whether a query names a work by its title (81.a, 5 Dec 2026): every word of the query stands in the title, and the
+    query holds more than half the words of the main title (before a colon), so "Way of the Turtle" names its book while a
+    subject word such as "trading", which many titles share, names none. Words as the index tokenizes them."""
+    terms = set(page_index.tokenize(query))
+    main = set(page_index.tokenize((title or '').split(':')[0]))
+    return bool(terms) and bool(main) and terms <= set(page_index.tokenize(title or '')) and len(terms & main) * 2 > len(main)
+
+
 def hits_refused(hits: int) -> str | None:
     """Why a number of hits is refused, or None: both search tools take 1 to MAX_HITS."""
     return None if 1 <= hits <= MAX_HITS else f'hits must be 1 to {MAX_HITS}; got {hits}'
@@ -1064,11 +1073,16 @@ class SearchService:
         for score, number in self.index.scored(query):
             if inside(self.index.pages[number]):
                 per_work.setdefault(self.index.pages[number].work, []).append((score, number))
+        # a known-item search (81.a, 5 Dec 2026): a work whose title holds every word of the query comes first, since one who
+        # types a title wants that book; the title is a field of its own and outweighs the pages (field boosting, as in BM25F)
+        titled = {key for key, work in self.works.items() if inside(work) and title_holds(work.title, query)}
+        for key in titled - per_work.keys():
+            per_work[key] = []  # held, but no page holds the words: listed all the same, a title is an answer
         if not per_work:
             return {'state': 'nothing found', 'query': query, 'corpus': corpus, 'pages_with_every_term': 0, 'works': []}
         total = {key: sum(score for score, _ in scored[:WORK_PAGES]) for key, scored in per_work.items()}
         found = []
-        for key in sorted(per_work, key=lambda key: (-total[key], key))[:hits]:
+        for key in sorted(per_work, key=lambda key: (key not in titled, -total[key], key))[:hits]:
             work, sections, seen = self.works[key], [], set()
             for score, number in per_work[key]:
                 page = self.index.pages[number]
@@ -1080,7 +1094,8 @@ class SearchService:
                 if len(sections) == BEST_SECTIONS:
                     break
             found.append({'work': key, 'title': work.title, 'subject': work.subject, 'knowledge_base': work.knowledge_base,
-                          'licence': work.licence, 'score': round(total[key], 2), 'pages_matching': len(per_work[key]),
+                          'licence': work.licence, 'score': round(total[key], 2), 'title_holds_query': key in titled,
+                          'pages_matching': len(per_work[key]),
                           'pages_with_every_term': sum(1 for _, number in per_work[key] if number in every),
                           'best_sections': sections, **self._about(work)})
         return {'state': 'found', 'query': query, 'corpus': corpus, 'pages_with_every_term': len(every), 'works': found}

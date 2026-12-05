@@ -11,7 +11,7 @@ for the shelf since 8 Nov:
 | `search(query, corpus, hits, work)` | up to `hits` pages (1 to 50, since 6 Nov), best first: knowledge base, work, printed and PDF page, section, file and line, a 250-character snippet, licence, route; or `state: "nothing found"` |
 | `open_page(work, page, printed)` | one page in full, with its file and line range; since 10 Nov (decision 175.a), with `printed=true` the page whose printed number is `page`, as an index entry or a "see p. 291" names it, both numbers in the answer (accounting's printed 655 is PDF page 669) |
 | `works()` | every work the server knows: key, title, knowledge base, licence, route, page count, and since 8 Nov a sentence on what the work is for (decision 124.a) |
-| `search_works(query, corpus, hits)` | since 8 Nov (124.a), which works hold a subject: the page ranking of `search` summed per work over its best five pages, each work with its subject sentence, how many pages hold a query word and how many hold every one, and its best three sections; `pages_with_every_term` 0 says no page holds all the words |
+| `search_works(query, corpus, hits)` | since 8 Nov (124.a), which works hold a subject: the page ranking of `search` summed per work over its best five pages, each work with its subject sentence, how many pages hold a query word and how many hold every one, and its best three sections; `pages_with_every_term` 0 says no page holds all the words; since 5 Dec (81.a) a work whose title the query names comes first (`title_holds_query`) |
 | `toc(work, depth)` | since 8 Nov (124.a), a work's table of contents with the page labels `open_page` takes: its PDF's bookmarks, else its headings or HTML sections; entries deeper than `depth` (1 to 6) are counted, not sent |
 | `semantic_search(question, hits)` | since 5 Nov (decision 98.c), the chat's retrieval chain as a tool: a router decides whether to search and rewrites the question into a search query, a broader concept query and keywords; passages close in meaning and the best keyword matches are fused. Up to `hits` passages (1 to 50), shaped like `search`, each with its full passage text, for a client that verifies quotes word for word, and the router's model and tokens under `usage`, so a client can price the call (the query embeddings, about 0.000002 USD a question, are not counted) |
 | `code_catalog(query, unit, category, work, hits)` | since 23 Nov (#12), which indicators, functions and strategies the corpus holds as code: each unit's work and file, name and other names, kind, category, declared inputs, the source its comment names, lines, and one derived sentence; filtered by unit, category and work, found by name first |
@@ -461,3 +461,16 @@ were usable as text. What it found is taken up here:
   the file under the same name. The text the librarian quotes for a PDF is kept per file with the sha256 its manifest gives
   the file, and is cut again as soon as the manifest names other bytes. Before, a PDF without a chosen reading kept the text
   cut from its old bytes.
+- **A work found by its own title** (81.a, 5 Dec). `search_works` summed page scores only, so a work searched by its own
+  title often stood behind works that discuss its subject more: of 199 works searched by their main title, 112 came first
+  and 76 stood behind works of another title. Now a work whose title holds every word of the query, the query holding
+  more than half the main title's words, comes first, the title weighted as a field of its own (known-item search, field
+  boosting as in BM25F): 171 come first, and every other one stands within a group sharing its title (eleven lectures
+  and their book, the FIX volumes) but for two short titles other works contain. A subject word that many titles share
+  ("trading") names none, so a subject search ranks as before.
+- **A bulk embedding run is paced** (79.a, 5 Dec). The private index embeds synchronously, and the project key shares its
+  organisation's rate limits with another service's production, so `licensed_index` now sends its texts in batches and
+  keeps every rolling minute under a token budget (`ingestion/paced_embeddings.py`, 250,000 a minute by default,
+  `--tokens-per-minute`); `langchain_core`'s rate limiter counts requests, not tokens, and the Batch API would take a
+  day a run. The first paced run caught up 71 works, 12 million tokens (0.24 USD estimated), 41 minutes of it spent
+  waiting for the budget.

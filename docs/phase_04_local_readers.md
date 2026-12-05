@@ -486,10 +486,22 @@ the same gate (49 of 49, 0 of 29) and on set C agrees with the page judge on 47 
 balance now caught; the two left are a table's place in the page's order and a title bar outside the layout model's box,
 which a judge of one table cannot see. The page judge's prototype for 74.a (`judge/5`: `judge/1` and the sentence that
 stacked entries in one cell are the convention; 77.a) did not pass its gate in the session: 44 of 48 planted errors, 1 of
-8 clean pages flagged, where `judge/1`'s own session run had 46 of 49 and 0 of 8. Every case it failed is one where two
-runs of the judge differ in a finding's severity (word swaps called minor, a table's printed title missing called major)
-or a dropped paragraph missed; none touches its sentence. The gate measures the judge's noise as much as a version's
-change, so a sentence aimed at a few pages needs a measure on those pages. Documents:
+8 clean pages flagged, where `judge/1`'s own session run had 46 of 49 and 0 of 8. A control run of `judge/1` on the same
+set scored the same (46 of 49, 0 of 8) and differed from its first run on 2 of 57 pages, the judge's own noise; `judge/5`
+differs from both runs on 3 more (two word swaps called minor, a clean table page flagged for its title). Its sentence
+changes the judge beyond its aim, and its aim barely exists: across both knowledge bases' stored verdicts, three findings
+call a table's rows merged where stacked entries could be meant. It stays a prototype and is not made active; the
+convention lives in the readers' and the table judge's prompts.
+
+**Stage 2 sees an order of blocks (75.a, 5 Dec).** Finance p. 445's fault came from assembly /6, which kept the layout
+model's order of regions; /7 on sorts by position, so the reading is mended, but nothing short of the judge looked at an
+order of blocks. Stage 2 already knows where each block's words stand in the PDF's text layer, so it now flags two
+consecutive blocks of the main text whose words stand the other way round in the same column (`block_order`, a suspect).
+Floats are left out, and so are headings, whose words a running head repeats: a first version without that rule flagged
+38 of the free corpus's 1,766 served pages, 30 of them a heading matched to the page's top line. As built, it flags 2
+served pages (both passed by the judge: a phrase the page repeats) and 3 of the 80 test pages: finance p. 445, accounting
+p. 767 (a numbered list read "2." before "1.", which the judge had passed), and one repeated phrase. With it the second
+witness's rule judges 49 of the 60 earlier pages and leaves no bad page unjudged. Documents:
 [docs/experiments/heldout-c-2026-12-01.md](experiments/heldout-c-2026-12-01.md), and 71.a in the second witness's.
 
 The night's settings are reproducible: the same server settings gave every answer byte for byte again. Any change to

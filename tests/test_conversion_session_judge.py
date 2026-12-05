@@ -62,6 +62,8 @@ def test_a_prototype_is_calibrated_on_its_own_set_and_in_its_own_folder(monkeypa
     assert session_judge.calibration_plan_name(prototype) != session_judge.calibration_plan_name(page_judge.FIRST_VERSION)
     assert session_judge.calibration_root(None) == session_judge.calibration_root(page_judge.FIRST_VERSION) == tmp_path / session_judge.CALIBRATION
     assert session_judge.calibration_root(prototype) == tmp_path / session_judge.CALIBRATION / prototype.replace('/', '-')
+    assert session_judge.calibration_root(None, again=1) == tmp_path / session_judge.CALIBRATION / 'again-1'  # a control run apart
+    assert session_judge.session_key({'reading_key': 'k'}, 1) != session_judge.session_key({'reading_key': 'k'})
     try:
         session_judge.calibration_plan_name('judge/99')
     except ValueError as error:

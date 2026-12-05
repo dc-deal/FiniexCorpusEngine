@@ -25,9 +25,11 @@ from pathlib import Path
 from backend.configuration import data_paths
 from backend.ingestion import chunking, index_store
 from backend.ingestion.build import estimated_usd
+from backend.ingestion.paced_embeddings import PacedEmbeddings
 from backend.ingestion.sections import Section
 
 KNOWLEDGE_BASE = 'licensed'
+TOKENS_PER_MINUTE = 250_000  # a quarter of the lowest tier's limit for text-embedding-3-small: production keeps its share
 
 
 def held_works(keys: dict[str, str]) -> set[str]:
@@ -150,6 +152,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--dry-run', action='store_true', help='plan only: pages, chunks, tokens, the estimate; spend nothing')
     parser.add_argument('--force', action='store_true', help='embed unchanged works too')
+    parser.add_argument('--tokens-per-minute', type=int, default=TOKENS_PER_MINUTE,
+                        help='the pace (79.a): the project key shares its rate limits with the RAG engine\'s production')
     args = parser.parse_args(argv)
     sys.stdout.reconfigure(encoding='utf-8')
 
@@ -177,10 +181,12 @@ def main(argv: list[str] | None = None) -> int:
             connection.close()
         return 0
     started = datetime.now(timezone.utc).isoformat(timespec='seconds')
-    store = index_store.chroma(directory / 'chroma', embedding_route.embeddings(), embedding_route.INDEX_MODEL)
+    paced = PacedEmbeddings(embedding_route.embeddings(), args.tokens_per_minute)  # 79.a: never at full speed
+    print(f"paced to {args.tokens_per_minute:,} tokens a minute: about {tokens / args.tokens_per_minute:.0f} minutes")
+    store = index_store.chroma(directory / 'chroma', paced, embedding_route.INDEX_MODEL)
     for number, plan in enumerate(todo, start=1):
         index_store.replace_source(connection, store, plan['source'], plan['fingerprint'], plan['sections'], plan['chunks'])
-        print(f"{number}/{len(todo)}: {len(plan['chunks'])} chunks embedded")
+        print(f"{number}/{len(todo)}: {len(plan['chunks'])} chunks embedded, waited {paced.waited:.0f} s so far", flush=True)
     index_store.record_run(connection, {
         'started_at': started, 'finished_at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
         'model': embedding_route.INDEX_MODEL, 'sources_indexed': len(todo), 'sources_unchanged': len(planned) - len(todo),

@@ -116,12 +116,27 @@ def test_a_word_split_at_a_line_end_may_be_written_joined_or_with_its_real_hyphe
     assert not check_built(page, block('We consider a stricter credit policy for Coca-Cola and its long term plan for all.')).suspicious
 
 
-def test_a_block_written_elsewhere_than_the_layer_has_it_is_no_error():
-    page = built_page(['The first paragraph stands here with its own words.', 'A box with other words entirely, set apart.', 'The last paragraph follows after that box.'])
-    check = check_built(page, block('A box with other words entirely, set apart.', attrs='bbox="60 90 560 120"'),
+def test_a_float_written_elsewhere_than_the_layer_has_it_is_no_error():
+    page = built_page(['The first paragraph stands here with its own words.', 'A note with other words entirely, set apart.', 'The last paragraph follows after that note.'])
+    check = check_built(page, block('A note with other words entirely, set apart.', cls='footnote', attrs='marker="1" bbox="60 90 560 120"'),
                         block('The first paragraph stands here with its own words.', attrs='bbox="60 90 560 110"', ident='b02'),
-                        block('The last paragraph follows after that box.', attrs='bbox="60 120 560 140"', ident='b03'))
+                        block('The last paragraph follows after that note.', attrs='bbox="60 120 560 140"', ident='b03'))
     assert not check.suspicious
+
+
+def test_two_paragraphs_of_the_main_text_read_the_other_way_round_are_a_suspect():
+    """75.a: the later block's words stand wholly above the earlier's in the same column (finance p. 445's fault)."""
+    page = built_page(['Coefficients of the fitted model are listed below for each term.', 'Intercept and slope stand in this header line.',
+                       'Minus nought point three four and nought point eight six follow.'])
+    check = check_built(page, block('Coefficients of the fitted model are listed below for each term.', attrs='bbox="60 90 560 105"'),
+                        block('Minus nought point three four and nought point eight six follow.', attrs='bbox="60 120 560 135"', ident='b02'),
+                        block('Intercept and slope stand in this header line.', attrs='bbox="60 105 560 120"', ident='b03'))
+    assert 'block_order' in suspects(check)
+    assert [finding.block for finding in check.findings if finding.kind == 'block_order'] == ['b03']
+    in_order = check_built(page, block('Coefficients of the fitted model are listed below for each term.', attrs='bbox="60 90 560 105"'),
+                           block('Intercept and slope stand in this header line.', attrs='bbox="60 105 560 120"', ident='b02'),
+                           block('Minus nought point three four and nought point eight six follow.', attrs='bbox="60 120 560 135"', ident='b03'))
+    assert 'block_order' not in suspects(in_order)
 
 
 def test_lacking_words_is_a_suspect_and_a_number_on_one_side_is_too():

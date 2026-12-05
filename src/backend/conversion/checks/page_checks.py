@@ -1222,6 +1222,7 @@ def _check_page(parsed: ParsedPage, page: pymupdf.Page, rendered: dict | None = 
         elif block.cls == 'figure' and any(r.block is block and None in r.matches for r in run.readings):
             run.unverified(block, 'figure_text')
     _check_printed_label(run, words)
+    _check_block_order(run, records)
     if hidden:
         run.find('hidden_text', None, f'{hidden} white or invisible layer words left unread', 'note')
     if repaired:
@@ -1230,6 +1231,33 @@ def _check_page(parsed: ParsedPage, page: pymupdf.Page, rendered: dict | None = 
     check.blocks = list(records.values())
     check.unverifiable = run.unverifiable
     return check
+
+
+ORDER_CLASSES = {'paragraph', 'list_item', 'quote', 'code'}  # the main text; a heading's words stand in the running head too
+ORDER_TOP_BAND = 0.08  # the page's top share where a running head stands: a block matched there is furniture's twin
+
+
+def _same_column(a: Box, b: Box) -> bool:
+    return min(a[2], b[2]) - max(a[0], b[0]) > 0.5 * min(a[2] - a[0], b[2] - b[0])
+
+
+def _check_block_order(run: _Run, records: dict) -> None:
+    """Two consecutive blocks of the main text whose words the layer holds the other way round, in the same column: the
+    later block's matched words stand wholly above the earlier's (75.a, 5 Dec 2026; finance p. 445, a values line read before
+    its header line, which the judge alone had seen). The boxes are the layer words' own (`snapped`), never the reader's.
+    Floats may move and are left out (figures, tables, formulas, captions, footnotes, boxes and their children, margin
+    notes), and so are headings, whose words a running head repeats. Measured on the free corpus's 1,766 served pages with a
+    layer: 2 flagged, both passed by the judge (a phrase the page repeats); on the 80 first-stage test pages, 3 flagged, two
+    of them real reversals of an earlier assembly."""
+    height = run.page.rect.height
+    flow = [block for block in run.parsed.blocks
+            if block.cls in ORDER_CLASSES and not block.attrs.get('in') and not block.attrs.get('near')
+            and block.id in records and records[block.id].snapped is not None and (records[block.id].coverage or 0) >= 0.5]
+    for first, then in zip(flow, flow[1:]):
+        a, b = records[first.id].snapped, records[then.id].snapped
+        if _same_column(a, b) and b[3] < a[1] and b[1] > ORDER_TOP_BAND * height:
+            run.find('block_order', then.id, f'its words stand above those of {first.id}, which it follows: the order of two blocks '
+                                             'differs from the layer\'s')
 
 
 def _check_printed_label(run: _Run, words: list[LayerWord]) -> None:

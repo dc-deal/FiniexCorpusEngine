@@ -27,6 +27,23 @@ def library() -> search_server.SearchService:
                                         'licensed': (book + glossary, {key: works[key] for key in ('book', 'glossary')})})
 
 
+def test_a_query_names_a_work_by_its_title_but_a_shared_subject_word_names_none():
+    """81.a: every query word in the title, and more than half of the main title's words in the query."""
+    assert search_server.title_holds('Way of the Turtle', 'way of the turtle')
+    assert search_server.title_holds('Advanced Futures Trading Strategies: 30 Fully Tested Strategies', 'Advanced Futures Trading Strategies')
+    assert not search_server.title_holds('Trading Systems and Methods', 'trading')  # one word of four: a subject, not a title
+    assert not search_server.title_holds('Leveraged Trading', 'trading')  # one of two is not more than half: a subject word
+    assert not search_server.title_holds('Leveraged Trading: A Professional Approach', 'professional approach')  # the subtitle alone
+    assert not search_server.title_holds('Bonds', '') and not search_server.title_holds(None, 'bonds')
+
+
+def test_a_work_searched_by_its_title_comes_first_even_without_a_page_holding_the_words():
+    found = library().search_works('glossary')  # no page says "glossary"; the work's title does
+    assert found['state'] == 'found' and found['works'][0]['work'] == 'glossary'
+    assert found['works'][0]['title_holds_query'] and found['works'][0]['pages_matching'] == 0
+    assert [item['work'] for item in library().search_works('composite')['works']] == ['book', 'glossary']  # a subject: as before
+
+
 def test_a_work_about_the_subject_outranks_one_strong_page_elsewhere():
     assert library().search('composite', hits=1)['hits'][0]['work'] == 'glossary'  # the best passage is the glossary's
     assert [item['work'] for item in library().search_works('composite')['works']] == ['book', 'glossary']  # the shelf: the book
