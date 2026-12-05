@@ -1519,15 +1519,31 @@ def shelf_of(knowledge_base: str) -> dict | None:
     return kept[1]
 
 
+class Extent(BaseModel):
+    """A work's or a series' extent (the operator's 5.a and 6.a, 5 Dec), as the shelf counts it: the words of what the
+    search serves; its pages, a PDF's or the printed pages an EPUB marks; its sections; its images left as images (None for a
+    PDF, whose figures are not counted); its share of the largest extent shown, 0 to 1; and the numbers in words for a card."""
+
+    words: int | None = None
+    pages: int | None = None
+    pages_printed: bool | None = None
+    sections: int | None = None
+    images: int | None = None
+    share: float | None = None
+    said: str | None = None
+
+
 class Series(BaseModel):
     """A part of a series the licensed catalog names (Y1.a, 19 Nov): one author's lecture decks, say, as parts 1 to 11.
-    An earlier version of a part carries its own words in `version`."""
+    An earlier version of a part carries its own words in `version`; every part carries its series' extent (6.a), summed by
+    the shelf over its parts, which the list's heading of the series shows."""
 
     id: str
     title: str
     part: int
     of: int
     version: str | None = None
+    extent: Extent | None = None
 
 
 class CatalogEntry(BaseModel):

@@ -1,6 +1,6 @@
 import axios from 'axios'
 import { ApiError } from '@/api/api_error'
-import type { AppInfo } from '@/types/api/app_types'
+import type { AppInfo, IndexRebuild } from '@/types/api/app_types'
 import type { CallList } from '@/types/api/calls_types'
 import type { CodePage, CodeWork } from '@/types/api/code_types'
 import type { ErrorClassList } from '@/types/api/errors_types'
@@ -37,6 +37,12 @@ function workPath(knowledgeBase: KnowledgeBase, sourceId: string): string {
 }
 
 /** The view's name for its header and its browser tab, as the app config holds it (149.c). */
+/** Whether the private index is being rebuilt (1.a); null when no run writes it. */
+export async function getIndexRebuild(): Promise<IndexRebuild | null> {
+  const response = await http.get<IndexRebuild | null>('/index-rebuild')
+  return response.data
+}
+
 export async function getAppInfo(): Promise<AppInfo> {
   const response = await http.get<AppInfo>('/app')
   return response.data
@@ -97,6 +103,11 @@ export async function getCodeWork(knowledgeBase: KnowledgeBase, work: string): P
 export async function getCodePage(knowledgeBase: KnowledgeBase, work: string, label: string): Promise<CodePage> {
   const response = await http.get<CodePage>(`/${knowledgeBase}/code/${encodeURIComponent(work)}/files/${encodeURIComponent(label)}`)
   return response.data
+}
+
+/** Where a work's cover is read from (89.a): a small JPEG the core makes once per version of the work's file. */
+export function workCoverUrl(knowledgeBase: KnowledgeBase, workId: string): string {
+  return `/api/${knowledgeBase}/works/${encodeURIComponent(workId)}/cover`
 }
 
 /** Where an EPUB's image is read from: its path inside the EPUB, served from the zip by the API. */

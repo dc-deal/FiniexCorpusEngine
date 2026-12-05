@@ -5,6 +5,7 @@ the OpenAPI schema (`python -m backend.diagnostics.build`), never by hand.
 """
 
 import json
+import re
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -13,7 +14,7 @@ from typing import Literal
 
 from backend.diagnostics.ladder_types import Ladder
 from backend.diagnostics.work_editions import Editions
-from backend.diagnostics.readings import FREE_CATALOG, KnowledgeBase, Series, WorkReadings
+from backend.diagnostics.readings import FREE_CATALOG, Extent, KnowledgeBase, Series, WorkReadings, counted_as
 
 ROOT = Path(__file__).resolve().parents[3]
 CATALOG = FREE_CATALOG
@@ -120,6 +121,40 @@ class Work(BaseModel):
     code: CodePart | None = None
     # the language of its text, ISO 639-1, as its catalog names it (#11); None where no catalog lists it here
     language: str | None = None
+    # how large it is (5.a, 6.a), as the shelf counts it, and its share of the largest shown; None where the shelf has none
+    extent: Extent | None = None
+    # its edition as its row's Year cell says it, short ("3rd ed."), and as its card says it ("3rd edition"); a value that
+    # is no ordinal stands as the catalog gives it in both, never with "edition" after it
+    edition_short: str | None = None
+    edition_said: str | None = None
+    # a cover can be made for it (89.a): a PDF's or an EPUB's file is on this machine; its route says whether one was
+    cover: bool | None = None
+
+
+ORDINAL = re.compile(r'\d+(st|nd|rd|th)', re.I)
+
+
+def edition_words(edition: str | None) -> tuple[str | None, str | None]:
+    """An edition as a row's Year cell says it and as its card does: an ordinal "3rd" as "3rd ed." and "3rd edition"; any
+    other value, "version of Oct 22, 2026 onwards" say, as the catalog gives it, in both (the operator, 5 Dec: the cell was five
+    lines where every other was one, and "… onwards edition" read wrong)."""
+    if not edition or not edition.strip():
+        return None, None
+    value = edition.strip()
+    return (f'{value} ed.', f'{value} edition') if ORDINAL.fullmatch(value) else (value, value)
+
+
+def extent_of(found: dict | None) -> Extent | None:
+    """A shelf's extent, a work's or a series', with its numbers in words (6.a): pages, printed pages where an EPUB marks
+    them, else sections; then words and images where they are counted. "512 pages · 176,900 words · 220 images"."""
+    if not found:
+        return None
+    extent = Extent(**{field: found.get(field) for field in ('words', 'pages', 'pages_printed', 'sections', 'images', 'share')})
+    parts = ([counted_as(extent.pages, 'printed page' if extent.pages_printed else 'page')] if extent.pages
+             else [counted_as(extent.sections, 'section')] if extent.sections else [])
+    parts += [counted_as(extent.words, 'word')] if extent.words is not None else []
+    parts += [counted_as(extent.images, 'image')] if extent.images is not None else []
+    return extent.model_copy(update={'said': ' · '.join(parts) or None})
 
 
 def works(catalog: Path = CATALOG) -> list[Work]:

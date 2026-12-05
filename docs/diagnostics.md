@@ -2459,3 +2459,61 @@ link leads. For a note's mark it also gives the note's text.
   - in the three sections line 1 named, the marks and links matched the API's, each card held its note whole and stood in
     the window, each click outlined exactly the named block in view, nothing moved, and there was no console error.
 430 unit tests, 109 checks in the browser (2 skipped on today's data), 1,882 Python tests.
+
+**The sources list: covers, extent, and one line per cell (the operator's 89.a, 5.a and 6.a, 5 Dec).**
+- **A cover at the start of each row.** The core makes a work's cover once per version of its file: an EPUB's named cover
+  or first image, a PDF's first page (`backend.search.covers`). The API finds the file the way its other routes do
+  (`work_covers`) and serves the cover at `/api/<base>/works/<id>/cover`. A work with no cover answers "no content", so the
+  browser's console logs no error, and licensed covers are never served under --public-only.
+  - The thumbnail stands in a box as tall as the row's title and id, sized from the first frame, so a cover arriving moves
+    nothing.
+  - It shows large in a card under the pointer.
+  - Where there is no cover, the same box stands empty and framed.
+- **A work's extent** is the shelf's count of it: the words the search serves; its pages, or the printed pages an EPUB
+  marks, else its sections; and its images where they are counted.
+  - A 2 px hairline under the title is as long as the work's share of the largest work shown. It is drawn in the quiet role
+    as a background, so it takes no room. The API puts the numbers in words for the row's card ("512 pages · 176,900 words
+    · 220 images").
+  - A sort by extent stands beside the others.
+  - A series' heading is measured as a work is, from the extent the API sums over its parts.
+- **One line per cell.**
+  - The knowledge base, its glyph and the language stand on one line in every row, and the column's heading does too.
+  - The year and the edition stand on one line: an ordinal edition short ("3rd ed."), anything else as the catalog gives it,
+    cut with an ellipsis. The whole edition stands in the card, never with "edition" after a value that is no ordinal.
+
+**The banner while the private index is rebuilt (the operator's 1.a, 5 Dec: "a clear message, in colour, that does not shift
+the design").** While a run rebuilds the private index, the API says since when and which works (`/api/index-rebuild`, from
+the core's `index_rebuild.rebuilding`); an app started with --public-only says nothing.
+- The banner stands over the header's free middle, out of its row, so nothing moves.
+- It shows the warning role, a glyph and words ("private index being rebuilt · since 5 min ago · 2 works"). Its card names
+  the works and what may change meanwhile.
+- The view asks every half minute, and the banner leaves by itself when the run ends.
+
+**Measured:**
+- Python tests:
+  - the edition's two forms; an extent in words;
+  - a cover's file found by an EPUB's key or its entry, else by its PDF;
+  - the cover route's image, its "no content", and its 404 under --public-only;
+  - the free works' covers and extents on this machine;
+  - the rebuild's state, and none under --public-only.
+- Unit tests:
+  - the cover, its card, the placeholder and a cover the API makes none for;
+  - the hairline as the API's share, the extent in the card, the sort;
+  - a series' heading measured;
+  - the year cell's short edition;
+  - the banner coming, its card, and leaving by itself.
+- Browser checks:
+  - every row of a one-line title within 2 px of the next (the coverage's meters stand 0.72 px taller than a title and its
+    id), the knowledge base, its heading and the year on one line, the long edition cut and whole in the card; it ends on
+    its own failing case, the year let free to wrap;
+  - the covers held back a moment and the table measured before and after, unmoved, and shown failing once with the box's
+    size taken away; one box for covers and placeholders; the large cover in a card in the window; each hairline the API's
+    share, in the quiet role;
+  - the banner in the warning role inside the header, with no box of the header or the view moved as it comes or goes; it
+    ends on its own failing case, the banner set back into the row.
+- On this machine, both bases, without any title or cover leaving the browser:
+  - every row's knowledge base and year on one line, five long editions cut;
+  - 160 rows of a one-line title within 1.5 px;
+  - every cover the core makes drawn, a placeholder for each other;
+  - every measured work and series with its hairline, and no console error.
+434 unit tests, 112 checks in the browser (2 skipped on today's data), 1,894 Python tests.

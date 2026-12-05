@@ -9,6 +9,7 @@ import {
   IconCircleDotted,
   IconCircleFilled,
   IconCircleX,
+  IconDatabaseCog,
   IconEyeOff,
   IconFileText,
   IconFlag,
@@ -90,6 +91,8 @@ export const ICONS = {
   'kind-review': IconRobot,
   // the way back from a recall to the standing view (30.a): the operator's ↺
   'show-standing': IconRotate,
+  // the private index being rebuilt (1.a): the header's banner while a run writes it, always with its words
+  'index-rebuilding': IconDatabaseCog,
 } satisfies Record<string, Component>
 
 export type IconName = keyof typeof ICONS

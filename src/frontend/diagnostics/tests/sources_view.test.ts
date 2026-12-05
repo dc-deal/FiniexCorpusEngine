@@ -156,9 +156,10 @@ describe('SourcesView', () => {
   it('shows a licensed work as the local catalog lists it, its edition beside its year and a word on the copy (N1.a)', async () => {
     // invented: no licensed title stands in a test
     const licensed = aWork({ knowledge_base: 'licensed', id: 'a_licensed_book', title: 'An Invented Book', authors: 'A. Author',
-      publisher: 'Invented Press', year: 2001, edition: '2nd', licence: 'private copy (licensed)', format: 'pdf',
-      shelf: 'trading_finance', notes: 'stand-in file' })
-    const undated = aWork({ knowledge_base: 'licensed', id: 'another_book', title: 'Another Book', year: null, edition: '3rd', notes: null })
+      publisher: 'Invented Press', year: 2001, edition: '2nd', edition_short: '2nd ed.', edition_said: '2nd edition',
+      licence: 'private copy (licensed)', format: 'pdf', shelf: 'trading_finance', notes: 'stand-in file' })
+    const undated = aWork({ knowledge_base: 'licensed', id: 'another_book', title: 'Another Book', year: null, edition: '3rd',
+      edition_short: '3rd ed.', edition_said: '3rd edition', notes: null })
     vi.mocked(getWorks).mockResolvedValue([licensed, undated])
     const view = mountView()
     await flushPromises()
@@ -175,9 +176,11 @@ describe('SourcesView', () => {
     expect(card.find('[data-row="id"] .card-value').text()).toBe('a_licensed_book')
     expect(card.find('[data-row="series"]').exists()).toBe(false)
     expect(card.find('[data-row="notes"] .card-value').text()).toBe('stand-in file')
-    expect(own.text()).toContain('2001 · 2nd edition')
+    // the year and the edition in the API's short form on one line, the whole edition in the card (5 Dec)
+    expect(own.find('.year-cell').text()).toBe('2001 · 2nd ed.')
+    expect(card.find('[data-row="edition"] .card-value').text()).toBe('2nd edition')
     // no year: the edition alone, without a parting dot
-    expect(other.find('[data-part="edition"]').text()).toBe('3rd edition')
+    expect(other.find('[data-part="edition"]').text()).toBe('3rd ed.')
   })
 
   it('lists a catalog entry not read yet with its columns and the API\'s words in place of page counts, no link (O1.a)', async () => {
@@ -399,6 +402,61 @@ describe('SourcesView', () => {
     await searchFor(view, 'no such work')
     expect(view.find('table').exists()).toBe(false)
     expect(view.find('[data-part="none-match"]').text()).toBe('No work matches the search and the filters.')
+  })
+
+  it('starts each row with its work\'s cover, large in its card, and a framed box where it has none (89.a)', async () => {
+    vi.mocked(getWorks).mockResolvedValue([
+      aWork({ id: 'with_a_cover', title: 'With a Cover', cover: true }),
+      aWork({ id: 'a_web_page', title: 'A Web Page', format: 'html', cover: null }),
+      aWork({ knowledge_base: 'licensed', id: 'an_invented_entry', epub_key: 'an-invented-key', title: 'An Invented EPUB', format: 'epub', cover: true }),
+    ])
+    const view = mountView()
+    await flushPromises()
+    const row = rowOf(view, 'with_a_cover')
+    expect(row.find('.work-line > :first-child [data-part="cover"]').attributes('src')).toBe('/api/free/works/with_a_cover/cover')
+    // an EPUB by the key its view takes, as the API finds its file
+    expect(rowOf(view, 'an_invented_entry').find('[data-part="cover"]').attributes('src')).toBe('/api/licensed/works/an-invented-key/cover')
+    expect(rowOf(view, 'a_web_page').find('[data-part="cover-placeholder"]').exists()).toBe(true)
+    // large under the pointer, in a card titled by the work
+    await row.find('.cover-host').trigger('focusin')
+    expect(row.find('.cover-host [data-part="cover-large"]').attributes('src')).toBe('/api/free/works/with_a_cover/cover')
+    // a work whose file holds no picture: the API answers none, and the framed box stands in its place
+    await row.find('[data-part="cover"]').trigger('error')
+    expect([row.find('[data-part="cover"]').exists(), row.find('[data-part="cover-placeholder"]').exists()]).toEqual([false, true])
+  })
+
+  it('draws a hairline of a work\'s extent under its title, its numbers in the card, and sorts by it, largest first (6.a)', async () => {
+    const extent = (share: number, said: string) => ({ words: 1000, pages: null, pages_printed: null, sections: 3, images: 0, share, said })
+    vi.mocked(getWorks).mockResolvedValue([
+      aWork({ id: 'small', title: 'A Small Work', extent: extent(0.25, '3 sections · 1,000 words · 0 images') }),
+      aWork({ id: 'unmeasured', title: 'B Unmeasured', extent: null }),
+      aWork({ id: 'large', title: 'C Large Work', extent: extent(1, '9 sections · 4,000 words · 0 images') }),
+    ])
+    const view = mountView()
+    await flushPromises()
+    // the share, the API's, as the hairline's length; a work the shelf has no extent for draws none
+    const cell = rowOf(view, 'small').find('.work-cell')
+    expect([cell.classes('measured'), cell.attributes('style')]).toEqual([true, '--share: 0.25;'])
+    expect(rowOf(view, 'unmeasured').find('.work-cell').classes('measured')).toBe(false)
+    await rowOf(view, 'small').find('.work-card').trigger('mouseenter')
+    expect(rowOf(view, 'small').find('[data-row="extent"] .card-value').text()).toBe('3 sections · 1,000 words · 0 images')
+    await sortBy(view, 'extent, largest first')
+    expect(view.findAll('tbody tr').map(row => row.attributes('data-work'))).toEqual(['large', 'small', 'unmeasured'])
+  })
+
+  it('measures a series\' heading as a work, from the extent the API sums over its parts (6.a)', async () => {
+    const summed = { words: 5000, pages: 30, pages_printed: false, sections: null, images: null, share: 0.57, said: '30 pages · 5,000 words' }
+    const part = (number: number) => {
+      const work = INVENTED_PART(number)
+      return { ...work, series: { ...work.series!, extent: summed } }
+    }
+    vi.mocked(getWorks).mockResolvedValue([part(1), part(2)])
+    const view = mountView()
+    await flushPromises()
+    const line = view.find('tr.series-head .series-line')
+    expect([line.classes('measured'), line.attributes('style')]).toEqual([true, '--share: 0.57;'])
+    await line.find('.series-count-host').trigger('focusin')
+    expect(line.find('[data-row="extent"] .card-value').text()).toBe('30 pages · 5,000 words')
   })
 
   it('sorts by year, newest first, a work without one last, and by author (Y1.a)', async () => {

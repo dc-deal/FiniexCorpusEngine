@@ -6,6 +6,7 @@ import AppButton from '@/components/base/AppButton.vue'
 import AppIcon from '@/components/base/AppIcon.vue'
 import AppToasts from '@/components/base/AppToasts.vue'
 import ExportBadge from '@/components/ExportBadge.vue'
+import IndexRebuildBanner from '@/components/IndexRebuildBanner.vue'
 import { useVerdictStore } from '@/stores/verdict_store'
 import { useFrameStore } from '@/stores/frame_store'
 
@@ -135,6 +136,8 @@ onBeforeUnmount(() => {
       <!-- an export a verdict waits for, while it runs, and its end (E1.a) -->
       <ExportBadge />
       <span class="frame-clock" data-part="clock">times in {{ zone }}</span>
+      <!-- the private index being rebuilt (1.a): over the row's free middle, out of its flow, so nothing moves -->
+      <IndexRebuildBanner />
     </div>
   </header>
   <main class="frame-main" :class="{ wide }">
@@ -167,6 +170,7 @@ onBeforeUnmount(() => {
 }
 
 .frame-row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-md);
