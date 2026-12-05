@@ -4382,7 +4382,8 @@
                   "italic",
                   "sup",
                   "sub",
-                  "code"
+                  "code",
+                  "math"
                 ]
               },
               {
@@ -4400,11 +4401,22 @@
                 "type": "null"
               }
             ]
+          },
+          "display": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display"
           }
         },
         "type": "object",
         "title": "EpubRun",
-        "description": "A run of a line's text in one style (83.a): none, bold, italic, sup, sub or code, as the book sets it; or an image\nwhere its mark stands, inline in the line. Text only, never the book's markup: the view builds its elements from it."
+        "description": "A run of a line's text in one style (83.a): none, bold, italic, sup, sub or code, as the book sets it; a formula the\npublisher keeps as MathML (84.a), its bare LaTeX, in the line or displayed; or an image where its mark stands, inline in\nthe line. Text only, never the book's markup: the view builds its elements from it."
       },
       "EpubSection": {
         "properties": {
@@ -4464,6 +4476,17 @@
               }
             ],
             "title": "Blocks"
+          },
+          "formulas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formulas"
           },
           "chunks": {
             "anyOf": [

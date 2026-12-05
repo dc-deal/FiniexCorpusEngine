@@ -1293,3 +1293,18 @@ The record of how the diagnostics frontend came about, mistakes included.
     - Twice a licensed probe met a 500 while line 1 rewrote the private index: "attempt to write a readonly database",
       then "database disk image is malformed". The next read held both times, the integrity check said ok, and the
       live view answered the same sections. A probe that reads the index retries now.
+- **84.a, loader 5** (5 Dec), on line 1's ed9a151 (formulas as delimited LaTeX, `EpubSection.formulas`).
+  - `epub_works`: `EpubRun.style` takes `math`, and `EpubRun.display` is new. `math_runs` strips the delimiters and parts
+    joined formulas, and `runs_of` serves an unknown style as plain text. `Cut.formulas` and `EpubSection.formulas` are
+    passed through.
+  - `page_ladder.section_reading`: the reading rung from formulas and images. The route counts the section's images from
+    its parts.
+  - View: `EpubRuns` sets a math run through `MathTex`.
+  - What went wrong:
+    - Line 1 ran the core's math style on the live view before the view knew it. The `Literal` refused the run, and every
+      section with a formula answered 500. That is why the plain-text guard came first.
+    - The first `DELIMITED` pattern was greedy: two formulas in one run, with words between them, would have read as one
+      formula. It is lazy now, and a run with words between its formulas stays text.
+    - A `sed` meant to remove the formula for the failing case matched nothing, so it was redone in Python.
+    - The end state was checked before line 1's switch, with the core's style added in memory in a preview container, not
+      in any file.

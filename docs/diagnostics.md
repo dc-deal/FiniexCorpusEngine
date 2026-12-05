@@ -2392,3 +2392,37 @@ deep a list item stands, how many rows a cell spans, and how a code block breaks
   - every spanning cell reached the bottom of its last row;
   - no sideways scroll and no console error.
 427 unit tests, 108 checks in the browser (2 skipped on today's data), 1,860 Python tests.
+
+**A publisher's formulas typeset, and a section's reading said (line 1's EPUB loader 5, 84.a, 5 Dec).** Some EPUBs keep their
+formulas as MathML: one in a comment beside each formula's image, another as live MathML with a spoken alt text. The core
+now sets such a formula as LaTeX where its image stood, after a round trip checks it, and marks it as a run of style `math`.
+- **The API serves a formula's LaTeX bare,** without the core's delimiters, and says whether it stands displayed
+  (`EpubRun.display`). Two formulas the core joined are parted again. A math run that holds anything beside its formulas is
+  served as the text it is, never typeset.
+- **A style the view does not know yet is served as plain text.** A new style in the core can never fail a section again;
+  the first math run did, for a moment, on 5 Dec.
+- **The view typesets a formula with KaTeX** (`MathTex`, `trust` off), in its line or displayed, as a PDF page's reading
+  sets its formulas.
+- **The reading rung says what a section holds.** An EPUB section's `formulas` are the core's count. Its ladder's "reading
+  and check" rung no longer says "not needed: born digital" where there is something to say:
+  - "N formulas from the publisher's MathML, checked by a round trip" counts as reached;
+  - "M images not read" is not reached, since no model has read those images;
+  - a section of text alone is still born digital.
+
+**Measured:**
+- Python tests:
+  - a math run's LaTeX bare, displayed or not; two joined formulas parted; words between formulas and a run without
+    delimiters served as text; an unknown style served plain;
+  - the reading rung in its three cases;
+  - the route over the invented EPUB, which keeps no MathML, serving no formula and its two images unread.
+- A unit test: a formula in the line and a displayed one, typeset, no delimiter left in the text.
+- A browser check over the invented EPUB: the formula typeset by KaTeX, its glyphs in KaTeX's font. It was shown failing
+  once with the formula's style taken away.
+- On this machine, without any text leaving the browser, with the core's math style switched on in memory as line 1 will
+  switch it on:
+  - in the four licensed EPUBs that keep MathML, every formula the core counts became one math run, and no plain run kept
+    a delimiter;
+  - in six sections in the browser, every formula was typeset, none refused by KaTeX, and the displayed ones were
+    displayed; each section's reading rung said its formulas and its unread images, with one text size and no sideways
+    scroll.
+428 unit tests, 108 checks in the browser (2 skipped on today's data), 1,876 Python tests.

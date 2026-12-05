@@ -193,6 +193,21 @@ describe('a licensed EPUB work (123.a)', () => {
     expect(view.find('[data-part="epub-blocks"]').exists()).toBe(false)
   })
 
+  it('typesets a publisher\'s formula, in the line or displayed, never as its LaTeX (84.a)', async () => {
+    vi.mocked(getEpubSection).mockResolvedValue(aSection({ formulas: 2, blocks: [
+      { kind: 'paragraph', numbered: null, lines: [{ kind: 'paragraph', cells: null, image: null, runs: [
+        { text: 'the weight ', style: null, image: null }, { text: 'w_i', style: 'math', image: null, display: false },
+        { text: ', where', style: null, image: null }, { text: '\\Sigma w_i = 1', style: 'math', image: null, display: true }] }] },
+    ] }))
+    const view = mount(EpubSectionView, { props: { kb: 'licensed', work: KEY, section: 's1' }, global: { plugins: [createPinia(), router] } })
+    await flushPromises()
+    const formulas = view.findAll('[data-part="epub-blocks"] [data-part="formula"]')
+    expect(formulas).toHaveLength(2)
+    expect(formulas.map(formula => [formula.find('.katex').exists(), formula.classes('display')])).toEqual([[true, false], [true, true]])
+    // KaTeX's own markup, never the LaTeX set as text with its delimiters
+    expect(view.find('[data-part="epub-blocks"]').text()).not.toContain('\\(')
+  })
+
   it('says why the search holds no chunk of a section, in the API\'s words', async () => {
     vi.mocked(getEpubSection).mockResolvedValue(aSection({ chunks: null, chunks_why_not: 'the private index holds no chunk of this section on this machine' }))
     const view = mount(EpubSectionView, { props: { kb: 'licensed', work: KEY, section: 's1' }, global: { plugins: [createPinia(), router] } })

@@ -29,7 +29,7 @@ from backend.conversion.store import served_readings
 from backend.diagnostics import stamps, unread_pages, work_editions
 from backend.diagnostics.coverage_ladder import CHECKED, NOT_IN_INDEX, not_embedded
 from backend.diagnostics.ladder_types import PageLadder, PageRung
-from backend.diagnostics.readings import NOT_SERVED_ROUTES, fallback_of, listed_state, route_parts
+from backend.diagnostics.readings import NOT_SERVED_ROUTES, counted_as, fallback_of, listed_state, route_parts
 from backend.search import page_index, shelf
 
 NOT_BUILT = 'BM25 being built after a start'  # the keyword level's words while the search is built (the operator, 21 Nov)
@@ -207,10 +207,23 @@ def page_ladder(knowledge_base: str, source_id: str, pdf_page: int, row: dict, p
                       served_text=text, served_why_not=why_not, held=held, served_by=served_by(row))
 
 
+def section_reading(formulas: int = 0, images: int = 0) -> PageRung:
+    """A section's reading rung (84.a, the operator doubted "born digital" on one with formula images): a section of text
+    alone needs no reading; one that sets formulas from the publisher's MathML holds them checked by a round trip, so its
+    reading is reached; one with images holds what no model has read, so it is not. The counts are the core's."""
+    if not formulas and not images:
+        return PageRung(level='reading and check', reached=None, said=BORN_DIGITAL, short='born digital')
+    said = ([f"{counted_as(formulas, 'formula')} from the publisher's MathML, checked by a round trip"] if formulas else []) + \
+        ([f"{counted_as(images, 'image')} not read"] if images else [])
+    short = f"{counted_as(images, 'image')} not read" if images else f"{counted_as(formulas, 'formula')} checked"
+    return PageRung(level='reading and check', reached=not images, said='; '.join(said), short=short)
+
+
 def section_ladder(knowledge_base: str, label: str, chunks: int | None, work_key: str, service, held: str | None = None,
-                   kept: str | None = None) -> PageLadder:
+                   kept: str | None = None, formulas: int = 0, images: int = 0) -> PageLadder:
     """An HTML or EPUB section's own ladder: born digital, so it has no text layer to extract and no reading to need; its
-    text served is the section's own, its keyword level the search's. Its chunks: a free HTML section's those its view shows
+    text served is the section's own, its keyword level the search's; an EPUB section's reading says what of it is formulas
+    and images (`section_reading`). Its chunks: a free HTML section's those its view shows
     (`chunks`); a licensed EPUB section's in the private index (#8), named `<work key>:<ordinal>`, its ordinal its position
     from 0 in four figures (`s1` is `0000`, line 1, 20 Nov)."""
     page = search_pages(service).get((work_key, label)) if service is not None else None
@@ -224,7 +237,7 @@ def section_ladder(knowledge_base: str, label: str, chunks: int | None, work_key
         semantic_rung = chunks_said(chunks, 'section')
     return PageLadder(rungs=[PageRung(level='text layer', reached=None, said=BORN_DIGITAL, short='born digital'), served_rung,
                              keyword_rung, semantic_rung,
-                             PageRung(level='reading and check', reached=None, said=BORN_DIGITAL, short='born digital')],
+                             section_reading(formulas, images)],
                       served_text=text, served_why_not=why_not)
 
 

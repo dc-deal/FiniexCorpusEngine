@@ -206,6 +206,32 @@ def test_a_cell_spanning_rows_says_so_and_a_nested_item_is_held_by_its_own_chunk
     assert groups[1].lines[0].items[0].chunks is None  # the cut's own lines stay as they were
 
 
+def test_a_formula_run_is_served_as_its_bare_latex_and_a_style_the_view_does_not_know_as_plain_text():
+    """84.a: the core marks a publisher's formula as a run of style math, its text the delimited LaTeX; the API serves the
+    LaTeX bare, with whether it stands displayed. A style the view does not know yet never fails a section (one did, 5 Dec)."""
+    runs = epub_works.runs_of([
+        {'text': 'the weight ', 'style': None}, {'text': '\\(w_i\\)', 'style': 'math'},
+        {'text': ' \\[ \\Sigma w_i = 1 \\] ', 'style': 'math'},
+        {'text': '\\(a\\)\\(b\\)', 'style': 'math'},  # two formulas the core joined, standing side by side
+        {'text': '\\(a\\) and \\(b\\)', 'style': 'math'},  # words between: not a formula, never typeset
+        {'text': 'no delimiters', 'style': 'math'},
+        {'text': 'a new kind', 'style': 'formula'}], iter([]))
+    assert [(run.text, run.style, run.display) for run in runs] == [
+        ('the weight ', None, None), ('w_i', 'math', False), ('\\Sigma w_i = 1', 'math', True), ('a', 'math', False),
+        ('b', 'math', False), ('\\(a\\) and \\(b\\)', None, None), ('no delimiters', None, None), ('a new kind', None, None)]
+
+
+@pytest.mark.corpus
+@pytest.mark.readings
+def test_a_served_section_counts_its_formulas_and_its_reading_says_what_no_model_has_read(served):
+    _, client = served
+    section = client.get(f'/api/licensed/epub/{KEY}/sections/s1').json()
+    # the invented EPUB keeps no MathML: no formula, and its two images unread
+    assert section['formulas'] == 0
+    assert section['ladder']['rungs'][-1] == {'level': 'reading and check', 'reached': False, 'said': '2 images not read',
+                                              'short': '2 images not read'}
+
+
 def test_a_line_that_holds_only_an_image_is_the_image_standing_alone():
     image = epub_works.EpubImage(href='f.png', alt='a figure', inline=False)
     [group] = epub_works.blocks_of([{'kind': 'paragraph', 'text': IMAGE_MARK, 'runs': [{'text': IMAGE_MARK, 'style': None}]}], [image], [])

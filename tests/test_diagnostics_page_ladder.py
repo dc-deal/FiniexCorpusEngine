@@ -146,6 +146,18 @@ def test_a_section_is_born_digital_its_chunks_its_own_and_a_licensed_one_s_in_th
     assert page_ladder.section_ladder('licensed', 's3', None, 'a-held-epub', None, 'held').rungs[3].said == 'not vectorised yet (#8)'
 
 
+def test_an_epub_section_s_reading_says_its_formulas_checked_and_its_images_unread():
+    """84.a (the operator doubted "born digital" on a section of formula images): text alone needs no reading; formulas
+    set from the publisher's MathML are checked by a round trip, so the reading is reached; an image no model has read
+    leaves it unreached."""
+    said = [(rung.reached, rung.said, rung.short) for rung in (
+        page_ladder.section_reading(), page_ladder.section_reading(formulas=4), page_ladder.section_reading(formulas=1, images=2))]
+    assert said == [(None, 'not needed: born digital', 'born digital'),
+                    (True, "4 formulas from the publisher's MathML, checked by a round trip", '4 formulas checked'),
+                    (False, "1 formula from the publisher's MathML, checked by a round trip; 2 images not read", '2 images not read')]
+    assert page_ladder.section_ladder('licensed', 's3', None, 'an-epub', None, formulas=4).rungs[-1].said.startswith('4 formulas')
+
+
 @pytest.mark.readings
 def test_the_page_route_carries_the_page_s_ladder_and_never_waits_for_the_search():
     client = TestClient(create_app(public_only=True), base_url=LOCAL)

@@ -1250,7 +1250,8 @@ function anEpubSection(at: number): object {
     blocks: [
       { kind: 'paragraph', numbered: null, chunks: [1], lines: [epubLine('paragraph', [epubRun('An invented paragraph, '),
         epubRun('its words', 'italic'), epubRun(' in its '), epubRun('runs', 'bold'), epubRun(' beside '),
-        { text: null, style: null, image: { href: 'OEBPS/images/eq.svg', alt: 'an invented formula', inline: true } }, epubRun('.')], [1])] },
+        { text: null, style: null, image: { href: 'OEBPS/images/eq.svg', alt: 'an invented formula', inline: true } }, epubRun(' and '),
+        { text: '\\Sigma w_i = 1', style: 'math', image: null, display: false }, epubRun('.')], [1])] },
       // a numbered list, a bulleted list inside its second item (loader 4); a cell spanning two rows
       { kind: 'list', numbered: true, chunks: [1, 2], lines: [epubLine('list_item', [epubRun('a first item')], [1]),
         { ...epubLine('list_item', [epubRun('a second item')], [1, 2]), items_numbered: false,
@@ -1315,6 +1316,10 @@ test('an EPUB section stands as a PDF page: its record above, the book beside it
   // the book's blocks in their elements, its images drawn, the chunks beside, every text at the one size
   await expect(blocks.locator('em')).toHaveText('its words')
   await expect(blocks.locator('strong')).toHaveText('runs')
+  // a publisher's formula typeset by KaTeX in its line (84.a), its glyphs drawn in KaTeX's own font
+  const formula = blocks.locator('[data-part="formula"] .katex-html')
+  await expect(formula).toBeVisible()
+  expect(await formula.locator('.mord').first().evaluate(glyph => getComputedStyle(glyph).fontFamily)).toContain('KaTeX')
   await expect(blocks.locator('ol > li')).toHaveCount(2)
   // the bulleted list inside the second item stands inside it, indented under it (loader 4)
   const nested = blocks.locator('ol > li:nth-child(2) > ul > li > .item')

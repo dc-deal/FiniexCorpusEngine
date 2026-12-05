@@ -13,6 +13,7 @@ once and kept while its file is unchanged; the app's warm-up cuts them all ahead
 
 import json
 import mimetypes
+import re
 import threading
 import zipfile
 from collections.abc import Iterator
@@ -52,12 +53,19 @@ class EpubPart(BaseModel):
 
 
 class EpubRun(BaseModel):
-    """A run of a line's text in one style (83.a): none, bold, italic, sup, sub or code, as the book sets it; or an image
-    where its mark stands, inline in the line. Text only, never the book's markup: the view builds its elements from it."""
+    """A run of a line's text in one style (83.a): none, bold, italic, sup, sub or code, as the book sets it; a formula the
+    publisher keeps as MathML (84.a), its bare LaTeX, in the line or displayed; or an image where its mark stands, inline in
+    the line. Text only, never the book's markup: the view builds its elements from it."""
 
     text: str | None = None
-    style: Literal['bold', 'italic', 'sup', 'sub', 'code'] | None = None
+    style: Literal['bold', 'italic', 'sup', 'sub', 'code', 'math'] | None = None
     image: EpubImage | None = None
+    display: bool | None = None  # a formula's: displayed, set apart from the line (`\[ … \]`), rather than in it (`\( … \)`)
+
+
+STYLES = ('bold', 'italic', 'sup', 'sub', 'code', 'math')
+# a formula as the core delimits it, as a PDF page's reading writes it: `\( … \)` in the line, `\[ … \]` displayed
+DELIMITED = re.compile(r'\\\((?P<inline>.*?)\\\)|\\\[(?P<display>.*?)\\\]', re.S)
 
 
 class EpubCell(BaseModel):
@@ -146,6 +154,8 @@ class EpubSection(BaseModel):
     parts: list[EpubPart]
     # the section in its typed blocks, gathered for the readable view (83.a); None where the core gave none
     blocks: list[EpubGroup] | None = None
+    # the formulas it sets from the publisher's MathML (84.a), each checked by a round trip before it is served; the core's
+    formulas: int | None = None
     # what the search holds of it (83.a's addendum): its chunks in the private index, placed in its text as indexed, and that
     # text's length; why there are none where the index cannot say. Set by the app, beside the ladder
     chunks: list[HtmlChunk] | None = None
@@ -168,6 +178,7 @@ class Cut:
     text: str
     images: list[EpubImage]
     blocks: list[EpubGroup] | None = None
+    formulas: int = 0
 
 
 _cut: dict[tuple[str, stamps.Stamp | None], list[Cut]] = {}
@@ -200,7 +211,7 @@ def cut(key: str, path: Path) -> list[Cut]:
         place = item.section.url.split('/', 1)[1] if item.section.url and '/' in item.section.url else item.section.url
         images = [EpubImage(href=image.href, alt=image.alt, inline=image.inline) for image in item.images]
         sections.append(Cut(label_of(item.section.ordinal), ' > '.join(item.section.heading_path), place, text, images,
-                            blocks_of(item.section.blocks, images, marks)))
+                            blocks_of(item.section.blocks, images, marks), item.formulas))
     with _lock:
         _cut[stamp] = sections
     return sections
@@ -274,15 +285,28 @@ def parts_of(text: str, images: list[EpubImage]) -> list[EpubPart]:
     return parts
 
 
+def math_runs(text: str) -> list[EpubRun]:
+    """A math run's formulas (84.a), one run each: its LaTeX without the core's delimiters, and whether it stands displayed.
+    Two formulas the core joined, standing side by side, part again; a run of style math that holds anything beside its
+    formulas is served as the text it is, never typeset."""
+    found = list(DELIMITED.finditer(text))
+    if not found or DELIMITED.sub('', text).strip():
+        return [EpubRun(text=text)]
+    return [EpubRun(text=(one['display'] if one['display'] is not None else one['inline']).strip(), style='math',
+                    display=one['display'] is not None) for one in found]
+
+
 def runs_of(runs: list[dict], images: Iterator[EpubImage]) -> list[EpubRun]:
     """A line's runs, each split where an image's mark stands and the image set there, the next of the section's images;
-    a mark without an image stays out, as in the parts. NUL is never served, as the text's is not."""
+    a mark without an image stays out, as in the parts. NUL is never served, as the text's is not. A style the view does not
+    know yet is served as plain text, so a new one in the core never fails a section (84.a: one did, 5 Dec)."""
     out: list[EpubRun] = []
     for run in runs:
+        style = run.get('style') if run.get('style') in STYLES else None
         pieces = str(run.get('text') or '').replace('\x00', '').split(IMAGE_MARK)
         for at, piece in enumerate(pieces):
             if piece:
-                out.append(EpubRun(text=piece, style=run.get('style')))
+                out.extend(math_runs(piece) if style == 'math' else [EpubRun(text=piece, style=style)])
             if at < len(pieces) - 1 and (image := next(images, None)) is not None:
                 out.append(EpubRun(image=image))
     return out
@@ -393,7 +417,8 @@ def section(key: str, label: str, title: str) -> EpubSection | None:
         return None
     one = sections[at]
     return EpubSection(source_id=key, work_title=title, label=one.label, heading_path=one.heading_path, place=one.place,
-                       parts=parts_of(one.text, one.images), blocks=one.blocks, previous=sections[at - 1].label if at > 0 else None,
+                       parts=parts_of(one.text, one.images), blocks=one.blocks, formulas=one.formulas,
+                       previous=sections[at - 1].label if at > 0 else None,
                        next=sections[at + 1].label if at + 1 < len(sections) else None)
 
 

@@ -1578,15 +1578,18 @@ export interface components {
         };
         /**
          * EpubRun
-         * @description A run of a line's text in one style (83.a): none, bold, italic, sup, sub or code, as the book sets it; or an image
-         *     where its mark stands, inline in the line. Text only, never the book's markup: the view builds its elements from it.
+         * @description A run of a line's text in one style (83.a): none, bold, italic, sup, sub or code, as the book sets it; a formula the
+         *     publisher keeps as MathML (84.a), its bare LaTeX, in the line or displayed; or an image where its mark stands, inline in
+         *     the line. Text only, never the book's markup: the view builds its elements from it.
          */
         EpubRun: {
             /** Text */
             text?: string | null;
             /** Style */
-            style?: ("bold" | "italic" | "sup" | "sub" | "code") | null;
+            style?: ("bold" | "italic" | "sup" | "sub" | "code" | "math") | null;
             image?: components["schemas"]["EpubImage"] | null;
+            /** Display */
+            display?: boolean | null;
         };
         /** EpubSection */
         EpubSection: {
@@ -1610,6 +1613,8 @@ export interface components {
             parts: components["schemas"]["EpubPart"][];
             /** Blocks */
             blocks?: components["schemas"]["EpubGroup"][] | null;
+            /** Formulas */
+            formulas?: number | null;
             /** Chunks */
             chunks?: components["schemas"]["HtmlChunk"][] | null;
             /** Indexed Characters */

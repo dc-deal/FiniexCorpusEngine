@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { epubImageUrl } from '@/api/api_client'
+import MathTex from '@/components/reading/MathTex.vue'
 import type { EpubSection } from '@/types/api/epub_types'
 import type { KnowledgeBase } from '@/types/api/source_types'
 
@@ -7,7 +8,9 @@ type Run = NonNullable<EpubSection['blocks']>[number]['lines'][number]['runs'][n
 
 /**
  * A line's runs as the book sets them (83.a): bold, italic, superscript, subscript and code as their own elements, built from
- * text, never from the book's markup (its text is untrusted input); an image where its mark stands, inline in the line.
+ * text, never from the book's markup (its text is untrusted input); an image where its mark stands, inline in the line; a
+ * formula the publisher keeps as MathML (84.a), its LaTeX typeset by KaTeX with `trust` off, in the line or displayed, as a
+ * PDF page's reading sets its formulas.
  */
 defineProps<{
   runs: Run[]
@@ -24,6 +27,7 @@ defineProps<{
     <sup v-else-if="run.style === 'sup'">{{ run.text }}</sup>
     <sub v-else-if="run.style === 'sub'">{{ run.text }}</sub>
     <code v-else-if="run.style === 'code'">{{ run.text }}</code>
+    <MathTex v-else-if="run.style === 'math'" data-part="formula" :latex="run.text ?? ''" :display="run.display ?? false" />
     <template v-else>{{ run.text }}</template>
   </template>
 </template>
