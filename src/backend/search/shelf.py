@@ -13,7 +13,9 @@ repository, since the licensed rows name private works. The diagnostics frontend
 
 import argparse
 import json
+import re
 import sys
+import zipfile
 from collections import Counter, defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
@@ -30,6 +32,49 @@ NO_NUMBERS = 'the legacy text has no PDF page numbers, so its readings cannot be
 BESIDE_LEGACY = 'a stand-in file beside the legacy text of its work, which stands'
 HELD = 'held back by the provenance list (send: false): never sent to a provider'
 NO_ROUTE = 'no legacy text, and no route for this format yet'
+# 5.a (the operator, 5 Dec 2026): a work's extent, words of what the search serves. A word is a run of letters or digits
+# (an apostrophe or hyphen inside keeps it one); a formula's LaTeX, an image's mark and a reading's image markup are no words.
+WORD = re.compile(r"[^\W_][\w'’-]*")
+MATH = re.compile(r'\\\(.*?\\\)|\\\[.*?\\\]|\$\$.*?\$\$', re.S)
+IMAGE_MARK = '⟦image⟧'  # the EPUB route's mark where an image stands (`epub_sections.IMAGE_MARK`)
+MARKDOWN_IMAGE = re.compile(r'!\[[^\]]*\]\([^)]*\)')
+# A printed page's marker in an EPUB (EPUB 3's pagebreak, or an id the export gives each page: page_xix, Page_177)
+PAGE_MARKER = re.compile(r'''(?:epub:type|role)=["'][^"']*pagebreak|\bid=["']page[_-]?[ivxlcdm\d]+["']''', re.I)
+MIN_PAGE_MARKERS = 10  # fewer stand for a few anchors, not for the printed pages
+TAG = re.compile(r'<[a-zA-Z][^>]*>')
+
+
+def words_of(text: str) -> int:
+    return len(WORD.findall(MARKDOWN_IMAGE.sub(' ', MATH.sub(' ', text.replace(IMAGE_MARK, ' ')))))
+
+
+def epub_printed_pages(path: Path) -> int | None:
+    """The printed pages an EPUB marks (a print edition's page breaks, kept in many exports); None where it marks none."""
+    if path.suffix.lower() != '.epub' or not path.exists():
+        return None
+    count = 0
+    with zipfile.ZipFile(path) as book:
+        for name in book.namelist():
+            if name.endswith(('.xhtml', '.html', '.htm')):  # each tag once: one export marks a page both ways
+                count += sum(1 for tag in TAG.findall(book.read(name).decode('utf-8', 'replace')) if PAGE_MARKER.search(tag))
+    return count if count >= MIN_PAGE_MARKERS else None
+
+
+def extent_of(served: list, pages: int | None, file_format: str, path: Path | None) -> dict | None:
+    """A work's extent (5.a): the words of what the search serves; its pages (a PDF's, or the printed pages an EPUB marks)
+    or else its sections; its images where they can be counted, an EPUB's images left as images. A PDF's figures are not
+    counted: a drawn chart is no image in the file, so a count would miss the very figures it should show. None for a work
+    nothing of which is served."""
+    if not served:
+        return None
+    sectioned = file_format in ('epub', 'html', 'htm')
+    printed = epub_printed_pages(path) if path is not None and file_format == 'epub' else None
+    return {'words': sum(words_of(page.text) for page in served),
+            'pages': pages if file_format == 'pdf' else printed,
+            'pages_printed': printed is not None,
+            'sections': len(served) if sectioned else None,
+            'images': sum(page.text.count(IMAGE_MARK) for page in served) if file_format == 'epub' else None,
+            'share': None}
 
 
 def reading_counts(rows: dict[int, dict]) -> dict:
@@ -72,7 +117,8 @@ def unplaced_reasons(rows: dict[int, dict], served: list, quoted: dict[int, str]
 
 def row_of(knowledge_base: str, work: str | None, title: str, source_id: str, file: str | None, file_format: str,
            pages: int | None, planned: int | None, rows: dict[int, dict], served: list, unplaced: dict[str, int],
-           held: str | None = None, not_served: str | None = None, semantic: dict | None = None) -> dict:
+           held: str | None = None, not_served: str | None = None, semantic: dict | None = None,
+           path: Path | None = None) -> dict:
     counts = reading_counts(rows)
     return {'knowledge_base': knowledge_base, 'work': work, 'title': title, 'source_id': source_id, 'file': file,
             'format': file_format, 'pages': pages, 'planned': planned, **counts,
@@ -80,7 +126,8 @@ def row_of(knowledge_base: str, work: str | None, title: str, source_id: str, fi
             'served': served_counts(served), 'unplaced': unplaced, 'held': held, 'not_served': not_served,
             # U1.a (20 Nov): the semantic level of a work's coverage ladder, its chunks in the vector index and the PDF pages
             # they cover; None where its base has no vector index (the private base until #8)
-            'semantic': semantic}
+            'semantic': semantic,
+            'extent': extent_of(served, pages, file_format, path)}
 
 
 def semantic_counts(index_db: Path | None = None) -> dict[str, dict]:
@@ -142,7 +189,8 @@ def free_rows(pages: list, works: dict) -> list[dict]:
             quoted = reading_export.quoted_pages('free', path.name) if own and path.exists() else None
             out.append(row_of('free', key if key in works else None, source['title'], source['id'], path.name, 'pdf',
                               page_count(path), len(own) or None, own, by_work.get(key, []),
-                              unplaced_reasons(own, by_work.get(key, []), quoted, None), semantic=semantic.get(source['id'])))
+                              unplaced_reasons(own, by_work.get(key, []), quoted, None), semantic=semantic.get(source['id']),
+                              path=path))
         else:
             key = source['id']
             out.append(row_of('free', key if key in works else None, source['title'], source['id'], None,
@@ -192,7 +240,7 @@ def licensed_rows(pages: list, works: dict) -> list[dict]:
         used.add(file)
         return row_of('licensed', key, Path(file).stem, Path(file).stem, file, path.suffix.lower().lstrip('.'), page_count(path),
                       planned.get(file) or None, own, served, unplaced_reasons(own, served, quoted, why), held, not_served,
-                      semantic=semantic.get(key) if key else None)
+                      semantic=semantic.get(key) if key else None, path=path)
 
     for key in sorted(works):
         served = by_work.get(key, [])
@@ -277,6 +325,44 @@ def build(public_only: bool = False) -> dict[str, dict]:
                                   'python -m backend.search.shelf; do not edit by hand.',
                          'knowledge_base': name, 'built_at': built, 'export_sha256': export_sha256(name), 'works': rows,
                          'totals': totals(rows)}
+    return with_extents(shelves, series_of(search_server))
+
+
+def series_of(search_server) -> dict[str, dict]:
+    """Each series the catalogs name, by a row's source id (free) or its file's stem (licensed): its id, title and parts."""
+    found: dict[str, dict] = {}
+    for entry in json.loads(search_server.CATALOG.read_text(encoding='utf-8'))['sources']:
+        if entry.get('series'):
+            found[entry['id']] = entry['series']
+    if data_paths.LICENSED_CATALOG.exists():
+        for entry in json.loads(data_paths.LICENSED_CATALOG.read_text(encoding='utf-8'))['sources']:
+            if entry.get('series') and entry.get('file'):
+                found[Path(entry['file']).stem] = entry['series']
+    return found
+
+
+def with_extents(shelves: dict[str, dict], series: dict[str, dict]) -> dict[str, dict]:
+    """Each base's series with their extents summed over their works (5.a: a group's bar as a work's), and every extent's
+    share of the largest one shown, a work's or a series', over every base built, so no bar runs past its end."""
+    for shelf in shelves.values():
+        groups: dict[str, dict] = {}
+        for row in shelf['works']:
+            part = series.get(row['source_id']) or series.get(Path(row['file']).stem if row.get('file') else '')
+            if not part or not row.get('extent'):
+                continue
+            group = groups.setdefault(part['id'], {'title': part.get('title'), 'works': 0, 'words': 0, 'pages': 0,
+                                                   'sections': 0, 'images': 0, 'share': None})
+            group['works'] += 1
+            for field in ('words', 'pages', 'sections', 'images'):
+                group[field] += row['extent'][field] or 0
+        shelf['series'] = groups
+    extents = [row['extent'] for shelf in shelves.values() for row in shelf['works'] if row.get('extent')]
+    extents += [group for shelf in shelves.values() for group in shelf['series'].values()]
+    largest = max((extent['words'] for extent in extents), default=0)
+    for extent in extents:
+        extent['share'] = round(extent['words'] / largest, 4) if largest else None
+    for shelf in shelves.values():
+        shelf['largest_words'] = largest
     return shelves
 
 

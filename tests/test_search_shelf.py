@@ -205,3 +205,38 @@ def test_a_licensed_html_source_is_on_the_shelf_as_its_file(tmp_path, monkeypatc
     assert row['served']['pages'] == 11 and row['planned'] is None and row['read'] == 0
     (bare,) = [row for row in rows if row['file'] == 'bare.html']  # no layout in the catalog: on the shelf, not served
     assert bare['work'] is None and bare['not_served'] == shelf.NO_ROUTE
+
+
+def test_a_works_extent_counts_the_words_served_and_a_series_sums_its_works(tmp_path):
+    """5.a (the operator, 5 Dec): a work's words of what is served (a formula's LaTeX, an image's mark and a reading's
+    image markup are none), its pages or sections, an EPUB's images; a series sums its works; every share is of the largest
+    extent shown, so no bar runs past its end."""
+    from backend.search.page_index import Page
+
+    served = [Page('heron', 's1', 1, "Herons wade, don't they? \\(x_i\\) ⟦image⟧ ![a](b.png) stand-still", 'p'),
+              Page('heron', 's2', 1, 'Two words \\[ y=1 \\]', 'p')]
+    epub = shelf.extent_of(served, None, 'epub', None)
+    assert (epub['words'], epub['sections'], epub['images'], epub['pages']) == (7, 2, 1, None)  # don't, stand-still: one each
+    pdf = shelf.extent_of(served[:1], 12, 'pdf', None)
+    assert (pdf['pages'], pdf['sections'], pdf['images']) == (12, None, None)  # a PDF's figures are not counted
+    assert shelf.extent_of([], 12, 'pdf', None) is None
+    shelves = {'free': {'works': [{'source_id': 'a', 'file': 'a.pdf', 'extent': dict(pdf, words=100)},
+                                  {'source_id': 'b', 'file': 'b.pdf', 'extent': dict(pdf, words=300)},
+                                  {'source_id': 'c', 'file': None, 'extent': None}]}}
+    out = shelf.with_extents(shelves, {'a': {'id': 'herons', 'title': 'Herons'}, 'b': {'id': 'herons', 'title': 'Herons'}})
+    group = out['free']['series']['herons']
+    assert (group['works'], group['words'], group['pages'], group['share']) == (2, 400, 24, 1.0)
+    assert [row['extent']['share'] for row in out['free']['works'][:2]] == [0.25, 0.75] and out['free']['largest_words'] == 400
+
+
+def test_an_epub_counts_its_printed_pages_once_per_marker(tmp_path):
+    import zipfile
+
+    path = tmp_path / 'heron.epub'
+    marks = ''.join(f'<span epub:type="pagebreak" id="Page_{n}" title="{n}"></span><p>Page {n}.</p>' for n in range(1, 13))
+    with zipfile.ZipFile(path, 'w') as book:
+        book.writestr('OEBPS/c1.xhtml', f'<html><body>{marks}<a id="page_xii"></a></body></html>')
+    assert shelf.epub_printed_pages(path) == 13
+    with zipfile.ZipFile(tmp_path / 'few.epub', 'w') as book:
+        book.writestr('OEBPS/c1.xhtml', '<html><body><a id="page_1"></a></body></html>')
+    assert shelf.epub_printed_pages(tmp_path / 'few.epub') is None

@@ -540,6 +540,13 @@ were usable as text. What it found is taken up here:
   the proof's stamp (`drop_proof_furniture`), so no other book loses a line that reads alike: that book lost about one
   line in seven, all of them furniture; every other book reads as before. Its charts' axis labels stay, as lines of
   text: they are the book's content, set badly by the conversion.
+- **A work's extent** (5.a, the operator, 5 Dec: "how large is this work", as a bar against the largest). The shelf now
+  gives each work its `extent`: the words of what the search serves (a formula's LaTeX, an image's mark and a reading's
+  image markup are no words), a PDF's pages or the printed pages an EPUB marks (a print edition's page breaks, kept in many
+  exports; each marker counted once), a sectioned work's sections, an EPUB's images left as images, and its `share` of the
+  largest extent the shelf holds. A series sums its works (`series`, by the catalogs' series ids), and its share is of the
+  same largest, so no bar runs past its end. A PDF's figures are not counted: a drawn chart is no image in the file, and
+  counting placed images took about seven minutes over the archive while missing exactly those charts.
 - **A work's cover** (89.a, 5 Dec; the operator: a thumbnail before each title in the sources list, large under the
   pointer). `search/covers.py` makes a work's cover once into a small JPEG kept with the local working files, keyed by
   the file's name, time and size: an EPUB's cover as its package names it (EPUB 3's `cover-image` property, EPUB 2's
