@@ -533,6 +533,16 @@ p. 767 (a numbered list read "2." before "1.", which the judge had passed), and 
 witness's rule judges 49 of the 60 earlier pages and leaves no bad page unjudged. Documents:
 [docs/experiments/heldout-c-2026-12-01.md](experiments/heldout-c-2026-12-01.md), and 71.a in the second witness's.
 
+**One free work read whole (pilot 7.a, 5 Dec; group `pilot-eu565-2026-12-05`).** Set C's chain read all 83 pages of an
+EU regulation no held-out set drew on (legal text, lists, five table pages, no formula) in 22 minutes of the machine,
+every page judged, and was measured against the work's served API readings, the criterion and a seeded ten-page sample
+written before any result. All 83 readings are valid; the judge calls 11 bad, single words changed or a label misread,
+where the API readings have 1 bad on the 59 pages both sides were judged on. The witness rule sends 44 pages (53 %) to the
+judge and misses no bad page, and every bad page was already among stage 2's 39 suspects: on a born-digital work the
+text layer is the net. Three of the criterion's four counts hold; the fourth, at most the API's bad pages plus three,
+does not. The ten-page sample held one bad page and would have let the work go, while the whole work has 13 %: ten pages
+cannot tell 2 % from 40 %. Document: [docs/experiments/pilot-eu565-2026-12-05.md](experiments/pilot-eu565-2026-12-05.md).
+
 The night's settings are reproducible: the same server settings gave every answer byte for byte again. Any change to
 the server's numerics changes some answers, so it belongs in the parameter set. A loop stop must allow a table's
 honestly repeated rows (that page prints fifteen equal coupons); four repeats is a test, not a setting.
