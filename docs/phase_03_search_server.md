@@ -482,3 +482,10 @@ were usable as text. What it found is taken up here:
   20,000 characters at its paragraphs' edges, for a book with no heading markup at all. Over the private base's EPUBs,
   no section above 20,000 characters is left; that book's median section went from 14,237 characters to 2,322.
   Section labels changed with it (`s13` is now several sections); no verdict hangs on them, since no judge reads an EPUB.
+- **An EPUB section as blocks, for the eye** (83.a, step 1, 5 Dec). A view showed a section as its plain text, line by
+  line. The walker can now give each section its blocks too (`Profile.with_blocks`, `load_epub_sections(...,
+  with_blocks=True)`): one block per line of the section's text, with its kind (paragraph, list item, table row with its
+  cells, quote, code, caption, term, definition) and its text in styled runs (bold, italic, superscript, subscript, code),
+  so a view can set a section as the book does without ever taking the book's markup. The cut is the same, so a section's
+  label means the same text in the search and in the view; over the private base's EPUBs every section lines up block
+  for line. The free HTML sources read as before (blocks are off unless asked for).

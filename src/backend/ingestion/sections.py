@@ -34,6 +34,10 @@ class Section:
     anchor: str | None = None
     pages: list[tuple[int, int, int | str | None]] = field(default_factory=list)
     routes: dict[int, tuple[str, str | None]] = field(default_factory=dict)
+    # HTML and EPUB, where asked for (83.a): one block per line of `text`, in order, each with its kind (paragraph, list item,
+    # table row with its cells, quote, code, caption, term, definition) and its text in styled runs, so a view can show the
+    # section as the book sets it without ever taking its markup
+    blocks: list[dict] | None = None
 
     @property
     def id(self) -> str:

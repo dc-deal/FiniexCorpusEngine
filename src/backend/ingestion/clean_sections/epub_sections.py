@@ -45,6 +45,7 @@ NAMESPACES = {'container': 'urn:oasis:names:tc:opendocument:xmlns:container', 'o
 # The whole body is the content; a chapter's first heading is its title, which the navigation's label stands in for where a
 # document has none.
 PROFILE = html_sections.Profile(content=None, noise=['script', 'style', 'nav'], first_heading_is_title=True)
+PROFILE_WITH_BLOCKS = dataclasses.replace(PROFILE, with_blocks=True)  # the same cut, each section with its blocks (83.a)
 
 
 @dataclass
@@ -144,15 +145,19 @@ def split_long(section: Section, limit: int = MAX_SECTION_CHARS) -> list[Section
     citation can point into."""
     if len(section.text) <= limit:
         return [section]
-    parts, current = [], []
-    for line in section.text.split('\n'):
-        if current and len('\n'.join(current + [line])) > limit:
-            parts.append('\n'.join(current))
+    lines = section.text.split('\n')
+    blocks = section.blocks if section.blocks is not None and len(section.blocks) == len(lines) else None
+    parts, current = [], []  # each part: the indices of its lines
+    for at, line in enumerate(lines):
+        if current and len('\n'.join([lines[i] for i in current] + [line])) > limit:
+            parts.append(current)
             current = []
-        current.append(line)
+        current.append(at)
     if current:
-        parts.append('\n'.join(current))
-    return [dataclasses.replace(section, text=part) for part in parts]
+        parts.append(current)
+    return [dataclasses.replace(section, text='\n'.join(lines[i] for i in part),
+                                blocks=[blocks[i] for i in part] if blocks is not None else None)
+            for part in parts]
 
 
 def marked(html: bytes, document: str) -> tuple[str, list[Image]]:
@@ -179,12 +184,13 @@ def marked(html: bytes, document: str) -> tuple[str, list[Image]]:
     return str(soup), images
 
 
-def load_epub_sections(path: Path, source_id: str) -> list[EpubSection]:
+def load_epub_sections(path: Path, source_id: str, with_blocks: bool = False) -> list[EpubSection]:
     """Every document of the spine cut into sections at its headings, numbered across the book, each with its images.
 
     Args:
         path: The EPUB.
         source_id: The work's key, which the sections carry.
+        with_blocks: Give each section its blocks too (`Section.blocks`, 83.a), for a view; the sections are the same.
 
     Returns:
         The sections in reading order. A section's url is `<file name>/<document>#<anchor>`: where it stands in the EPUB.
@@ -194,7 +200,8 @@ def load_epub_sections(path: Path, source_id: str) -> list[EpubSection]:
         book = read_book(archive)
         for document, label in book.documents:
             html, images = marked(archive.read(document), document)
-            cut = html_sections.parse_sections(html, PROFILE, source_id, f'{path.name}/{document}', label or book.title)
+            cut = html_sections.parse_sections(html, PROFILE_WITH_BLOCKS if with_blocks else PROFILE, source_id,
+                                               f'{path.name}/{document}', label or book.title)
             for section in (part for whole in cut for part in split_long(whole)):
                 count = section.text.count(IMAGE_MARK)
                 section.ordinal = len(out)
