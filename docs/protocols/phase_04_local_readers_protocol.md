@@ -210,3 +210,12 @@ The record of how this phase came about, mistakes included.
   with a prototype's folders and report apart from the active one's. Asked about the order fault of finance p. 445, the
   stored first stage was checked again: its order came from assembly /6, and /7 on already sorts by position, so the
   fault was the assembly's and is mended; what stays open is that no free check looks at the order of blocks.
+- **75.a, 79.a, 81.a and a control run (5 Dec, the operator: "alles deine Empfehlungen"):** the order check was measured
+  before it was built: the first rule flagged 38 served pages, and looking at ten of them showed nearly all to be section
+  headings matched to the running head, so headings and the page's top band were left out before anything entered stage 2;
+  the remaining flags were each looked at, and one of them is a fault the judge had passed. An existing test said a block
+  written elsewhere than the layer is no error; its point (a float may move) was kept and its example changed from two
+  paragraphs to a footnote. The prototype judge's targeted measure was found to have no pages to measure on, so only the
+  control run of the active judge was started, to show how far two of its runs differ. The title rule of the work search
+  was first set at half the title's words, which would have let one word such as "trading" name every two-word title; it
+  was set to more than half before anything was committed.

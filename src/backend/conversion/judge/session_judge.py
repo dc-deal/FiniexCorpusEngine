@@ -72,11 +72,14 @@ def calibration_plan(version: str | None = None) -> dict:
     return json.loads(open_store('free').path('reports', name).read_text(encoding='utf-8'))
 
 
-def calibration_root(version: str | None) -> Path:
-    """The active version's calibration folders as before; a prototype's in a folder of its own, so its instructions never
-    stand beside another version's requests (77.a, 5 Dec 2026)."""
+def calibration_root(version: str | None, again: int = 0) -> Path:
+    """The active version's calibration folders as before; a prototype's, or a set asked once more (`again`, a control run
+    that shows how far two runs of one version differ), in a folder of its own, so its instructions never stand beside
+    another run's requests (77.a, 5 Dec 2026)."""
     root = session_root('free') / CALIBRATION
-    return root if not version or version == page_judge.active_version() else root / version.replace('/', '-')
+    if version and version != page_judge.active_version():
+        root = root / version.replace('/', '-')
+    return root / f'again-{again}' if again else root
 
 
 def chunked(plan: dict, chunks: int) -> dict[str, list[list[dict]]]:
@@ -342,9 +345,11 @@ def calibrate(args) -> list[str]:
     """The folders of a judge version's calibration set (N1.a), on the free mirror: the active version's, or a prototype's
     for its gate (147.a, `--version`)."""
     version = getattr(args, 'version', None) or page_judge.active_version()
-    plan, store, root = calibration_plan(version), open_store('free'), calibration_root(version)
+    again = getattr(args, 'again', 0) or 0
+    plan, store, root = calibration_plan(version), open_store('free'), calibration_root(version, again)
     write_instructions(root, version)
-    made = [str(folder) for entry in plan['entries'] if (folder := write_folder(root, entry, store, calibration=True)) is not None]
+    made = [str(folder) for entry in plan['entries']
+            if (folder := write_folder(root, entry, store, calibration=True, again=again)) is not None]
     prompts = agent_prompts(root, [Path(folder) for folder in made], store, 'calibration')
     print(f"calibration: {len(made)} folders of {len(plan['entries'])} in {root}; "
           f"{len(prompts)} agent prompts ({AGENT_VERSION}): {', '.join(path.name for path in prompts)}")
@@ -405,10 +410,11 @@ def score(args) -> dict:
 
     version = getattr(args, 'version', None) or page_judge.active_version()
     plan, store = calibration_plan(version), open_store('free')
-    records = {entry['reading_key']: store.reading(session_key(entry)) for entry in plan['entries']}
+    again = getattr(args, 'again', 0) or 0
+    records = {entry['reading_key']: store.reading(session_key(entry, again)) for entry in plan['entries']}
     measures = mini_pilot.judge_measures(plan, {key: record for key, record in records.items() if record is not None})
     report = {**measures, 'gate': calibration_gate(measures, len(plan['entries'])), 'mode': MODE, 'judge_version': version}
-    suffix = '' if version == page_judge.active_version() else '_' + version.replace('/', '-')
+    suffix = ('' if version == page_judge.active_version() else '_' + version.replace('/', '-')) + (f'_again{again}' if again else '')
     path = store.write_report(f"judge_score_session_{plan['model']}{suffix}.json", report)
     gate = report['gate']
     print(f"session judge: {gate['answered']} of {gate['entries']} answered; caught {gate['caught']} of {gate['planted']} planted, "
@@ -457,10 +463,12 @@ def build_parser() -> argparse.ArgumentParser:
     prepared.add_argument('--per-agent', type=int, default=PER_AGENT, help='folders per agent prompt (judge-agent/1)')
     calibrating = commands.add_parser('calibrate', help="a judge version's calibration set, as folders (the active one by default)")
     calibrating.add_argument('--version', help='a prototype for its gate, as judge/5 (147.a); its set made by mini_pilot judge-replan')
+    calibrating.add_argument('--again', type=int, default=0, help='ask the set once more (1, 2, ...): a control run of the same version')
     stored = commands.add_parser('store', help='store the answered folders')
     stored.add_argument('--knowledge-base', choices=('free', 'licensed'), required=True)
     scoring = commands.add_parser('score', help="the calibration's measures and gate")
     scoring.add_argument('--version', help='the version calibrated, the active one by default')
+    scoring.add_argument('--again', type=int, default=0, help='the control run to score, as calibrate --again made it')
     gated = commands.add_parser('gate', help="each work's bad share so far")
     gated.add_argument('--cells', required=True)
     for name, said in (('again', "one work's requests the API judge answered, asked of the session once more"),
