@@ -27,9 +27,11 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from backend.chat import app_config
+from backend.configuration import data_paths
+from backend.ingestion import index_rebuild
 from backend.diagnostics import (calls, code_works, coverage_ladder, epub_works, error_classes, html_works, lab_groups, librarian,
                                  local_only, overview, page_integrity, page_chunks, page_ladder, prompts, readings, runs,
-                                 search_hits, shelf_rows, sources, stamps, verdicts, work_editions)
+                                 search_hits, shelf_rows, sources, stamps, verdicts, work_covers, work_editions)
 
 DIST = sources.ROOT / 'src' / 'frontend' / 'diagnostics' / 'dist'
 # the licensed catalog's fields the sources view shows beside a work's title (N1.a)
@@ -41,6 +43,16 @@ CATALOG_FIELDS = {'authors', 'publisher', 'year', 'edition', 'format', 'shelf', 
 # the verdict routes' own Host and Origin checks stay as a second wall (`local_only`). An IPv6 address keeps its brackets, as the
 # middleware parses it.
 TRUSTED_HOSTS = ['127.0.0.1', 'localhost', '[::1]']
+
+
+class IndexRebuild(BaseModel):
+    """The private index while a run rebuilds it (the operator's 1.a, 5 Dec): since when, the works the run writes and how
+    many, in words. Its database is swapped in whole at the end, so a read never sees it half written; its vector store is
+    written in place, so chunks and search results may change until the run is done."""
+
+    since: str  # ISO 8601, as the core's marker holds it; the view says it as a person reads a time
+    works: list[str]
+    works_said: str
 
 
 class AppInfo(BaseModel):
@@ -159,6 +171,17 @@ def create_app(public_only: bool = False, warm_search: bool = False, librarian_c
         ui = app_config.load().get('ui') or {}
         return AppInfo(title=ui.get('title') or 'Diagnostics', subtitle=ui.get('subtitle'))
 
+    @app.get('/api/index-rebuild')
+    def index_rebuilding() -> IndexRebuild | None:
+        """Whether the private index is being rebuilt, for the banner every view shows while it is (1.a); None when no run
+        writes it, a marker older than the core's 12 h counting as a run that died, and always under --public-only, which serves
+        no private index."""
+        found = index_rebuild.rebuilding(data_paths.LICENSED_INDEX) if 'licensed' in bases else None
+        if not found:
+            return None
+        works = [str(work) for work in found.get('works') or []]
+        return IndexRebuild(since=str(found['since']), works=works, works_said=readings.counted_as(len(works), 'work'))
+
     @app.get('/api/works')
     def list_works() -> list[sources.Work]:
         """Every work of every knowledge base served: the free catalog in its order, then the licensed works as their
@@ -202,10 +225,21 @@ def create_app(public_only: bool = False, warm_search: bool = False, librarian_c
         listed = with_stand_ins(listed, shelves)  # each work once, its stand-in file folded into it
         listed = with_editions(listed, shelves)  # and once over its editions, each kept one folded into the served one
         listed = with_code(listed, code, shelves)  # and its companion code folded into it (#12)
-        return [work.model_copy(update={'ladder': coverage_ladder.work_ladder(
-            coverage_ladder.row_for(shelves[work.knowledge_base], work.id, work.epub_key),
-            work.readings.states if work.readings else None, (shelves[work.knowledge_base] or {}).get('built_at'))})
-            for work in listed]
+        return [finished(work, shelves) for work in listed]
+
+    def finished(work: sources.Work, shelves: dict[str, dict | None]) -> sources.Work:
+        """A work's row as the list shows it: how far it is refined (U1.a), its extent and its series' (5.a, 6.a), its
+        edition in the Year cell's words and the card's, and whether a cover can be made for it (89.a)."""
+        shelf = shelves[work.knowledge_base] or {}
+        row = coverage_ladder.row_for(shelf, work.id, work.epub_key)
+        short, said = sources.edition_words(work.edition)
+        series = work.series.model_copy(update={'extent': sources.extent_of((shelf.get('series') or {}).get(work.series.id))}) \
+            if work.series else None
+        return work.model_copy(update={
+            'ladder': coverage_ladder.work_ladder(row, work.readings.states if work.readings else None, shelf.get('built_at')),
+            'extent': sources.extent_of(row.get('extent') if row else None), 'series': series,
+            'edition_short': short, 'edition_said': said,
+            'cover': work_covers.file_of(bases[work.knowledge_base], work.knowledge_base, work.epub_key or work.id) is not None or None})
 
     def with_code(listed: list[sources.Work], code: dict[str, list[readings.CatalogEntry]],
                   shelves: dict[str, dict | None]) -> list[sources.Work]:
@@ -468,6 +502,17 @@ def create_app(public_only: bool = False, warm_search: bool = False, librarian_c
             raise HTTPException(404, f'no image {href!r} in {source_id!r}')
         data, media_type = found
         return Response(content=data, media_type=media_type)
+
+    @app.get('/api/{knowledge_base}/works/{work_id}/cover', response_class=Response, responses={200: {'content': {'image/jpeg': {}}}})
+    def work_cover(knowledge_base: readings.KnowledgeBase, work_id: str) -> Response:
+        """A work's cover, small (89.a): made once per version of its file by the core and kept on this machine. A work
+        without one (a web page, a file that holds no picture) answers 204, no content, which the view's image takes for none
+        and draws its placeholder, with no error in the browser's console; every licensed work under --public-only 404, as
+        its text."""
+        found = work_covers.cover_of(store_of(knowledge_base), knowledge_base, work_id)
+        if found is None:
+            return Response(status_code=204)
+        return Response(content=found.read_bytes(), media_type='image/jpeg')
 
     def code_service(knowledge_base: str) -> Any:
         """The search service a code work is read from (#12), the librarian's own pages; 404 before anything is read or built

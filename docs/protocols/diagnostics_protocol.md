@@ -1321,3 +1321,25 @@ The record of how the diagnostics frontend came about, mistakes included.
     - The loader-4 fields had moved the anchor an edit script looked for; the script stopped before writing anything.
     - A unit test held the whole view to "no `title`", but the shared `PagerLinks` still sets one. That component is not
       touched here, so the test holds the book's blocks to it instead.
+- **89.a, 5.a/6.a, the two cells and 1.a** (5 Dec), on line 1's 91c0fe4, b7641e9 and 44b7b30.
+  - API:
+    - `work_covers.file_of` and `cover_of`, and the route `/api/{base}/works/{id}/cover`.
+    - `Extent` in `readings`; `Series.extent`; `sources.extent_of` and `edition_words`.
+    - `Work.extent`, `edition_short`, `edition_said` and `cover`, set in `finished()`.
+    - `IndexRebuild` and `/api/index-rebuild`.
+  - View:
+    - `WorkCover.vue`, and the work cell's `.work-line`.
+    - The hairline as a background with `--share`; the extent in the card; the sort; the series heading's hairline and card.
+    - `kb-cell`, `kb-head` and `year-cell`; the columns now 14ch and 15ch.
+    - `IndexRebuildBanner.vue` over the header's row, which is now `position: relative`; the icon `index-rebuilding`.
+  - What went wrong:
+    - An e2e test built an invented licensed book from a free row and so took over its `cover: true`. The public-only server
+      answered 404 for it, which the console reported; the invented row says `cover: null` now.
+    - Two first measures were wrong:
+      - Rows of one line differed by up to 1.7 px: the coverage's meters stand 0.72 px taller than a title and its id, and
+        a row's rule rounds. The check holds rows within 2 px; the knowledge base's and the year's lines it holds exactly.
+      - An empty year counted as no line.
+    - On the preview, an EPUB that holds no picture answered 404 and logged a console error. The route answers 204 now.
+    - A failing run on purpose cleared test-results/, so the covers' screenshot had to be taken again.
+    - The core sums a series' images over parts that count none (PDFs), so a series of PDFs says "0 images". Reported to
+      line 1.

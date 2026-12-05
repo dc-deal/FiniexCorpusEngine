@@ -24,6 +24,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/index-rebuild": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Index Rebuilding
+         * @description Whether the private index is being rebuilt, for the banner every view shows while it is (1.a); None when no run
+         *     writes it, a marker older than the core's 12 h counting as a run that died, and always under --public-only, which serves
+         *     no private index.
+         */
+        get: operations["index_rebuilding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/works": {
         parameters: {
             query?: never;
@@ -161,6 +183,29 @@ export interface paths {
          *     sections name.
          */
         get: operations["epub_image"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/{knowledge_base}/works/{work_id}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Work Cover
+         * @description A work's cover, small (89.a): made once per version of its file by the core and kept on this machine. A work
+         *     without one (a web page, a file that holds no picture) answers 204, no content, which the view's image takes for none
+         *     and draws its placeholder, with no error in the browser's console; every licensed work under --public-only 404, as
+         *     its text.
+         */
+        get: operations["work_cover"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1770,6 +1815,28 @@ export interface components {
             waiting: components["schemas"]["WaitingVerdict"][];
         };
         /**
+         * Extent
+         * @description A work's or a series' extent (the operator's 5.a and 6.a, 5 Dec), as the shelf counts it: the words of what the
+         *     search serves; its pages, a PDF's or the printed pages an EPUB marks; its sections; its images left as images (None for a
+         *     PDF, whose figures are not counted); its share of the largest extent shown, 0 to 1; and the numbers in words for a card.
+         */
+        Extent: {
+            /** Words */
+            words?: number | null;
+            /** Pages */
+            pages?: number | null;
+            /** Pages Printed */
+            pages_printed?: boolean | null;
+            /** Sections */
+            sections?: number | null;
+            /** Images */
+            images?: number | null;
+            /** Share */
+            share?: number | null;
+            /** Said */
+            said?: string | null;
+        };
+        /**
          * Figure
          * @description A headline figure: its sum over the knowledge bases it was counted in, and each base's part, the detail.
          */
@@ -2373,6 +2440,20 @@ export interface components {
              * @default []
              */
             rows: components["schemas"]["HtmlSectionRow"][];
+        };
+        /**
+         * IndexRebuild
+         * @description The private index while a run rebuilds it (the operator's 1.a, 5 Dec): since when, the works the run writes and how
+         *     many, in words. Its database is swapped in whole at the end, so a read never sees it half written; its vector store is
+         *     written in place, so chunks and search results may change until the run is done.
+         */
+        IndexRebuild: {
+            /** Since */
+            since: string;
+            /** Works */
+            works: string[];
+            /** Works Said */
+            works_said: string;
         };
         /** IssueList */
         IssueList: {
@@ -3858,7 +3939,8 @@ export interface components {
         /**
          * Series
          * @description A part of a series the licensed catalog names (Y1.a, 19 Nov): one author's lecture decks, say, as parts 1 to 11.
-         *     An earlier version of a part carries its own words in `version`.
+         *     An earlier version of a part carries its own words in `version`; every part carries its series' extent (6.a), summed by
+         *     the shelf over its parts, which the list's heading of the series shows.
          */
         Series: {
             /** Id */
@@ -3871,6 +3953,7 @@ export interface components {
             of: number;
             /** Version */
             version?: string | null;
+            extent?: components["schemas"]["Extent"] | null;
         };
         /** Served */
         Served: {
@@ -4481,6 +4564,13 @@ export interface components {
             code?: components["schemas"]["CodePart"] | null;
             /** Language */
             language?: string | null;
+            extent?: components["schemas"]["Extent"] | null;
+            /** Edition Short */
+            edition_short?: string | null;
+            /** Edition Said */
+            edition_said?: string | null;
+            /** Cover */
+            cover?: boolean | null;
         };
         /** WorkPages */
         WorkPages: {
@@ -4614,6 +4704,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppInfo"];
+                };
+            };
+        };
+    };
+    index_rebuilding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndexRebuild"] | null;
                 };
             };
         };
@@ -4824,6 +4934,38 @@ export interface operations {
                     "image/png": unknown;
                     "image/jpeg": unknown;
                     "image/gif": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    work_cover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                knowledge_base: "free" | "licensed";
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
                 };
             };
             /** @description Validation Error */

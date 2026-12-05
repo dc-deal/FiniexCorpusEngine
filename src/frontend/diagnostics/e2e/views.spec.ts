@@ -544,7 +544,8 @@ test('a book\'s companion code stands under its book in Sources, its folders wit
   await page.route('**/api/works', async route => {
     const response = await route.fetch()
     const works = await response.json() as { id: string, knowledge_base: string, series: unknown }[]
-    const book = { ...works.find(work => !work.series)!, knowledge_base: 'licensed', id: 'an_invented_book', title: 'An Invented Book',
+    // no cover: a licensed one is never served by an app started with --public-only (89.a)
+    const book = { ...works.find(work => !work.series)!, knowledge_base: 'licensed', id: 'an_invented_book', title: 'An Invented Book', cover: null,
       code: { key: CODE_KEY, title: 'An Invented Code', code_language: 'EasyLanguage', files: 3, said: 'companion code: EasyLanguage, 3 files' } }
     await route.fulfill({ response, json: [...works, book] })
   })
@@ -4169,6 +4170,170 @@ test('the sources table fits its width from a phone to 2,000 px, giving up colum
   await page.screenshot({ path: `${SHOTS}/sources_fit.png` })
   await page.setViewportSize({ width: 390, height: 900 })
   await page.screenshot({ path: `${SHOTS}/sources_fit_phone.png` })
+})
+
+// How many lines a cell's content takes: its text's boxes grouped by their top, a glyph a pixel or two off its line's text
+// counted with it
+function linesOf(cell: Element): number {
+  const range = document.createRange()
+  range.selectNodeContents(cell)
+  const tops = [...range.getClientRects()].filter(rect => rect.width && rect.height).map(rect => rect.top).sort((a, b) => a - b)
+  return tops.length ? 1 + tops.slice(1).filter((top, at) => top - tops[at]! > 6).length : 0
+}
+
+// The operator, 5 Dec, on the sources list ("mal so – mal so"; "hier total viel, woanders total schlank"): the knowledge base,
+// its language and the year each on one line in every row, an edition short in the year's cell and cut with an ellipsis where
+// it is long, whole in the row's card; so every row of a one-line title stands as high as the next. Two invented licensed rows
+// join the free ones: one with a long edition, one with an ordinal
+test('every row of a one-line title stands as high as the next, its knowledge base and its year on one line (5 Dec)', async ({ page }) => {
+  const LONG = 'version of Oct 22, 2026 onwards'
+  const invented = (id: string, extra: object) => ({ knowledge_base: 'licensed', id, title: `An Invented ${id}`, authors: 'A. Author',
+    year: 2026, format: 'pdf', shelf: 'trading_finance', language: 'en', structure: 'not read page by page', not_read: 'not read page by page',
+    readings: null, cover: null, ...extra })
+  await page.route('**/api/works', async route => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: [...await response.json() as object[],
+      invented('rule', { edition: LONG, edition_short: LONG, edition_said: LONG }),
+      invented('book', { year: 2001, edition: '3rd', edition_short: '3rd ed.', edition_said: '3rd edition' })] })
+  })
+  await page.goto('/#/sources')
+  await settled(page)
+  await page.addScriptTag({ content: linesOf.toString() })
+  // the rows whose work stands on its title and its id alone, their cells' lines and their heights
+  const shape = () => page.locator('table.works').evaluate(table => {
+    const plain = [...table.querySelectorAll('tbody tr[data-work]')].filter(row =>
+      [...row.querySelector('.work-card')!.children].every(part => part.matches('.work-title, .work-id, .hover-card')))
+    return {
+      head: linesOf(table.querySelector('th.kb-head')!),
+      kb: [...new Set(plain.map(row => linesOf(row.querySelector('.kb-cell')!)))],
+      // an empty year is no line at all
+      year: [...new Set(plain.map(row => linesOf(row.querySelector('.year-cell')!)))].filter(lines => lines > 0),
+      // one height within two pixels: the coverage's meters stand 0.72 px taller than a title and its id, a row's rule a
+      // pixel more or less (measured 5 Dec); five lines against one, as the edition stood, is what this holds out
+      even: (heights => Math.max(...heights) - Math.min(...heights) <= 2)(plain.map(row =>
+        row.getBoundingClientRect().height - parseFloat(getComputedStyle(row.firstElementChild!).borderTopWidth))),
+      bases: [...new Set(plain.map(row => row.getAttribute('data-kb')))].sort(),
+    }
+  })
+  for (const width of [1600, 2000]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.mouse.move(0, 0)
+    expect(await shape(), `at ${width} px`).toEqual({ head: 1, kb: [1], year: [1], even: true, bases: ['free', 'licensed'] })
+  }
+  // the long edition cut in its cell, whole in the row's card; an ordinal short, "3rd ed."
+  const rule = page.locator('tr[data-work="rule"]')
+  expect(await rule.locator('.year-cell').evaluate(cell => cell.scrollWidth > cell.clientWidth)).toBe(true)
+  await expect(page.locator('tr[data-work="book"] .year-cell')).toHaveText('2001 · 3rd ed.')
+  await rule.locator('.work-title').hover()
+  await expect(rule.locator('[data-part="hover-card"] [data-row="edition"] .card-value')).toHaveText(LONG)
+  await page.mouse.move(0, 0)
+  // and the check sees a cell that wraps where it does, and the row it makes taller: the year's let free to break
+  await page.addStyleTag({ content: '.works td.year-cell { white-space: normal !important; }' })
+  expect(await shape()).toMatchObject({ even: false })
+  expect((await shape()).year).not.toEqual([1])
+})
+
+// 89.a and 6.a (the operator, 5 Dec): each row starts with its work's cover, a box of one size from the first frame, so a cover
+// arriving moves nothing, large under the pointer; under each title a hairline as long as its share of the largest work shown.
+// The free covers are pictures of free works, so this check's screenshot holds nothing of the private collection
+test('each work starts with its cover, which moves nothing as it arrives, and a hairline of its extent (89.a, 6.a)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1600, height: 900 })
+  // the covers held back a moment, so the table is measured before them and again after
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/api/*/works/*/cover', async route => {
+    await held
+    await route.continue()
+  })
+  await page.goto('/#/sources')
+  await settled(page)
+  const rows = () => page.locator('table.works tbody').evaluate(body => [...body.querySelectorAll('tr')]
+    .map(row => [...row.children].map(cell => { const box = cell.getBoundingClientRect(); return `${box.x.toFixed(1)},${box.y.toFixed(1)},${box.width.toFixed(1)},${box.height.toFixed(1)}` }).join(' ')))
+  const before = await rows()
+  release()
+  const thumbs = page.locator('[data-part="cover"]')
+  const shownThumbs = await thumbs.evaluateAll(all => all.filter(image => image.getBoundingClientRect().top < innerHeight).length)
+  expect(shownThumbs).toBeGreaterThan(3)
+  await expect.poll(() => thumbs.evaluateAll(all => all.filter(image => image.getBoundingClientRect().top < innerHeight)
+    .every(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true)
+  expect(await rows(), 'a cover moved the table as it arrived').toEqual(before)
+  // a cover and a framed placeholder in one box, as tall as the title and the id beneath it
+  const boxes = await page.locator('table.works').evaluate(table => [...table.querySelectorAll('[data-part="cover"], [data-part="cover-placeholder"]')]
+    .map(box => `${Math.round(box.getBoundingClientRect().width)}x${Math.round(box.getBoundingClientRect().height)}`))
+  expect(new Set(boxes).size).toBe(1)
+  // large under the pointer, in a card wholly in the window
+  await thumbs.first().hover()
+  const large = page.locator('[data-part="hover-card"] [data-part="cover-large"]')
+  await expect.poll(() => large.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(300)
+  await expect(page.locator('[data-part="hover-card"]')).toBeInViewport({ ratio: 1 })
+  await page.screenshot({ path: `${SHOTS}/sources_covers.png` })
+  await page.mouse.move(0, 0)
+  // each hairline as long as the API's share, in the quiet role, never a status colour
+  const works = await (await request.get('/api/works')).json() as { id: string, extent: { share: number } | null }[]
+  const drawn = await page.locator('table.works tbody tr[data-work] .work-cell.measured .work-title').evaluateAll(titles => titles.map(title => ({
+    id: title.closest('tr')!.getAttribute('data-work'), size: getComputedStyle(title).backgroundSize, colour: getComputedStyle(title).backgroundImage })))
+  expect(drawn.length).toBeGreaterThan(3)
+  for (const line of drawn) {
+    const share = works.find(work => work.id === line.id)!.extent!.share
+    expect(parseFloat(line.size), line.id!).toBeCloseTo(share * 100, 1)
+    expect(line.size).toMatch(/ 2px$/)
+  }
+  const quiet = await page.evaluate(() => {
+    const probe = document.createElement('span')
+    probe.style.color = 'var(--color-text-secondary)'
+    document.body.append(probe)
+    const colour = getComputedStyle(probe).color
+    probe.remove()
+    return colour
+  })
+  expect(drawn.every(line => line.colour.includes(quiet))).toBe(true)
+})
+
+// 1.a (the operator, 5 Dec: "a clear message, in colour, that does not shift the design"): while the private index is
+// rebuilt, a banner over the header's free middle, its glyph, its words and the warning role; no box of the header or the
+// view moves as it comes or goes, and it leaves by itself when the run ends. The state is invented, the clock run ahead
+test('a banner says the private index is being rebuilt, in the warning role, and moves nothing as it comes and goes (1.a)', async ({ page }) => {
+  let state: object | null = null
+  await page.route('**/api/index-rebuild', route => route.fulfill({ json: state }))
+  await page.clock.install()
+  await page.goto('/#/sources')
+  await settled(page)
+  // every box of the header and the view but the banner's own, from the window's corner
+  const boxes = () => page.evaluate(() => [...document.querySelectorAll('header *, main *')].filter(element => !element.closest('.rebuild-banner'))
+    .map(element => { const box = element.getBoundingClientRect(); return [box.x, box.y, box.width, box.height].map(value => value.toFixed(1)).join(',') }))
+  const without = await boxes()
+  const banner = page.locator('[data-part="index-rebuild"]')
+  await expect(banner).toHaveCount(0)
+  state = { since: new Date(Date.now() - 5 * 60_000).toISOString(), works: ['an-invented-work', 'another-invented-work'], works_said: '2 works' }
+  await page.clock.fastForward(30_000)
+  await expect(banner).toBeVisible()
+  await expect(banner).toHaveText(/^private index being rebuilt · since .+ · 2 works$/)
+  // the warning role, on the strip's words and its edge, a glyph beside them; inside the header's own height
+  const drawn = await banner.evaluate(strip => {
+    const probe = document.createElement('span')
+    probe.style.color = 'var(--color-warning)'
+    document.body.append(probe)
+    const warning = getComputedStyle(probe).color
+    probe.remove()
+    const header = document.querySelector('header')!.getBoundingClientRect()
+    const box = strip.getBoundingClientRect()
+    return { colour: getComputedStyle(strip).color === warning, edge: getComputedStyle(strip).borderTopColor === warning,
+      glyph: Boolean(strip.querySelector('svg')), inHeader: box.top >= header.top && box.bottom <= header.bottom }
+  })
+  expect(drawn).toEqual({ colour: true, edge: true, glyph: true, inHeader: true })
+  expect(await boxes(), 'a box moved as the banner came').toEqual(without)
+  await page.locator('header').screenshot({ path: `${SHOTS}/index_rebuild.png` })
+  // the run ends: the next ask finds none, the banner leaves by itself, and nothing moved
+  state = null
+  await page.clock.fastForward(30_000)
+  await expect(banner).toHaveCount(0)
+  expect(await boxes()).toEqual(without)
+  // and the check sees a banner that takes room where it does: set back into the header's row
+  await page.addStyleTag({ content: '.rebuild-banner.hover-card-host { position: static !important; transform: none !important; }' })
+  state = { since: new Date().toISOString(), works: ['an-invented-work'], works_said: '1 work' }
+  await page.clock.fastForward(30_000)
+  await expect(banner).toBeVisible()
+  expect(await boxes()).not.toEqual(without)
 })
 
 // Y1.a (the operator, 19 Nov): the sources list narrowed by the facet bar, a series' parts under one heading, and a reload

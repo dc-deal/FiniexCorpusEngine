@@ -14,6 +14,7 @@ import CoverageLadder from '@/components/CoverageLadder.vue'
 import KnowledgeBaseMark from '@/components/KnowledgeBaseMark.vue'
 import LanguageMark from '@/components/LanguageMark.vue'
 import LadderLegend from '@/components/LadderLegend.vue'
+import WorkCover from '@/components/WorkCover.vue'
 import { applyFacets, sortRows } from '@/components/base/facet_filter'
 import { groupRows, keepOpenGroups, openGroups } from '@/row_groups'
 import { useSourceStore } from '@/stores/source_store'
@@ -37,6 +38,11 @@ import { sayDate } from '@/human_time'
  * over title, authors and id, sorted by title, author or year. The parts of one series stand together under a heading,
  * closed, where the first of them would stand in the sort, in their parts' order. A reload (F5) brings back the bar and
  * where the reader stood.
+ *
+ * Each row starts with its work's cover (the operator's 89.a, 5 Dec), large under the pointer; under its title a hairline as
+ * long as its share of the largest work shown, its numbers in the row's card (5.a, 6.a), a series' heading measured as a
+ * work is; a sort by extent beside the others. The knowledge base and the year stand on one line in every row (the operator:
+ * "mal so, mal so"), an edition short in the year's cell and whole in the card.
  */
 const store = useSourceStore()
 // Work and Authors share what the fixed columns leave, each on one line, the whole text in the row's card. A fixed column is
@@ -48,7 +54,9 @@ const store = useSourceStore()
 // meters' card, the sorts by blocked and by issue kept. Ranked so every width keeps the work's column at 8 rem at least
 // (B2): the work and its coverage stay; then the knowledge base and the authors; the year, the format and the topic last
 const fixed = (width: string, rank?: 2 | 3 | 4 | 5) => ({ width: `calc(${width} + var(--space-md))`, rank })
-const COLUMNS = [{}, fixed('11ch', 3), fixed('7rem'), { rank: 3 as const }, fixed('12ch', 5), fixed('5ch', 5), fixed('16ch', 5)]
+// The knowledge base's column holds its glyph, its word and the language on one line, "🔒 licensed en", and its heading on
+// one (5 Dec); the year's holds a year and a short edition, "2001 · 12th ed.", a longer edition cut with an ellipsis
+const COLUMNS = [{}, fixed('14ch', 3), fixed('7rem'), { rank: 3 as const }, fixed('15ch', 5), fixed('5ch', 5), fixed('16ch', 5)]
 // a series' heading stands in the work's column and leaves an empty cell in each other, each with its column's rank: a
 // cell spanning all seven made a narrow table, which keeps two, add five columns of its own and squeeze the work's to a
 // letter (measured at 390 px, 19 Nov)
@@ -66,9 +74,11 @@ function cardRows(work: Work): CardRow[] {
     { label: 'authors', value: work.authors },
     { label: 'publisher', value: work.publisher },
     { label: 'year', value: work.year ? String(work.year) : null },
-    { label: 'edition', value: work.edition ? `${work.edition} edition` : null },
+    { label: 'edition', value: work.edition_said },
     { label: 'licence', value: work.licence },
     { label: 'format', value: work.format },
+    // how large it is (6.a), in the API's words: "512 pages · 176,900 words · 220 images"
+    { label: 'extent', value: work.extent?.said },
     { label: 'topic', value: work.shelf },
     { label: 'series', value: series },
     { label: 'notes', value: work.notes },
@@ -83,6 +93,9 @@ function cardRows(work: Work): CardRow[] {
       : []),
   ]
 }
+
+/** A work's or a series' extent as its hairline is drawn (6.a): its share of the largest shown, the API's, as a length. */
+const measured = (extent: Extent | null | undefined) => (extent ? { '--share': String(extent.share ?? 0) } : undefined)
 
 /** A work's kept editions, which its row names after the one it serves. */
 const keptOf = (work: Work) => work.editions?.editions.filter(edition => !edition.served) ?? []
@@ -124,6 +137,12 @@ const SORTS: SortDefinition<Work>[] = [
     label: 'year, newest first',
     compare: (a, b) => lastWithout(a.year, b.year) || (b.year ?? 0) - (a.year ?? 0) || byTitle(a, b),
   },
+  // by its extent, largest first (6.a), a work the shelf has none for last
+  {
+    id: 'extent',
+    label: 'extent, largest first',
+    compare: (a, b) => lastWithout(a.extent, b.extent) || (b.extent?.share ?? 0) - (a.extent?.share ?? 0) || byTitle(a, b),
+  },
   // by a state's pages, most first, a work without pages read last (B3.a, kept with U1.a's Coverage column)
   ...['blocked', 'issue'].map(state => ({
     id: state,
@@ -147,7 +166,9 @@ const byPart = (a: Work, b: Work): number => (a.series?.part ?? 0) - (b.series?.
 const groupOf = (work: Work): string => (work.series ? `series:${work.series.id}` : `work:${work.knowledge_base}/${work.id}`)
 
 /** One line of the table: a series' heading, or a work, stepped in where it stands under one. */
-type Line = { kind: 'head', key: string, title: string, works: number, open: boolean } | { kind: 'work', work: Work, under: boolean }
+type Extent = NonNullable<Work['extent']>
+type Line = { kind: 'head', key: string, title: string, works: number, open: boolean, extent: Extent | null }
+  | { kind: 'work', work: Work, under: boolean }
 
 const opened = ref(new Set(openGroups('sources')))
 
@@ -156,7 +177,8 @@ const lines = computed<Line[]>(() => groupRows(shown.value, groupOf, byPart).fla
   const first = group.rows[0]!
   if (group.rows.length === 1 || !first.series) return group.rows.map(work => ({ kind: 'work', work, under: false }))
   const open = opened.value.has(group.key)
-  const head: Line = { kind: 'head', key: group.key, title: first.series.title, works: group.rows.length, open }
+  const head: Line = { kind: 'head', key: group.key, title: first.series.title, works: group.rows.length, open,
+    extent: first.series.extent ?? null }
   return [head, ...(open ? group.rows.map((work): Line => ({ kind: 'work', work, under: true })) : [])]
 }))
 
@@ -218,7 +240,7 @@ onMounted(() => {
       <template #head>
         <tr>
           <th>Work</th>
-          <th data-rank="3">Knowledge base</th>
+          <th class="kb-head" data-rank="3">Knowledge base</th>
           <!-- how far the work is refined (U1.a): five meters, what they mean a hint on demand -->
           <th class="coverage-head">Coverage <HintToggle id="ladder" v-model:open="legendOpen" /></th>
           <th data-rank="3">Authors</th>
@@ -233,80 +255,88 @@ onMounted(() => {
           <!-- a series' heading: its title and how many of its parts the bar leaves, closed until opened -->
           <tr v-if="line.kind === 'head'" class="series-head" :data-series="line.key">
             <td>
-              <div class="series-line">
+              <!-- its hairline under its title, as a work's (6.a); its numbers in the card of its count -->
+              <div class="series-line" :class="{ measured: line.extent }" :style="measured(line.extent)">
                 <AppButton variant="quiet" class="series-toggle" :aria-expanded="line.open" @click="toggleGroup(line.key)">
                   <span class="series-glyph" aria-hidden="true">{{ line.open ? '▾' : '▸' }}</span>
                   <span class="series-title">{{ line.title }}</span>
                 </AppButton>
-                <span class="series-count">{{ line.works }} works</span>
+                <HoverCard v-if="line.extent?.said" class="series-count-host" :title="line.title" :rows="[{ label: 'extent', value: line.extent.said }]">
+                  <span class="series-count">{{ line.works }} works</span>
+                </HoverCard>
+                <span v-else class="series-count">{{ line.works }} works</span>
               </div>
             </td>
             <td v-for="(rank, at) in AFTER_WORK" :key="at" :data-rank="rank" />
           </tr>
           <tr v-else :class="{ 'in-series': line.under }" :data-work="line.work.id" :data-kb="line.work.knowledge_base">
-            <td class="work-cell">
-              <!-- the whole record under the pointer and on the keyboard's focus: the title, id and notes shortened to a line
-                   each here, the publisher and licence that stand nowhere else (B2, tip 3) -->
-              <HoverCard class="work-card" :title="line.work.title" :rows="cardRows(line.work)">
-                <RouterLink
-                  v-if="line.work.page_list"
-                  class="work-title"
-                  :to="{ name: 'work', params: { kb: line.work.knowledge_base, work: line.work.id } }"
-                >
-                  {{ line.work.title }}
-                </RouterLink>
-                <RouterLink
-                  v-else-if="line.work.epub_key"
-                  class="work-title"
-                  :to="{ name: 'epub-work', params: { kb: line.work.knowledge_base, work: line.work.epub_key } }"
-                >
-                  {{ line.work.title }}
-                </RouterLink>
-                <RouterLink
-                  v-else-if="line.work.format === 'html'"
-                  class="work-title"
-                  :to="{ name: 'html-work', params: { kb: line.work.knowledge_base, work: line.work.id } }"
-                >
-                  {{ line.work.title }}
-                </RouterLink>
-                <span v-else class="work-title">{{ line.work.title }}</span>
-                <!-- the title and the id a line each (the operator's B4.a): the id is what a ticket and a reading key name; a licensed
-                     copy's notes (N1.a) stand in the card -->
-                <span class="work-id">{{ line.work.id }}</span>
-                <!-- its stand-in file, which its card names with why it is not served; its pages open where it has a list -->
-                <RouterLink
-                  v-if="line.work.stand_in?.page_list"
-                  class="stand-in"
-                  data-part="stand-in"
-                  :to="{ name: 'work', params: { kb: line.work.knowledge_base, work: line.work.stand_in.id } }"
-                >
-                  stand-in file
-                </RouterLink>
-                <span v-else-if="line.work.stand_in" class="stand-in" data-part="stand-in">stand-in file</span>
-                <!-- its editions (E1.a): the served one's row, each kept one named after it and a link to its own record -->
-                <span v-if="line.work.editions" class="editions" data-part="editions">{{ line.work.editions.said }}<template
-                  v-for="edition in keptOf(line.work)" :key="edition.key"
-                > · <RouterLink
-                  v-if="editionRoute(edition, line.work.knowledge_base)"
-                  class="kept-edition"
-                  :data-edition="edition.key"
-                  :to="editionRoute(edition, line.work.knowledge_base)!"
-                >{{ edition.named }} kept</RouterLink><span v-else>{{ edition.named }} kept</span></template></span>
-                <!-- its companion code (#12), folded into its row as an edition is: a link to its folders and files -->
-                <RouterLink
-                  v-if="line.work.code"
-                  class="code-part"
-                  data-part="code"
-                  :data-code="line.work.code.key"
-                  :to="{ name: 'code-work', params: { kb: line.work.knowledge_base, work: line.work.code.key } }"
-                >{{ line.work.code.said }}</RouterLink>
-                <!-- a file that looks like another edition and is linked with none: a call to look, in the warning role -->
-                <span v-if="line.work.possible_edition" class="possible-edition" data-part="possible-edition">
-                  <AppIcon name="status-unknown" /> {{ line.work.possible_edition }}
-                </span>
-              </HoverCard>
+            <td class="work-cell" :class="{ measured: line.work.extent }" :style="measured(line.work.extent)">
+              <div class="work-line">
+                <!-- its cover first (89.a), large under the pointer; a framed box where it has none -->
+                <WorkCover :kb="line.work.knowledge_base" :work-id="line.work.epub_key ?? line.work.id" :title="line.work.title" :cover="line.work.cover" />
+                <!-- the whole record under the pointer and on the keyboard's focus: the title, id and notes shortened to a line
+                     each here, the publisher and licence that stand nowhere else (B2, tip 3) -->
+                <HoverCard class="work-card" :title="line.work.title" :rows="cardRows(line.work)">
+                  <RouterLink
+                    v-if="line.work.page_list"
+                    class="work-title"
+                    :to="{ name: 'work', params: { kb: line.work.knowledge_base, work: line.work.id } }"
+                  >
+                    {{ line.work.title }}
+                  </RouterLink>
+                  <RouterLink
+                    v-else-if="line.work.epub_key"
+                    class="work-title"
+                    :to="{ name: 'epub-work', params: { kb: line.work.knowledge_base, work: line.work.epub_key } }"
+                  >
+                    {{ line.work.title }}
+                  </RouterLink>
+                  <RouterLink
+                    v-else-if="line.work.format === 'html'"
+                    class="work-title"
+                    :to="{ name: 'html-work', params: { kb: line.work.knowledge_base, work: line.work.id } }"
+                  >
+                    {{ line.work.title }}
+                  </RouterLink>
+                  <span v-else class="work-title">{{ line.work.title }}</span>
+                  <!-- the title and the id a line each (the operator's B4.a): the id is what a ticket and a reading key name; a licensed
+                       copy's notes (N1.a) stand in the card -->
+                  <span class="work-id">{{ line.work.id }}</span>
+                  <!-- its stand-in file, which its card names with why it is not served; its pages open where it has a list -->
+                  <RouterLink
+                    v-if="line.work.stand_in?.page_list"
+                    class="stand-in"
+                    data-part="stand-in"
+                    :to="{ name: 'work', params: { kb: line.work.knowledge_base, work: line.work.stand_in.id } }"
+                  >
+                    stand-in file
+                  </RouterLink>
+                  <span v-else-if="line.work.stand_in" class="stand-in" data-part="stand-in">stand-in file</span>
+                  <!-- its editions (E1.a): the served one's row, each kept one named after it and a link to its own record -->
+                  <span v-if="line.work.editions" class="editions" data-part="editions">{{ line.work.editions.said }}<template
+                    v-for="edition in keptOf(line.work)" :key="edition.key"
+                  > · <RouterLink
+                    v-if="editionRoute(edition, line.work.knowledge_base)"
+                    class="kept-edition"
+                    :data-edition="edition.key"
+                    :to="editionRoute(edition, line.work.knowledge_base)!"
+                  >{{ edition.named }} kept</RouterLink><span v-else>{{ edition.named }} kept</span></template></span>
+                  <!-- its companion code (#12), folded into its row as an edition is: a link to its folders and files -->
+                  <RouterLink
+                    v-if="line.work.code"
+                    class="code-part"
+                    data-part="code"
+                    :data-code="line.work.code.key"
+                    :to="{ name: 'code-work', params: { kb: line.work.knowledge_base, work: line.work.code.key } }"
+                  >{{ line.work.code.said }}</RouterLink>
+                  <!-- a file that looks like another edition and is linked with none: a call to look, in the warning role -->
+                  <span v-if="line.work.possible_edition" class="possible-edition" data-part="possible-edition">
+                    <AppIcon name="status-unknown" /> {{ line.work.possible_edition }}
+                  </span>
+                </HoverCard>
+              </div>
             </td>
-            <td data-rank="3"><KnowledgeBaseMark :kb="line.work.knowledge_base" /> <LanguageMark :language="line.work.language" /></td>
+            <td class="kb-cell" data-rank="3"><KnowledgeBaseMark :kb="line.work.knowledge_base" /> <LanguageMark :language="line.work.language" /></td>
             <!-- how far the work is refined (U1.a), its levels' figures in the meters' card; where no shelf is built here, how
                  the work is cut, in the API's words (B3.a) -->
             <td data-cell="coverage">
@@ -329,8 +359,9 @@ onMounted(() => {
               <span v-else-if="line.work.not_read" class="page-count" data-part="not-read">{{ line.work.not_read }}</span>
             </td>
             <td class="authors" data-rank="3">{{ line.work.authors }}</td>
-            <!-- a licensed copy's edition beside its year, where the catalog names one (N1.a) -->
-            <td data-rank="5">{{ line.work.year }}<span v-if="line.work.edition" class="edition" data-part="edition">{{ `${line.work.year ? ' · ' : ''}${line.work.edition} edition` }}</span></td>
+            <!-- a licensed copy's edition beside its year, where the catalog names one (N1.a), in its short form on one line,
+                 whole in the card (5 Dec) -->
+            <td class="year-cell" data-rank="5">{{ line.work.year }}<span v-if="line.work.edition_short" class="edition" data-part="edition">{{ `${line.work.year ? ' · ' : ''}${line.work.edition_short}` }}</span></td>
             <td data-rank="5">{{ line.work.format }}</td>
             <td data-rank="5">{{ line.work.shelf }}</td>
           </tr>
@@ -372,9 +403,40 @@ onMounted(() => {
   white-space: nowrap;
 }
 
-/* the card's host fills the work's cell, so the lines inside it know the column's width and shorten to it */
+/* the cover, then the card's host, which fills what is left of the work's cell, so the lines inside it know the column's
+   width and shorten to it */
+.work-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
 .work-card.hover-card-host {
   display: block;
+  flex: 1;
+  min-width: 0;
+}
+
+/* a work's extent (6.a): a hairline under its title, as long as its share of the largest shown, in the quiet role of what
+   stands beside (a measure, not a state); a background, so it takes no room and moves nothing */
+.measured .work-title,
+.series-line.measured {
+  background: linear-gradient(var(--color-text-secondary), var(--color-text-secondary)) no-repeat left bottom /
+    calc(var(--share) * 100%) 2px;
+}
+
+/* the knowledge base and its heading, the year and its edition: one line in every row (5 Dec), an edition too long for the
+   column cut with an ellipsis, whole in the row's card */
+.works th.kb-head,
+.works td.kb-cell {
+  white-space: nowrap;
+}
+
+.works td.year-cell {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .works th,

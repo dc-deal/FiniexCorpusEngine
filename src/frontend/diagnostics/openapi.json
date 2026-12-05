@@ -25,6 +25,33 @@
         }
       }
     },
+    "/api/index-rebuild": {
+      "get": {
+        "summary": "Index Rebuilding",
+        "description": "Whether the private index is being rebuilt, for the banner every view shows while it is (1.a); None when no run\nwrites it, a marker older than the core's 12 h counting as a run that died, and always under --public-only, which serves\nno private index.",
+        "operationId": "index_rebuilding",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/IndexRebuild"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Index Rebuilding"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/works": {
       "get": {
         "summary": "List Works",
@@ -385,6 +412,55 @@
               "image/png": {},
               "image/jpeg": {},
               "image/gif": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/{knowledge_base}/works/{work_id}/cover": {
+      "get": {
+        "summary": "Work Cover",
+        "description": "A work's cover, small (89.a): made once per version of its file by the core and kept on this machine. A work\nwithout one (a web page, a file that holds no picture) answers 204, no content, which the view's image takes for none\nand draws its placeholder, with no error in the browser's console; every licensed work under --public-only 404, as\nits text.",
+        "operationId": "work_cover",
+        "parameters": [
+          {
+            "name": "knowledge_base",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "free",
+                "licensed"
+              ],
+              "type": "string",
+              "title": "Knowledge Base"
+            }
+          },
+          {
+            "name": "work_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Work Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/jpeg": {}
             }
           },
           "422": {
@@ -4957,6 +5033,90 @@
         "title": "ExportStatus",
         "description": "The background export of one knowledge base: whether one runs or waits, how many have finished (a view reloads its\ndata when this number moves), and the last one's error, said rather than hidden."
       },
+      "Extent": {
+        "properties": {
+          "words": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
+          },
+          "pages_printed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages Printed"
+          },
+          "sections": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sections"
+          },
+          "images": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Images"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share"
+          },
+          "said": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Said"
+          }
+        },
+        "type": "object",
+        "title": "Extent",
+        "description": "A work's or a series' extent (the operator's 5.a and 6.a, 5 Dec), as the shelf counts it: the words of what the\nsearch serves; its pages, a PDF's or the printed pages an EPUB marks; its sections; its images left as images (None for a\nPDF, whose figures are not counted); its share of the largest extent shown, 0 to 1; and the numbers in words for a card."
+      },
       "Figure": {
         "properties": {
           "total": {
@@ -6951,6 +7111,33 @@
           "title"
         ],
         "title": "HtmlWork"
+      },
+      "IndexRebuild": {
+        "properties": {
+          "since": {
+            "type": "string",
+            "title": "Since"
+          },
+          "works": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Works"
+          },
+          "works_said": {
+            "type": "string",
+            "title": "Works Said"
+          }
+        },
+        "type": "object",
+        "required": [
+          "since",
+          "works",
+          "works_said"
+        ],
+        "title": "IndexRebuild",
+        "description": "The private index while a run rebuilds it (the operator's 1.a, 5 Dec): since when, the works the run writes and how\nmany, in words. Its database is swapped in whole at the end, so a read never sees it half written; its vector store is\nwritten in place, so chunks and search results may change until the run is done."
       },
       "IssueList": {
         "properties": {
@@ -11828,6 +12015,16 @@
               }
             ],
             "title": "Version"
+          },
+          "extent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Extent"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -11838,7 +12035,7 @@
           "of"
         ],
         "title": "Series",
-        "description": "A part of a series the licensed catalog names (Y1.a, 19 Nov): one author's lecture decks, say, as parts 1 to 11.\nAn earlier version of a part carries its own words in `version`."
+        "description": "A part of a series the licensed catalog names (Y1.a, 19 Nov): one author's lecture decks, say, as parts 1 to 11.\nAn earlier version of a part carries its own words in `version`; every part carries its series' extent (6.a), summed by\nthe shelf over its parts, which the list's heading of the series shows."
       },
       "Served": {
         "properties": {
@@ -13654,6 +13851,49 @@
               }
             ],
             "title": "Language"
+          },
+          "extent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Extent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "edition_short": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edition Short"
+          },
+          "edition_said": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edition Said"
+          },
+          "cover": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover"
           }
         },
         "type": "object",

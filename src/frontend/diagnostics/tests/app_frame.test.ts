@@ -3,7 +3,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h, ref } from 'vue'
 import { ApiError } from '@/api/api_error'
-import { getAppInfo } from '@/api/api_client'
+import { getAppInfo, getIndexRebuild } from '@/api/api_client'
 import App from '@/App.vue'
 import { router } from '@/router'
 import { useFrameStore } from '@/stores/frame_store'
@@ -12,6 +12,7 @@ import { useViewName } from '@/view_name'
 vi.mock('@/api/api_client', async importOriginal => ({
   ...await importOriginal<typeof import('@/api/api_client')>(),
   getAppInfo: vi.fn(),
+  getIndexRebuild: vi.fn(),
 }))
 
 enableAutoUnmount(afterEach)
@@ -27,7 +28,34 @@ describe('the frame (decision 149.c, the operator 2026-11-10)', () => {
   beforeEach(async () => {
     vi.mocked(getAppInfo).mockReset()
     vi.mocked(getAppInfo).mockResolvedValue({ title: 'Capstone', subtitle: 'diagnostics' })
+    vi.mocked(getIndexRebuild).mockReset()
+    vi.mocked(getIndexRebuild).mockResolvedValue(null)
     await router.push('/sources')
+  })
+
+  it('stands a banner over the header while the private index is rebuilt, and drops it when the run ends (1.a)', async () => {
+    // only the half-minute ask is faked: the promises the test waits on keep their own timers
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    vi.mocked(getIndexRebuild).mockResolvedValue({ since: '2026-12-05T16:20:00+00:00', works: ['an-invented-work', 'another-invented-work'],
+      works_said: '2 works' })
+    const frame = mountFrame()
+    await flushPromises()
+    const banner = frame.find('.frame-row [data-part="index-rebuild"]')
+    // its glyph, its words and the time as a person reads it, in the warning role's strip; a status a reader is told of
+    expect([banner.attributes('role'), banner.find('svg').exists(), banner.find('time.human-time').exists()]).toEqual(['status', true, true])
+    expect(banner.text()).toMatch(/^private index being rebuilt · since .+ · 2 works$/)
+    // its card: since when, which works, and what may change meanwhile
+    await frame.find('.rebuild-banner').trigger('focusin')
+    const card = frame.find('.rebuild-banner [data-part="hover-card"]')
+    expect(card.find('[data-row="works"] .card-value').text()).toBe('an-invented-work, another-invented-work')
+    expect(card.find('[data-row="meanwhile"] .card-value').text()).toBe('chunks and search results may change until it is done')
+    // the run ends: the next ask finds none, and the banner leaves by itself
+    vi.mocked(getIndexRebuild).mockResolvedValue(null)
+    await vi.advanceTimersByTimeAsync(30_000)
+    await flushPromises()
+    expect(frame.find('[data-part="index-rebuild"]').exists()).toBe(false)
+    expect(vi.mocked(getIndexRebuild)).toHaveBeenCalledTimes(2)
+    vi.useRealTimers()
   })
 
   it('takes its name from the API, and names the view on show in the header and the tab', async () => {
