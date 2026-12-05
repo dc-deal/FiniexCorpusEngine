@@ -519,8 +519,10 @@ in 9 minutes; GLM-4.5V read every formula again as the witness, about 18 s each,
 on only 53 % (166 of 314), against 87 % on the first book: its formulas are long displayed ones, several lines, with
 accents a reader can take for one another (σ̃, σ̄, σ̂), and each image carries its formula's name, which one reader writes
 as text and the other leaves out (set aside when comparing, it mends 17 of the 164 disagreements). The 166 confirmed
-formulas are served in place of their images (the EPUB route's loader 8, phase 3); the 147 the readers read differently
-stay images until the formula judge has seen them, and so do the tables and charts.
+formulas are served in place of their images (the EPUB route's loader 8, phase 3). The formula judge (`judge-formula/1`,
+five Sonnet agents in the session, 13.a) then saw the 147 the readers read differently: 73 right, 66 wrong, 8 it could
+not tell (an accent cut off at the image's edge). The 73 are served too, 239 formulas in all; the 74 others stay images,
+and so do the tables and charts. Where two local readers disagree, the first reading is wrong about half the time.
 
 **Stage 2 sees an order of blocks (75.a, 5 Dec).** Finance p. 445's fault came from assembly /6, which kept the layout
 model's order of regions; /7 on sorts by position, so the reading is mended, but nothing short of the judge looked at an
