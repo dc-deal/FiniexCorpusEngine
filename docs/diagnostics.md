@@ -2517,3 +2517,35 @@ the core's `index_rebuild.rebuilding`); an app started with --public-only says n
   - every cover the core makes drawn, a placeholder for each other;
   - every measured work and series with its hairline, and no console error.
 434 unit tests, 112 checks in the browser (2 skipped on today's data), 1,894 Python tests.
+
+**Formulas read from their images (line 1's EPUB loader 8, 84.a step 2, 5 Dec).** Where a book keeps no MathML, two local
+readers read a formula from its image. Once they agree, or the formula judge passes it, the core serves the formula in the
+image's place.
+- **The API keeps the two kinds apart.** Such a formula's run says it was read (`EpubRun.read`). A section counts these
+  formulas apart from the publisher's (`formulas_read` beside `formulas`).
+- **The reading rung names both kinds**, for example "12 formulas from the publisher's MathML, checked by a round trip; 9
+  formulas read from their images, confirmed by a second reader or the judge; 3 images not read". It stays unreached while
+  images are left.
+- **The view tells a read formula apart from the publisher's, quietly.** The formula is typeset as any other, with a dotted
+  edge in the annotation role: beneath it in the line, beside it where it is displayed. A card under the pointer says it was
+  read from its image by two local readers and confirmed by their agreement or by the formula judge.
+
+**Measured:**
+- Python tests:
+  - a read formula's run says so, a publisher's does not, and a plain run never does;
+  - the rung's words for both kinds and for one formula ("read from its image");
+  - the route over the invented EPUB with an invented store of read formulas: both of its images served as read formulas,
+    counted apart, and the rung reached.
+- A unit test: the read formulas typeset inside their marks, the displayed one marked as displayed, and the card's words.
+- The browser check over the invented EPUB: the read formula typeset, its edge dotted in the annotation role, its card. It
+  was shown failing once with the formula's `read` taken away.
+- The first book's store fills tonight on the bench machine; the check on its sections follows then.
+
+**A shaped placeholder where a work has no cover (the operator on 89.a, 5 Dec: "basically cool", the empty frame to become a
+shaped placeholder, with no card).** The placeholder is a tile of the cover's size in the surface role, with a quiet frame:
+- its format's glyph (a web page's, a source file's, or a book's where a PDF or an EPUB gave no picture);
+- under it the title's first two letters, in the colour of what stands beside, at the one size;
+- no card, as there is nothing larger to show.
+The browser check holds both kinds in one box size and hovers a placeholder to find nothing opened. Its first run found the
+tile shorter than a cover: its own tight line height had shrunk the `2lh` its height is measured in.
+435 unit tests, 112 checks in the browser (2 skipped on today's data), 1,898 Python tests.

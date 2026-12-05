@@ -1343,3 +1343,16 @@ The record of how the diagnostics frontend came about, mistakes included.
     - A failing run on purpose cleared test-results/, so the covers' screenshot had to be taken again.
     - The core sums a series' images over parts that count none (PDFs), so a series of PDFs says "0 images". Reported to
       line 1.
+- **Loader 8, 84.a step 2** (5 Dec), on line 1's 27474eb (`formulas_read`, a math run's `read`).
+  - `epub_works`: `EpubRun.read`, which `math_runs` passes on; `Cut.formulas_read` and `EpubSection.formulas_read`.
+  - `page_ladder.section_reading`: the rung names both kinds, "its image" for one formula.
+  - View: `EpubRunText` sets a read formula inside a `HoverCard` with the dotted edge.
+  - What went wrong:
+    - The rung said "1 formula read from their images"; a test of the singular found it.
+    - A heredoc took the backslash of a line continuation, so the fix went through the editor.
+    - The real store was not filled yet, so the check on the first book read this way waits for tonight.
+- **The cover's placeholder as a tile** (5 Dec, the operator's follow-up to 89.a).
+  - `WorkCover` takes `format`. The tile holds the glyph and the title's first two letters (display only); the icons
+    `format-html`, `format-code` and `format-book` are new.
+  - What went wrong: `line-height: 1` on the tile shrank its `2lh` height, and the browser check's one-box-size test found
+    it. The tight line height now stands on the letters alone.

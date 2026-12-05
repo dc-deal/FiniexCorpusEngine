@@ -2,6 +2,7 @@
 librarian serves them, each image where its mark stood, read from the EPUB's zip. Every test takes the invented EPUB the
 core's own tests build: no licensed text, image or title stands here."""
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -254,6 +255,31 @@ def test_each_line_names_its_block_in_the_core_s_order_a_stamped_one_still_count
            an_item('Research', 1, True), an_item('Where', 2, False), an_item('Data', 1, True)]
     groups = epub_works.blocks_of(raw, [], ['a stamped line'])
     assert [line.block for line in epub_works.walked([line for group in groups for line in group.lines])] == [1, 2, 3, 4]
+
+
+def test_a_formula_read_from_its_image_says_so_on_its_run_and_the_publisher_s_does_not():
+    runs = epub_works.runs_of([{'text': '\\(r_t\\)', 'style': 'math', 'read': True}, {'text': '\\[ w_i \\]', 'style': 'math'},
+                               {'text': 'plain', 'style': None, 'read': True}], iter([]))
+    assert [(run.text, run.display, run.read) for run in runs] == [('r_t', False, True), ('w_i', True, None), ('plain', None, None)]
+
+
+@pytest.mark.corpus
+@pytest.mark.readings
+def test_a_section_serves_its_read_formulas_as_read_and_counts_them_apart_from_the_publisher_s(served, monkeypatch, tmp_path):
+    """84.a step 2: where a book keeps no MathML, a formula read from its image and confirmed stands in the image's place; the
+    invented EPUB's two images are one picture, which an invented store holds as read and confirmed."""
+    _, client = served
+    store = tmp_path / 'read.json'
+    store.write_text(json.dumps({'formulas': {hashlib.sha256(b'\x89PNG').hexdigest(): {'latex': 'r_t', 'how': 'two readers agree'}}}),
+                     encoding='utf-8')
+    real = epub_works.load_epub_sections
+    monkeypatch.setattr(epub_works, 'load_epub_sections', lambda *args, **kwargs: real(*args, **kwargs, read_store=store, formula_cache=None))
+    section = client.get(f'/api/licensed/epub/{KEY}/sections/s1').json()
+    runs = [run for group in section['blocks'] for line in group['lines'] for run in line['runs'] if run.get('style') == 'math']
+    assert [(run['text'], run['display'], run['read']) for run in runs] == [('r_t', False, True), ('r_t', True, True)]
+    assert (section['formulas'], section['formulas_read']) == (0, 2)
+    assert section['ladder']['rungs'][-1] == {'level': 'reading and check', 'reached': True, 'short': '2 formulas checked',
+                                              'said': '2 formulas read from their images, confirmed by a second reader or the judge'}
 
 
 def test_a_line_that_holds_only_an_image_is_the_image_standing_alone():

@@ -208,6 +208,26 @@ describe('a licensed EPUB work (123.a)', () => {
     expect(view.find('[data-part="epub-blocks"]').text()).not.toContain('\\(')
   })
 
+  it('tells a formula read from its image apart from the publisher\'s, quietly, its card saying where it came from (84.a step 2)', async () => {
+    vi.mocked(getEpubSection).mockResolvedValue(aSection({ formulas: 1, formulas_read: 2, blocks: [
+      { kind: 'paragraph', numbered: null, lines: [{ kind: 'paragraph', cells: null, image: null, runs: [
+        { text: 'w_i', style: 'math', image: null, display: false }, { text: ' and ', style: null, image: null },
+        { text: 'r_t', style: 'math', image: null, display: false, read: true },
+        { text: 'R = r_t', style: 'math', image: null, display: true, read: true }] }] },
+    ] }))
+    const view = mount(EpubSectionView, { props: { kb: 'licensed', work: KEY, section: 's1' }, global: { plugins: [createPinia(), router] } })
+    await flushPromises()
+    const blocks = view.find('[data-part="epub-blocks"]')
+    // every formula typeset; the read ones each inside a mark of their own, the displayed one marked as displayed
+    expect(blocks.findAll('[data-part="formula"] .katex')).toHaveLength(3)
+    const read = blocks.findAll('[data-part="formula-read"]')
+    expect(read.map(host => [host.find('[data-part="formula"]').exists(), host.classes('display')])).toEqual([[true, false], [true, true]])
+    await read[0]!.trigger('focusin')
+    const card = read[0]!.find('[data-part="hover-card"]')
+    expect(card.find('.card-title').text()).toBe('A formula read from its image')
+    expect(card.find('[data-row="confirmed"] .card-value').text()).toBe('by their agreement or by the formula judge')
+  })
+
   it('makes a note\'s mark a link to its note with the note\'s text in a card, and a cross reference a link (88.a)', async () => {
     vi.mocked(getEpubSection).mockResolvedValue(aSection({ blocks: [
       { kind: 'paragraph', numbered: null, lines: [{ kind: 'paragraph', cells: null, image: null, block: 0, runs: [

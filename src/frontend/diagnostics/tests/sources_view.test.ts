@@ -416,13 +416,16 @@ describe('SourcesView', () => {
     expect(row.find('.work-line > :first-child [data-part="cover"]').attributes('src')).toBe('/api/free/works/with_a_cover/cover')
     // an EPUB by the key its view takes, as the API finds its file
     expect(rowOf(view, 'an_invented_entry').find('[data-part="cover"]').attributes('src')).toBe('/api/licensed/works/an-invented-key/cover')
-    expect(rowOf(view, 'a_web_page').find('[data-part="cover-placeholder"]').exists()).toBe(true)
+    // a web page's placeholder: its format's glyph and the title's first two letters, a tile with no card (the operator, 5 Dec)
+    const page = rowOf(view, 'a_web_page').find('[data-part="cover-placeholder"]')
+    expect([page.attributes('data-glyph'), page.find('svg').exists(), page.text()]).toEqual(['format-html', true, 'AW'])
+    expect(rowOf(view, 'a_web_page').find('.work-line > :first-child').classes('hover-card-host')).toBe(false)
     // large under the pointer, in a card titled by the work
     await row.find('.cover-host').trigger('focusin')
     expect(row.find('.cover-host [data-part="cover-large"]').attributes('src')).toBe('/api/free/works/with_a_cover/cover')
-    // a work whose file holds no picture: the API answers none, and the framed box stands in its place
+    // a work whose file holds no picture: the API answers none, and a book's placeholder stands in its place
     await row.find('[data-part="cover"]').trigger('error')
-    expect([row.find('[data-part="cover"]').exists(), row.find('[data-part="cover-placeholder"]').exists()]).toEqual([false, true])
+    expect([row.find('[data-part="cover"]').exists(), row.find('[data-part="cover-placeholder"]').attributes('data-glyph')]).toEqual([false, 'format-book'])
   })
 
   it('draws a hairline of a work\'s extent under its title, its numbers in the card, and sorts by it, largest first (6.a)', async () => {

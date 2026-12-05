@@ -1255,7 +1255,9 @@ function anEpubSection(at: number): object {
         epubRun('its words', 'italic'), epubRun(' in its '), epubRun('runs', 'bold'),
         { text: '7', style: 'sup', image: null, link: { label: `s${at + 2}`, block: 6 }, note: EPUB_NOTE }, epubRun(' beside '),
         { text: null, style: null, image: { href: 'OEBPS/images/eq.svg', alt: 'an invented formula', inline: true } }, epubRun(' and '),
-        { text: '\\Sigma w_i = 1', style: 'math', image: null, display: false }, epubRun('.')], [1], 0)] },
+        { text: '\\Sigma w_i = 1', style: 'math', image: null, display: false }, epubRun(', read as '),
+        // a formula read from its image and confirmed, where a book keeps no MathML (84.a step 2)
+        { text: 'r_t', style: 'math', image: null, display: false, read: true }, epubRun('.')], [1], 0)] },
       // a numbered list, a bulleted list inside its second item (loader 4); a cell spanning two rows
       { kind: 'list', numbered: true, chunks: [1, 2], lines: [epubLine('list_item', [epubRun('a first item')], [1], 1),
         { ...epubLine('list_item', [epubRun('a second item')], [1, 2], 2), items_numbered: false,
@@ -1321,9 +1323,24 @@ test('an EPUB section stands as a PDF page: its record above, the book beside it
   await expect(blocks.locator('em')).toHaveText('its words')
   await expect(blocks.locator('strong')).toHaveText('runs')
   // a publisher's formula typeset by KaTeX in its line (84.a), its glyphs drawn in KaTeX's own font
-  const formula = blocks.locator('[data-part="formula"] .katex-html')
+  const formula = blocks.locator('[data-part="formula"] .katex-html').first()
   await expect(formula).toBeVisible()
   expect(await formula.locator('.mord').first().evaluate(glyph => getComputedStyle(glyph).fontFamily)).toContain('KaTeX')
+  // a formula read from its image, told apart quietly (84.a step 2): a dotted edge in the annotation role, a card that says
+  // where it came from
+  const read = blocks.locator('[data-part="formula-read"]')
+  expect(await read.evaluate(host => {
+    const probe = document.createElement('span')
+    probe.style.color = 'var(--color-annotation)'
+    document.body.append(probe)
+    const annotation = getComputedStyle(probe).color
+    probe.remove()
+    return `${getComputedStyle(host).borderBottomStyle} ${getComputedStyle(host).borderBottomColor === annotation}`
+  })).toBe('dotted true')
+  await expect(read.locator('.katex-html')).toBeVisible()
+  await read.hover()
+  await expect(page.locator('[data-part="hover-card"] .card-title')).toHaveText('A formula read from its image')
+  await page.mouse.move(0, 0)
   await expect(blocks.locator('ol > li')).toHaveCount(2)
   // the bulleted list inside the second item stands inside it, indented under it (loader 4)
   const nested = blocks.locator('ol > li:nth-child(2) > ul > li > .item')
@@ -4257,10 +4274,18 @@ test('each work starts with its cover, which moves nothing as it arrives, and a 
   await expect.poll(() => thumbs.evaluateAll(all => all.filter(image => image.getBoundingClientRect().top < innerHeight)
     .every(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true)
   expect(await rows(), 'a cover moved the table as it arrived').toEqual(before)
-  // a cover and a framed placeholder in one box, as tall as the title and the id beneath it
+  // a cover and a placeholder in one box, as tall as the title and the id beneath it; both kinds stand in the list
   const boxes = await page.locator('table.works').evaluate(table => [...table.querySelectorAll('[data-part="cover"], [data-part="cover-placeholder"]')]
-    .map(box => `${Math.round(box.getBoundingClientRect().width)}x${Math.round(box.getBoundingClientRect().height)}`))
-  expect(new Set(boxes).size).toBe(1)
+    .map(box => `${box.getAttribute('data-part')} ${Math.round(box.getBoundingClientRect().width)}x${Math.round(box.getBoundingClientRect().height)}`))
+  expect(new Set(boxes.map(box => box.split(' ')[0]))).toEqual(new Set(['cover', 'cover-placeholder']))
+  expect(new Set(boxes.map(box => box.split(' ')[1])).size).toBe(1)
+  // a placeholder is a tile with its format's glyph and the title's first letters, and the pointer on it opens nothing
+  const placeholder = page.locator('[data-part="cover-placeholder"]').first()
+  await expect(placeholder.locator('svg')).toHaveCount(1)
+  await expect(placeholder.locator('.placeholder-letters')).toHaveText(/^\S{1,2}$/)
+  await placeholder.hover()
+  await page.waitForTimeout(1000)
+  await expect(page.locator('[data-part="hover-card"]')).toHaveCount(0)
   // large under the pointer, in a card wholly in the window
   await thumbs.first().hover()
   const large = page.locator('[data-part="hover-card"] [data-part="cover-large"]')

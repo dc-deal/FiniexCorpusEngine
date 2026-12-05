@@ -4539,6 +4539,17 @@
               }
             ],
             "title": "Note"
+          },
+          "read": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read"
           }
         },
         "type": "object",
@@ -4614,6 +4625,17 @@
               }
             ],
             "title": "Formulas"
+          },
+          "formulas_read": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formulas Read"
           },
           "chunks": {
             "anyOf": [
