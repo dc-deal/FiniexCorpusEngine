@@ -513,6 +513,15 @@ right reading and passed a third of the wrong ones it saw. Most faults are the o
 read small. That book's formulas are now served from its MathML instead (phase 3, the EPUB route's `LOADER_VERSION` 5),
 so its readings stay for its charts, and the rule of agreement and judge for books that ship no MathML.
 
+**A second book's formula images, served where two readers agree (3.a, the operator, 5 Dec).** A book with no MathML had
+its 393 images read the same way: Qwen3-VL sorted them (314 formulas, the rest tables and charts) and read each formula
+in 9 minutes; GLM-4.5V read every formula again as the witness, about 18 s each, two hours in all. Here the two agree
+on only 53 % (166 of 314), against 87 % on the first book: its formulas are long displayed ones, several lines, with
+accents a reader can take for one another (σ̃, σ̄, σ̂), and each image carries its formula's name, which one reader writes
+as text and the other leaves out (set aside when comparing, it mends 17 of the 164 disagreements). The 166 confirmed
+formulas are served in place of their images (the EPUB route's loader 8, phase 3); the 147 the readers read differently
+stay images until the formula judge has seen them, and so do the tables and charts.
+
 **Stage 2 sees an order of blocks (75.a, 5 Dec).** Finance p. 445's fault came from assembly /6, which kept the layout
 model's order of regions; /7 on sorts by position, so the reading is mended, but nothing short of the judge looked at an
 order of blocks. Stage 2 already knows where each block's words stand in the PDF's text layer, so it now flags two
