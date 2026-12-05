@@ -1,5 +1,6 @@
 """The EPUB route (decision 123.a): the spine in reading order, cut at headings, images kept where they stand."""
 
+import sys
 import zipfile
 
 from backend.ingestion.clean_sections import epub_sections
@@ -100,4 +101,29 @@ def test_an_epub_2_book_is_named_by_its_ncx(tmp_path):
 
 
 def test_the_route_is_versioned():
-    assert epub_sections.LOADER_VERSION >= 1
+    assert epub_sections.LOADER_VERSION >= 2
+
+
+def test_a_heading_set_as_a_styled_paragraph_cuts_the_chapter_but_a_table_header_does_not(tmp_path, monkeypatch):
+    """82.a: one book set its subheadings as <p class="heading-3">; read as text, each chapter was one section."""
+    styled = ('<html><body><h1>Chapter One</h1><p class="Body-Text">Opening words.</p>'
+              '<p class="heading-3">Position sizing</p><p class="Body-Text">How large a position is.</p>'
+              '<p class="Table-header">Instrument</p><p class="Heading-6">A deeper level</p><p class="Body-Text">More.</p></body></html>')
+    monkeypatch.setattr(sys.modules[__name__], 'CHAPTER_ONE', styled)
+    paths = [item.section.heading_path for item in load_epub_sections(an_epub(tmp_path), 'invented')][:3]
+    assert paths == [['Chapter One'], ['Chapter One', 'Position sizing'], ['Chapter One', 'Position sizing', 'A deeper level']]
+    assert epub_sections.heading_level(['heading-3']) == 3 and epub_sections.heading_level(['h1']) == 1
+    assert epub_sections.heading_level(['Heading-6']) == 4  # the walker cuts at h1 to h4
+    assert epub_sections.heading_level(['heading']) == 3
+    assert not any(epub_sections.heading_level([name]) for name in ('Table-header', 'table_head', 'box_head', 'header', 'headings'))
+
+
+def test_an_overlong_section_is_split_at_its_paragraphs_and_keeps_its_place():
+    from backend.ingestion.sections import Section
+
+    long = Section('book', 4, ['Chapter Two'], '\n'.join(f'Paragraph {n} ' + 'word ' * 40 for n in range(20)), url='b.epub/c2.xhtml')
+    parts = epub_sections.split_long(long, limit=1_000)
+    assert len(parts) > 1 and all(len(part.text) <= 1_000 for part in parts)
+    assert '\n'.join(part.text for part in parts) == long.text  # nothing lost, nothing doubled, cut only at a paragraph's edge
+    assert all(part.heading_path == ['Chapter Two'] and part.url == 'b.epub/c2.xhtml' for part in parts)
+    assert epub_sections.split_long(long, limit=10 ** 6) == [long]

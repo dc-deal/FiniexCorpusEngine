@@ -474,3 +474,11 @@ were usable as text. What it found is taken up here:
   `--tokens-per-minute`); `langchain_core`'s rate limiter counts requests, not tokens, and the Batch API would take a
   day a run. The first paced run caught up 71 works, 12 million tokens (0.24 USD estimated), 41 minutes of it spent
   waiting for the budget.
+- **An EPUB's headings set as styled paragraphs** (82.a, 5 Dec; S1 and #13 in part). The EPUB route cut each chapter only
+  at real heading tags, and several publishers style their subheadings as paragraphs (`<p class="heading-3">`,
+  `Heading-6`, `heading5`, `h1`): one book's thirty chapters were thirty sections of up to 79,607 characters, so a hit
+  named a whole chapter. The loader (`LOADER_VERSION` 2) now reads a short paragraph whose class names a heading as that
+  heading (a class that only contains the word, as `Table-header`, stays a paragraph), and splits a section still over
+  20,000 characters at its paragraphs' edges, for a book with no heading markup at all. Over the 15 EPUBs, 56 sections
+  above 20,000 characters became none; that book went from 60 sections (median 14,237 characters) to 335 (median 2,322).
+  Section labels changed with it (`s13` is now several sections); no verdict hangs on them, since no judge reads an EPUB.
