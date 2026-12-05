@@ -60,6 +60,23 @@ def epub_printed_pages(path: Path) -> int | None:
     return count if count >= MIN_PAGE_MARKERS else None
 
 
+_FACTS: dict | None = None  # the facts' cache, read once per build
+
+
+def facts_of_pdf(path: Path) -> dict | None:
+    """A PDF's free facts (`work_facts`), counted once per version of its file; None where it cannot be read."""
+    global _FACTS
+    from backend.conversion.reading import work_facts
+
+    if _FACTS is None:
+        _FACTS = work_facts.load_cache()
+    before = (_FACTS.get(path.name) or {}).get('stamp')
+    found = work_facts.facts_of(path, _FACTS)
+    if (_FACTS.get(path.name) or {}).get('stamp') != before:  # counted anew: kept for the next build
+        work_facts.save_cache(_FACTS)
+    return found
+
+
 def extent_of(served: list, pages: int | None, file_format: str, path: Path | None) -> dict | None:
     """A work's extent (5.a): the words of what the search serves; its pages (a PDF's, or the printed pages an EPUB marks)
     or else its sections; its images where they can be counted, an EPUB's images left as images. A PDF's figures are not
@@ -127,7 +144,9 @@ def row_of(knowledge_base: str, work: str | None, title: str, source_id: str, fi
             # U1.a (20 Nov): the semantic level of a work's coverage ladder, its chunks in the vector index and the PDF pages
             # they cover; None where its base has no vector index (the private base until #8)
             'semantic': semantic,
-            'extent': extent_of(served, pages, file_format, path)}
+            'extent': extent_of(served, pages, file_format, path),
+            # 14.a (the operator, 5 Dec 2026): the free facts of a PDF, the pilot round's first step before a local read
+            'facts': facts_of_pdf(path) if file_format == 'pdf' and path is not None else None}
 
 
 def semantic_counts(index_db: Path | None = None) -> dict[str, dict]:

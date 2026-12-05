@@ -545,6 +545,15 @@ text layer is the net. Three of the criterion's four counts hold; the fourth, at
 does not. The ten-page sample held one bad page and would have let the work go, while the whole work has 13 %: ten pages
 cannot tell 2 % from 40 %. Document: [docs/experiments/pilot-eu565-2026-12-05.md](experiments/pilot-eu565-2026-12-05.md).
 
+**A work's free facts, before any local read (14.a, 5 Dec).** The pilot round's first step (12.a) counts what a PDF's
+own objects say about how its pages must be read, per work, with no model (`conversion/reading/work_facts.py`, kept
+by the file's name, time and size; the shelf gives each PDF's row its `facts`): pages a `/Rotate` turns, scans (a page
+that is one image of itself) with and without a text layer, pages whose text layer is empty, pages with formula signs
+(math lines or drawn glyphs, as the free rules count them) and pages with drawn charts or ruled tables. Over both bases'
+PDFs, about one page in seven is a scan, some whole books are scans without any text layer, so for them a local read is
+the only own route to their words, and under one page in a hundred carries a `/Rotate`. The table finders, the slowest
+of the free rules, are left out: a ruled table counts as a drawn cluster.
+
 The night's settings are reproducible: the same server settings gave every answer byte for byte again. Any change to
 the server's numerics changes some answers, so it belongs in the parameter set. A loop stop must allow a table's
 honestly repeated rows (that page prints fifteen equal coupons); four repeats is a test, not a setting.
