@@ -25,12 +25,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import unquote
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, CData, NavigableString, Tag
 
 from backend.ingestion.clean_sections import html_sections
 from backend.ingestion.sections import Section
 
-LOADER_VERSION = 3  # 82.a (5 Dec 2026): styled headings read as headings, an overlong section split; 3: styled spans (F1)
+# 82.a (5 Dec 2026): styled headings read as headings, an overlong section split; 3: styled spans (F1); 4 (the EPUB review of
+# 5 Dec): no text dropped (h5 and h6, a table's caption, text standing beside a block in a div or an aside), a nested list's
+# items each a line of its own
+LOADER_VERSION = 4
 IMAGE_MARK = '⟦image⟧'
 # A paragraph whose class names a heading is one, where a publisher styles its headings instead of tagging them (5 Dec 2026:
 # one book set every subheading as <p class="heading-3">, so each of its 30 chapters was one section, the longest 79,607
@@ -38,13 +41,22 @@ IMAGE_MARK = '⟦image⟧'
 # names something else and is left alone.
 HEADING_CLASS = re.compile(r'^(?:heading[-_]?([1-6])?|h(?:ead)?[-_]?([1-6]))(?:[-_][a-z0-9-]*)?$', re.I)
 HEADING_MAX_CHARS = 150  # a heading is a line, never a paragraph that happens to carry the class
+# The boxes a publisher sets apart from the text (O'Reilly's HTMLBook marks them by data-type): their h5 or h6 titles the box
+# ("Example 2-1. …", "Warning", "Figure 3-2. …") and is read as its caption, never as a heading that would cut the section.
+INSETS = frozenset({'example', 'figure', 'note', 'tip', 'warning', 'caution', 'important', 'sidebar', 'table'})
+# Elements that hold blocks rather than text; text standing directly in one, beside its blocks, is read as a paragraph.
+CONTAINERS = ('body', 'div', 'aside', 'section', 'article', 'header', 'footer', 'main', 'figure')
+# Elements a browser sets as a block of their own: they end a run of loose text.
+BLOCK_LEVEL = frozenset({*html_sections.BLOCKS, *CONTAINERS, 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'dl', 'table',
+                         'thead', 'tbody', 'tfoot', 'caption', 'td', 'th', 'hr', 'nav', 'figcaption', 'address', 'details',
+                         'summary'})
 MAX_SECTION_CHARS = 20_000  # a section longer than this, with no heading inside, is split at its paragraphs' edges
 DOCUMENT_TYPES = ('application/xhtml+xml', 'text/html')
 NAMESPACES = {'container': 'urn:oasis:names:tc:opendocument:xmlns:container', 'opf': 'http://www.idpf.org/2007/opf',
               'dc': 'http://purl.org/dc/elements/1.1/', 'ncx': 'http://www.daisy.org/z3986/2005/ncx/'}
 # The whole body is the content; a chapter's first heading is its title, which the navigation's label stands in for where a
 # document has none.
-PROFILE = html_sections.Profile(content=None, noise=['script', 'style', 'nav'], first_heading_is_title=True)
+PROFILE = html_sections.Profile(content=None, noise=['script', 'style', 'nav'], first_heading_is_title=True, nested_lists=True)
 PROFILE_WITH_BLOCKS = dataclasses.replace(PROFILE, with_blocks=True)  # the same cut, each section with its blocks (83.a)
 
 
@@ -160,15 +172,69 @@ def split_long(section: Section, limit: int = MAX_SECTION_CHARS) -> list[Section
             for part in parts]
 
 
+def read_minor_headings(soup: BeautifulSoup) -> None:
+    """An h5 or h6, which the walker (cutting at h1 to h4) would not read at all (the EPUB review of 5 Dec 2026: four books,
+    about 4,000 words of subheadings and box titles), becomes the heading its class names, else an h4; one that titles a
+    box set apart (`INSETS`) becomes that box's caption. A table's own caption is read as a caption too."""
+    for heading in soup.find_all(['h5', 'h6']):
+        box = heading.parent
+        if box is not None and (box.get('data-type') or '').lower() in INSETS:
+            heading.name = 'figcaption'
+        else:
+            heading.name = f'h{heading_level(heading.get("class") or []) or 4}'
+    for caption in soup.find_all('caption'):
+        caption.name = 'figcaption'
+
+
+def _loose(node) -> bool:
+    return type(node) in (NavigableString, CData) and bool(node.strip())
+
+
+def read_loose_text(soup: BeautifulSoup) -> int:
+    """Text standing directly in a container is read as a browser shows it: a container that holds text and no block is the
+    paragraph it is (one book sets each of its 3,081 paragraphs as a <div class="tx">); where it holds blocks too, each run
+    of its loose text and inline elements between them becomes a paragraph of its own (the EPUB review of 5 Dec 2026: one
+    book's "… a definition of a systematic trading strategy as:" stood in a div beside the quoted definition, and the walker,
+    reading paragraphs and headings, dropped it; 1.8 % of that book's words). An inline element that holds blocks (one
+    conversion wraps a whole chapter's paragraphs in an <i>) ends a run and is read as a container itself, so its blocks
+    stay blocks. Text inside a block is its block's already."""
+    made = 0
+
+    def holds_blocks(element: Tag) -> bool:
+        return element.find(BLOCK_LEVEL) is not None
+
+    for element in soup.find_all(True):
+        if element.name in BLOCK_LEVEL and element.name not in CONTAINERS:
+            continue  # a block, a heading, a list or a table's part: read by the walker or its holder
+        if element.find_parent(html_sections.BLOCKS) is not None:
+            continue
+        if not holds_blocks(element):
+            if element.name in CONTAINERS and element.name != 'body' and element.get_text(strip=True):
+                element.name = 'p'
+                made += 1
+            continue
+        run: list = []
+        for child in [*element.children, None]:
+            if child is not None and not (isinstance(child, Tag) and (child.name in BLOCK_LEVEL or holds_blocks(child))):
+                run.append(child)
+                continue
+            if any(_loose(node) or (isinstance(node, Tag) and any(_loose(text) for text in node.find_all(string=True)))
+                   for node in run):
+                paragraph = soup.new_tag('p')
+                run[0].insert_before(paragraph)
+                for node in run:
+                    paragraph.append(node.extract())
+                made += 1
+            run = []
+    return made
+
+
 def marked(html: bytes, document: str) -> tuple[str, list[Image]]:
     """The document with each image replaced by `IMAGE_MARK` where it stands, and the images in that order. An image on its
     own becomes a paragraph of its own, so the walker, which reads paragraphs and headings, keeps its place."""
     soup = BeautifulSoup(html, 'html.parser')
-    # Some publishers set every paragraph as a <div class="tx"> (one book: 3,081 of them, none a <p>), which the walker, reading
-    # paragraphs and headings, would skip: a div that holds text and no block of its own is read as the paragraph it is.
-    for division in soup.find_all('div'):
-        if division.find(['div', *html_sections.BLOCKS, *html_sections.HEADINGS]) is None and division.get_text(strip=True):
-            division.name = 'p'
+    read_minor_headings(soup)
+    read_loose_text(soup)
     promote_styled_headings(soup)
     images = []
     for image in soup.find_all('img'):

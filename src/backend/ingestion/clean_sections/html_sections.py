@@ -65,6 +65,9 @@ class Profile:
     drop_headings: set[str] = field(default_factory=set)
     first_heading_is_title: bool = False
     with_blocks: bool = False  # 83.a: give each section its blocks too (`Section.blocks`), for a view; the text is the same
+    # a list inside a list item read as its own lines, each item with its depth, rather than run into its parent's line (the
+    # EPUB review of 5 Dec 2026: "Research and strategy development How do you come up with new ideas? How do you test …")
+    nested_lists: bool = False
 
 
 PROFILES = {
@@ -106,31 +109,37 @@ def prepared(html: str) -> str:
     return _STRAY_BR.sub('<br>', html)
 
 
-def _collect(node: Tag, out: list[str]) -> None:
+LISTS = frozenset({'ul', 'ol'})
+
+
+def _collect(node: Tag, out: list[str], skip: frozenset = frozenset()) -> None:
     for child in node.children:
         if isinstance(child, Tag):
+            if id(child) in skip:
+                continue
             edge = child.name in EDGES
             if edge:
                 out.append(' ')
-            _collect(child, out)
+            _collect(child, out, skip)
             if edge:
                 out.append(' ')
         elif type(child) in (NavigableString, CData):  # the strings get_text reads: no comment, doctype or declaration
             out.append(str(child))
 
 
-def _words(element: Tag) -> str:
+def _words(element: Tag, skip: frozenset = frozenset()) -> str:
     out: list[str] = []
-    _collect(element, out)
+    _collect(element, out, skip)
     return _SPACE.sub(' ', ''.join(out)).strip()
 
 
-def text_of(element: Tag) -> str:
-    """The readable text of an element as a browser shows it (`EDGES`); table rows as cells joined by ' | '."""
+def text_of(element: Tag, skip: frozenset = frozenset()) -> str:
+    """The readable text of an element as a browser shows it (`EDGES`); table rows as cells joined by ' | '. The elements in
+    `skip` (by `id`) are left out with their text: a list item's own lists, where their items are read as lines of their own."""
     if element.name == 'tr':
         cells = [_words(cell) for cell in element.find_all(['td', 'th'])]
         return ' | '.join(cell for cell in cells if cell)
-    return _words(element)
+    return _words(element, skip)
 
 
 BLOCK_KINDS = {'p': 'paragraph', 'li': 'list_item', 'dd': 'definition', 'dt': 'term', 'pre': 'code', 'blockquote': 'quote',
@@ -157,11 +166,41 @@ def style_of(string, element: Tag) -> str | None:
     return next((name for name in STYLE_ORDER if name in found), None)
 
 
-def styled_runs(element: Tag) -> list[dict]:
+def _skipped(string, element: Tag, skip: frozenset) -> bool:
+    """Whether a piece of text stands inside an element in `skip` (by `id`), below `element`."""
+    for parent in string.parents:
+        if parent is element:
+            return False
+        if id(parent) in skip:
+            return True
+    return False
+
+
+def own_lists(item: Tag) -> frozenset:
+    """The lists standing directly in a list item, by `id`: read as lines of their own where a profile reads nested lists."""
+    return frozenset(id(child) for child in item.children if isinstance(child, Tag) and child.name in LISTS)
+
+
+def nested_item(element: Tag) -> bool:
+    """Whether an element is an item of a list that stands directly in a list item which is itself read as a line: such an
+    item is a line of its own where a profile reads nested lists. An item of a list inside a table cell or a paragraph is
+    not, since its holder reads it whole."""
+    holder = element.find_parent(BLOCKS)
+    if element.name != 'li' or holder is None or holder.name != 'li':
+        return False
+    parent = element.parent
+    if parent is None or parent.name not in LISTS or parent.parent is not holder:
+        return False
+    return holder.find_parent(BLOCKS) is None or nested_item(holder)
+
+
+def styled_runs(element: Tag, skip: frozenset = frozenset()) -> list[dict]:
     """An element's text as runs of one style each (bold, italic, sup, sub, code, or none), whitespace collapsed and
     neighbouring runs of one style joined: what a view needs to set the text as the book does, never its markup (83.a)."""
     runs: list[dict] = []
     for string in element.find_all(string=True):
+        if type(string) not in (NavigableString, CData) or (skip and _skipped(string, element, skip)):
+            continue
         text = _SPACE.sub(' ', str(string))
         if not text.strip() and not runs:
             continue
@@ -176,18 +215,76 @@ def styled_runs(element: Tag) -> list[dict]:
     return [run for run in runs if run['text']]
 
 
-def block_of(element: Tag, text: str) -> dict:
+# A paragraph set as code (5 Dec 2026: one book sets each listing as <p class="programlisting">, its lines broken by <br/> and
+# indented by no-break spaces), read as the code it is.
+CODE_CLASS = re.compile(r'^(?:programlisting|sourcecode|source-code|code-?block|code-?listing)$', re.I)
+# A paragraph that opens with a typed bullet is an item of a list the book set as paragraphs (5 Dec 2026: two books, 89 such
+# paragraphs, classed "bullet", "bull", "bulletbot"); a dash is left alone, since it opens a quote's source as often.
+TYPED_BULLET = re.compile(r'^\s*[•▪◦‣●○■□]\s*')
+_CODE_SPACE = re.compile(r'[ \t\r\n\f]+')
+
+
+def _span(cell: Tag, name: str) -> int:
+    try:
+        return max(int(cell.get(name) or 1), 1)
+    except ValueError:  # "2px" or the like: the cell spans one
+        return 1
+
+
+def code_runs(element: Tag) -> list[dict]:
+    """A code block's text as it is set, for a view (5 Dec 2026): its line breaks and indentation kept, where a block's line
+    in the section's text runs them together. In <pre> the text is taken as written; in a paragraph set as code, a <br> breaks
+    the line and a no-break space indents it. A token's own <code> is no style inside code; bold and italic stay."""
+    preformatted = element.name == 'pre' or element.find_parent('pre') is not None
+    runs: list[dict] = []
+    for node in element.descendants:
+        if isinstance(node, Tag):
+            if node.name != 'br':
+                continue
+            piece, style = '\n', None
+        elif type(node) in (NavigableString, CData):
+            piece = str(node) if preformatted else _CODE_SPACE.sub(' ', str(node))
+            style = style_of(node, element)
+            style = None if style == 'code' else style
+        else:
+            continue
+        piece = piece.replace('\xa0', ' ')
+        if runs and runs[-1]['style'] == style:
+            runs[-1]['text'] += piece
+        else:
+            runs.append({'text': piece, 'style': style})
+    if runs:
+        runs[0]['text'] = runs[0]['text'].lstrip('\r\n')
+        runs[-1]['text'] = runs[-1]['text'].rstrip()
+    return [run for run in runs if run['text']]
+
+
+def block_of(element: Tag, text: str, skip: frozenset = frozenset()) -> dict:
     """One block of a section, for a view (83.a): its kind, its text (the very line of the section's text) and its runs; a
-    table row with its cells, header or not, empty ones kept so the grid stands; a list item with whether its list is
-    numbered."""
-    block = {'kind': BLOCK_KINDS.get(element.name, 'paragraph'), 'text': text}
+    table row with its cells, header or not, their column and row spans, empty ones kept so the grid stands; a list item
+    with whether its list is numbered and how deep it stands (1 in a list of its own, 2 in a list inside an item); code
+    with its lines; a paragraph that opens with a typed bullet as the list item it is, the bullet left to the view."""
+    kind = BLOCK_KINDS.get(element.name, 'paragraph')
+    if kind == 'paragraph' and any(CODE_CLASS.match(name) for name in element.get('class') or []):
+        kind = 'code'
+    block = {'kind': kind, 'text': text}
     if element.name == 'tr':
         block['cells'] = [{'text': _words(cell), 'header': cell.name == 'th', 'runs': styled_runs(cell),
-                           'colspan': int(cell.get('colspan') or 1)} for cell in element.find_all(['td', 'th'])]
+                           'colspan': _span(cell, 'colspan'), 'rowspan': _span(cell, 'rowspan')}
+                          for cell in element.find_all(['td', 'th'])]
+    elif kind == 'code':
+        block['runs'] = code_runs(element)
     else:
-        block['runs'] = styled_runs(element)
+        block['runs'] = styled_runs(element, skip)
     if element.name == 'li':
-        block['numbered'] = element.find_parent('ol') is not None
+        holder = element.find_parent(['ol', 'ul'])
+        block['numbered'] = holder is not None and holder.name == 'ol'
+        block['level'] = 1 + len(element.find_parents('li'))
+    elif kind == 'paragraph' and TYPED_BULLET.match(text) and block['runs']:
+        block['kind'], block['numbered'], block['level'] = 'list_item', False, 1
+        first = block['runs'][0]
+        first['text'] = TYPED_BULLET.sub('', first['text'], count=1)
+        block['runs'] = [run for run in block['runs'] if run['text']]
     return block
 
 
@@ -320,13 +417,14 @@ def parse_sections(html: str, profile: Profile, source_id: str, base_url: str,
             anchor, parts, borrowed = anchor_of(element), [], borrows_anchor(element)
             blocks = []
             continue
-        if element.find_parent(BLOCKS) is not None:
+        if element.find_parent(BLOCKS) is not None and not (profile.nested_lists and nested_item(element)):
             continue
-        text = text_of(element)
+        skip = own_lists(element) if profile.nested_lists and element.name == 'li' else frozenset()
+        text = text_of(element, skip)
         if text:
             parts.append(text)
             if profile.with_blocks:
-                blocks.append(block_of(element, text))
+                blocks.append(block_of(element, text, skip))
     flush()
     return sections
 

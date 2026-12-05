@@ -492,3 +492,19 @@ were usable as text. What it found is taken up here:
   emphasis in classed spans and never in tags (`span.Strong`, `span.Emphasis`, `span.Superscript`), so a class that names
   a style styles its run too (line 2's finding F1; `LOADER_VERSION` 3): one book's runs, all plain before, now show its
   bold, italic, superscripts and subscripts.
+- **An EPUB read whole** (the operator's EPUB review, 5 Dec; `LOADER_VERSION` 4). A sweep over every held EPUB set the
+  words a browser shows in each document against the words of the sections cut from it, and found text the walker never
+  read: an `h5` or `h6` (it cuts at `h1` to `h4`), a table's `caption`, text standing directly in a `div` beside a block of
+  its own (`<div>… as:<div>the quoted definition</div></div>`), and notes set as `aside`; up to 1.8 % of one book's words,
+  0.34 % over all. The EPUB loader now reads an `h5` or `h6` as the heading its class names, else as an `h4`, and as a
+  caption where it titles a box set apart (HTMLBook's `data-type` example, figure, note, tip, warning); a table's caption
+  as a caption; and each run of loose text beside blocks as a paragraph of its own, while an inline element that holds
+  blocks (one conversion wraps a chapter's paragraphs in an `<i>`) stays a container, so its paragraphs stay paragraphs.
+  The dropped share fell to 0.03 %, the rest mostly formulas set as MathML without a usable alt text. The blocks gained
+  what the sweep's samples showed missing: a list inside a list item is read as lines of their own, each item with its
+  depth (`level`), where it ran into its parent's line; code keeps its line breaks and indentation in its runs (a `<pre>`,
+  or a paragraph classed as a listing, broken by `<br/>` and indented by no-break spaces), while its line in the section's
+  text, which the search reads, stays as before; a table cell carries its `rowspan`; a paragraph that opens with a typed
+  bullet is a list item, the bullet left to the view. Over every EPUB, every section still lines up block for line and no
+  word is read twice. The free HTML sources read as before: a nested list is read apart only where a profile asks
+  (`Profile.nested_lists`).
