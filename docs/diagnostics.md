@@ -2426,3 +2426,36 @@ now sets such a formula as LaTeX where its image stood, after a round trip check
     displayed; each section's reading rung said its formulas and its unread images, with one text size and no sideways
     scroll.
 428 unit tests, 108 checks in the browser (2 skipped on today's data), 1,876 Python tests.
+
+**Links inside an EPUB, and a note under its mark (line 1's EPUB loader 6, 88.a, 5 Dec).** The operator, on a note's mark: "a
+reference to 11: where to?" The core now names, for a run inside a link into the book, the section and the block where the
+link leads. For a note's mark it also gives the note's text.
+- **The API passes both through** (`EpubRun.link`, `EpubRun.note`) and gives each line its place among the section's blocks in
+  the core's order (`EpubLine.block`). The place counts a line the provenance list strips, as the link does. A link the view
+  cannot follow is plain text, and a link to the web is none.
+- **In the view, a link into the book is a link** to its section with the block in the address (`?block=3`). The section
+  brings that block into view and outlines it in the same look as 86.a. The page scrolls; nothing moves.
+- **A note's mark also holds its note's text in a card** under the pointer: the card's title is the mark ("Note 11"), and a
+  row says where the mark leads. It is data under the pointer, never a browser tooltip.
+- **One component for one run's look** (`EpubRunText`): `EpubRuns` wraps it in a link or a card, so the styles stand in one
+  place.
+
+**Measured:**
+- Python tests:
+  - a link and a note passed through;
+  - a note without a link, and a link the view cannot follow, served as plain text;
+  - each line's block in the core's order, a stamped line still counted, a nested item its own.
+- Unit tests:
+  - a note's mark as a link to its block, with the note's text in its card and no `title` among the blocks;
+  - a cross reference as a link;
+  - the block a link led to outlined and scrolled into view.
+- A browser check over the invented EPUB:
+  - the note's text in its card under the pointer, the card in the window;
+  - the click leading to the next section's table row, outlined, dashed and in view;
+  - the target section's boxes the same as without the target.
+  It ends on its own failing case: a border in the outline's place, which moves them.
+- On this machine, without any text leaving the browser:
+  - every link in four licensed EPUBs leads to a block the view shows: thousands of links, the notes among them;
+  - in the three sections line 1 named, the marks and links matched the API's, each card held its note whole and stood in
+    the window, each click outlined exactly the named block in view, nothing moved, and there was no console error.
+430 unit tests, 109 checks in the browser (2 skipped on today's data), 1,882 Python tests.

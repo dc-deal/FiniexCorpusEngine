@@ -17,14 +17,14 @@ defineProps<{
   at: string  // the list's place in the section, the key its items' places build on
   kb: KnowledgeBase
   work: string
-  cover: (chunks: number[] | null | undefined, key: string) => Record<string, unknown>
+  cover: (chunks: number[] | null | undefined, key: string, blocks?: (number | null | undefined)[]) => Record<string, unknown>
 }>()
 </script>
 
 <template>
   <component :is="numbered ? 'ol' : 'ul'" class="block-list">
     <li v-for="(line, row) in lines" :key="row">
-      <div class="item" v-bind="cover(line.chunks, `${at}.${row}`)"><EpubRuns :runs="line.runs" :kb="kb" :work="work" /></div>
+      <div class="item" v-bind="cover(line.chunks, `${at}.${row}`, [line.block])"><EpubRuns :runs="line.runs" :kb="kb" :work="work" /></div>
       <EpubList v-if="line.items?.length" :lines="line.items" :numbered="Boolean(line.items_numbered)" :at="`${at}.${row}`" :kb="kb" :work="work" :cover="cover" />
     </li>
   </component>

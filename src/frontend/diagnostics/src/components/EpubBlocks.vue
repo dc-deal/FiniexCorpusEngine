@@ -18,22 +18,28 @@ type Group = NonNullable<EpubSection['blocks']>[number]
  * reaches the page as markup. The raw text stays a switch away, in the view.
  *
  * Each block names the chunks the API says hold it (86.a): a line of a list, a table or a term list its own, a block drawn
- * as one (a paragraph, a code block, a figure) its group's. The pointer on it says so, and `lit` says which to outline.
+ * as one (a paragraph, a code block, a figure) its group's. The pointer on it says so, and `lit` says which to outline. Each
+ * names its blocks in the core's order too (88.a), so a link into the book finds its target, and the `target` block is
+ * outlined as a chunk's blocks are.
  */
 const props = defineProps<{
   groups: Group[]
   kb: KnowledgeBase
   work: string
   lit?: (chunks: number[] | null | undefined, key: string) => boolean
+  target?: number | null  // the block a link led to (88.a)
 }>()
 
 const emit = defineEmits<{ point: [block: PointedBlock | null] }>()
 
-// a block's chunks on the element, its outline, and the pointer on it said; `key` its place, a group's or a line's in it
-function cover(chunks: number[] | null | undefined, key: string) {
+// a block's chunks and its blocks on the element, its outline, and the pointer on it said; `key` its place, a group's or a
+// line's in it, `blocks` its lines' places in the core's order
+function cover(chunks: number[] | null | undefined, key: string, blocks: (number | null | undefined)[] = []) {
+  const placed = blocks.filter((block): block is number => typeof block === 'number')
   return {
-    'class': { 'cover-lit': props.lit?.(chunks, key) ?? false },
+    'class': { 'cover-lit': props.lit?.(chunks, key) ?? false, 'block-target': props.target != null && placed.includes(props.target) },
     'data-chunks': chunks?.length ? chunks.join(' ') : undefined,
+    'data-blocks': placed.length ? placed.join(' ') : undefined,
     'onMouseenter': () => emit('point', chunks?.length ? { key, chunks } : null),
     'onMouseleave': () => emit('point', null),
   }
@@ -43,17 +49,17 @@ function cover(chunks: number[] | null | undefined, key: string) {
 <template>
   <div class="epub-blocks" data-part="epub-blocks">
     <template v-for="(group, at) in groups" :key="at">
-      <p v-if="group.kind === 'paragraph'" class="block-paragraph" data-kind="paragraph" v-bind="cover(group.chunks, `g${at}`)">
+      <p v-if="group.kind === 'paragraph'" class="block-paragraph" data-kind="paragraph" v-bind="cover(group.chunks, `g${at}`, group.lines.map(line => line.block))">
         <EpubRuns :runs="group.lines[0]?.runs ?? []" :kb="kb" :work="work" />
       </p>
-      <blockquote v-else-if="group.kind === 'quote'" class="block-quote" data-kind="quote" v-bind="cover(group.chunks, `g${at}`)">
+      <blockquote v-else-if="group.kind === 'quote'" class="block-quote" data-kind="quote" v-bind="cover(group.chunks, `g${at}`, group.lines.map(line => line.block))">
         <EpubRuns :runs="group.lines[0]?.runs ?? []" :kb="kb" :work="work" />
       </blockquote>
-      <pre v-else-if="group.kind === 'code'" class="block-code" data-kind="code" v-bind="cover(group.chunks, `g${at}`)"><template v-for="(line, row) in group.lines" :key="row"><EpubRuns :runs="line.runs" :kb="kb" :work="work" /><template v-if="row < group.lines.length - 1">{{ '\n' }}</template></template></pre>
-      <p v-else-if="group.kind === 'caption'" class="block-caption" data-kind="caption" v-bind="cover(group.chunks, `g${at}`)">
+      <pre v-else-if="group.kind === 'code'" class="block-code" data-kind="code" v-bind="cover(group.chunks, `g${at}`, group.lines.map(line => line.block))"><template v-for="(line, row) in group.lines" :key="row"><EpubRuns :runs="line.runs" :kb="kb" :work="work" /><template v-if="row < group.lines.length - 1">{{ '\n' }}</template></template></pre>
+      <p v-else-if="group.kind === 'caption'" class="block-caption" data-kind="caption" v-bind="cover(group.chunks, `g${at}`, group.lines.map(line => line.block))">
         <EpubRuns :runs="group.lines[0]?.runs ?? []" :kb="kb" :work="work" />
       </p>
-      <figure v-else-if="group.kind === 'image' && group.lines[0]?.image" class="block-image" data-kind="image" v-bind="cover(group.chunks, `g${at}`)">
+      <figure v-else-if="group.kind === 'image' && group.lines[0]?.image" class="block-image" data-kind="image" v-bind="cover(group.chunks, `g${at}`, group.lines.map(line => line.block))">
         <img :src="epubImageUrl(kb, work, group.lines[0].image.href)" :alt="group.lines[0].image.alt" loading="lazy">
         <figcaption v-if="group.lines[0].image.alt">{{ group.lines[0].image.alt }}</figcaption>
       </figure>
@@ -61,7 +67,7 @@ function cover(chunks: number[] | null | undefined, key: string) {
       <div v-else-if="group.kind === 'table'" class="block-table scroll-x" data-kind="table">
         <table>
           <tbody>
-            <tr v-for="(line, row) in group.lines" :key="row" v-bind="cover(line.chunks, `g${at}.${row}`)">
+            <tr v-for="(line, row) in group.lines" :key="row" v-bind="cover(line.chunks, `g${at}.${row}`, [line.block])">
               <component
                 :is="cell.header ? 'th' : 'td'"
                 v-for="(cell, column) in line.cells ?? []"
@@ -77,8 +83,8 @@ function cover(chunks: number[] | null | undefined, key: string) {
       </div>
       <dl v-else-if="group.kind === 'terms'" class="block-terms" data-kind="terms">
         <template v-for="(line, row) in group.lines" :key="row">
-          <dt v-if="line.kind === 'term'" v-bind="cover(line.chunks, `g${at}.${row}`)"><EpubRuns :runs="line.runs" :kb="kb" :work="work" /></dt>
-          <dd v-else v-bind="cover(line.chunks, `g${at}.${row}`)"><EpubRuns :runs="line.runs" :kb="kb" :work="work" /></dd>
+          <dt v-if="line.kind === 'term'" v-bind="cover(line.chunks, `g${at}.${row}`, [line.block])"><EpubRuns :runs="line.runs" :kb="kb" :work="work" /></dt>
+          <dd v-else v-bind="cover(line.chunks, `g${at}.${row}`, [line.block])"><EpubRuns :runs="line.runs" :kb="kb" :work="work" /></dd>
         </template>
       </dl>
     </template>

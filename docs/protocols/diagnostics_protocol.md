@@ -1308,3 +1308,16 @@ The record of how the diagnostics frontend came about, mistakes included.
     - A `sed` meant to remove the formula for the failing case matched nothing, so it was redone in Python.
     - The end state was checked before line 1's switch, with the core's style added in memory in a preview container, not
       in any file.
+- **88.a, loader 6** (5 Dec), on line 1's 608298a (a run's `link` and `note`).
+  - `epub_works`: `EpubLink`, `EpubRun.link` and `.note`, `link_of`, and `EpubLine.block`, numbered before a stamped line
+    drops.
+  - View:
+    - `EpubRunText` holds one run's look. `EpubRuns` sets a link as a `RouterLink`, and a note's mark inside a `HoverCard`
+      with the note as its lead.
+    - `EpubBlocks` and `EpubList` name each element's blocks (`data-blocks`) and outline the `target`.
+    - The route takes `?block=`, and `EpubSectionView` scrolls the target into view.
+    - `.block-target` shares `.cover-lit`'s look in `base.css`.
+  - What went wrong:
+    - The loader-4 fields had moved the anchor an edit script looked for; the script stopped before writing anything.
+    - A unit test held the whole view to "no `title`", but the shared `PagerLinks` still sets one. That component is not
+      touched here, so the test holds the book's blocks to it instead.

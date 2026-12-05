@@ -94,9 +94,11 @@ export const router = createRouter({
       name: 'epub-section',
       component: () => import('@/views/EpubSectionView.vue'),
       sensitive: true,
-      // the section as the book sets it beside its chunks: two panes side by side, as a PDF page (83.a addendum)
+      // the section as the book sets it beside its chunks: two panes side by side, as a PDF page (83.a addendum); `?block=3`
+      // the block a link into the book led to (88.a)
       meta: { label: 'Section', wide: true },
-      props: route => ({ kb: route.params.kb as KnowledgeBase, work: String(route.params.work), section: String(route.params.section) }),
+      props: route => ({ kb: route.params.kb as KnowledgeBase, work: String(route.params.work), section: String(route.params.section),
+        block: typeof route.query.block === 'string' && /^\d+$/.test(route.query.block) ? Number(route.query.block) : null }),
     },
     // a book's companion code (#12, the operator's 3.a): its folders and files, and one file numbered, its label one encoded
     // segment as the librarian's `view_url` gives it (`Indicators%2FA.txt`), the lines a hit names in `?lines=12-31`; only the

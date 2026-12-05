@@ -208,6 +208,41 @@ describe('a licensed EPUB work (123.a)', () => {
     expect(view.find('[data-part="epub-blocks"]').text()).not.toContain('\\(')
   })
 
+  it('makes a note\'s mark a link to its note with the note\'s text in a card, and a cross reference a link (88.a)', async () => {
+    vi.mocked(getEpubSection).mockResolvedValue(aSection({ blocks: [
+      { kind: 'paragraph', numbered: null, lines: [{ kind: 'paragraph', cells: null, image: null, block: 0, runs: [
+        { text: 'Herons wade', style: null, image: null },
+        { text: '1', style: 'sup', image: null, link: { label: 's2', block: 0 }, note: '1 Herons are birds.' },
+        { text: ', see ', style: null, image: null }, { text: 'the next chapter', style: null, image: null, link: { label: 's3', block: 4 } }] }] },
+    ] }))
+    const view = mount(EpubSectionView, { props: { kb: 'licensed', work: KEY, section: 's1' }, global: { plugins: [createPinia(), router] } })
+    await flushPromises()
+    const mark = view.find('[data-part="note-mark"]')
+    expect([mark.element.tagName, mark.attributes('href'), mark.find('sup').text()]).toEqual(['A', `#/licensed/epub/${KEY}/s2?block=0`, '1'])
+    expect(view.find('[data-part="book-link"]').attributes('href')).toBe(`#/licensed/epub/${KEY}/s3?block=4`)
+    // the note's text in the card the mark's host opens, as data under the pointer, never a browser tooltip
+    await view.find('.hover-card-host').trigger('focusin')
+    const card = view.find('[data-part="hover-card"]')
+    expect(card.find('.card-title').text()).toBe('Note 1')
+    expect(card.find('[data-part="note-text"]').text()).toBe('1 Herons are birds.')
+    expect(view.find('[data-part="epub-blocks"] [title]').exists()).toBe(false)
+  })
+
+  it('outlines the block a link led to and brings it into view, the page scrolled, nothing moved (88.a)', async () => {
+    const scrolled = vi.fn()
+    Element.prototype.scrollIntoView = scrolled
+    const paragraph = (text: string, block: number) => ({ kind: 'paragraph' as const, numbered: null, lines: [
+      { kind: 'paragraph' as const, cells: null, image: null, block, runs: [{ text, style: null, image: null }] }] })
+    vi.mocked(getEpubSection).mockResolvedValue(aSection({ blocks: [paragraph('one', 0), paragraph('two', 2), paragraph('three', 3)] }))
+    const view = mount(EpubSectionView, { props: { kb: 'licensed', work: KEY, section: 's1', block: 2 }, global: { plugins: [createPinia(), router] } })
+    await flushPromises()
+    const blocks = view.find('[data-part="epub-blocks"]')
+    expect(blocks.findAll('[data-blocks]').map(block => block.attributes('data-blocks'))).toEqual(['0', '2', '3'])
+    expect(blocks.findAll('.block-target').map(block => block.text())).toEqual(['two'])
+    expect(scrolled).toHaveBeenCalledWith({ block: 'center' })
+    expect(scrolled.mock.contexts[0]).toBe(blocks.find('[data-blocks="2"]').element)
+  })
+
   it('says why the search holds no chunk of a section, in the API\'s words', async () => {
     vi.mocked(getEpubSection).mockResolvedValue(aSection({ chunks: null, chunks_why_not: 'the private index holds no chunk of this section on this machine' }))
     const view = mount(EpubSectionView, { props: { kb: 'licensed', work: KEY, section: 's1' }, global: { plugins: [createPinia(), router] } })
