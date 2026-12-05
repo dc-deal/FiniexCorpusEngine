@@ -4299,6 +4299,17 @@
             ],
             "title": "Items Numbered"
           },
+          "block": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Block"
+          },
           "chunks": {
             "anyOf": [
               {
@@ -4320,6 +4331,25 @@
         ],
         "title": "EpubLine",
         "description": "One block of the section, one line of its text (the core's `blocks`): its kind, its runs, a row's cells; an image\nstanding alone where a line holds nothing but its mark; a list item's own list, the items of a list inside it."
+      },
+      "EpubLink": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "block": {
+            "type": "integer",
+            "title": "Block"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "block"
+        ],
+        "title": "EpubLink",
+        "description": "Where a link inside the book leads (88.a): the section, as the librarian labels it, and the block within it, in the\ncore's order of the section's blocks."
       },
       "EpubPart": {
         "properties": {
@@ -4412,11 +4442,32 @@
               }
             ],
             "title": "Display"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EpubLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
           }
         },
         "type": "object",
         "title": "EpubRun",
-        "description": "A run of a line's text in one style (83.a): none, bold, italic, sup, sub or code, as the book sets it; a formula the\npublisher keeps as MathML (84.a), its bare LaTeX, in the line or displayed; or an image where its mark stands, inline in\nthe line. Text only, never the book's markup: the view builds its elements from it."
+        "description": "A run of a line's text in one style (83.a): none, bold, italic, sup, sub or code, as the book sets it; a formula the\npublisher keeps as MathML (84.a), its bare LaTeX, in the line or displayed; or an image where its mark stands, inline in\nthe line. Text only, never the book's markup: the view builds its elements from it. A run inside a link into the book\nnames where it leads, and a note's mark its note's text (88.a); a link to the web is no link here."
       },
       "EpubSection": {
         "properties": {

@@ -52,15 +52,26 @@ class EpubPart(BaseModel):
     image: EpubImage | None = None
 
 
+class EpubLink(BaseModel):
+    """Where a link inside the book leads (88.a): the section, as the librarian labels it, and the block within it, in the
+    core's order of the section's blocks."""
+
+    label: str
+    block: int
+
+
 class EpubRun(BaseModel):
     """A run of a line's text in one style (83.a): none, bold, italic, sup, sub or code, as the book sets it; a formula the
     publisher keeps as MathML (84.a), its bare LaTeX, in the line or displayed; or an image where its mark stands, inline in
-    the line. Text only, never the book's markup: the view builds its elements from it."""
+    the line. Text only, never the book's markup: the view builds its elements from it. A run inside a link into the book
+    names where it leads, and a note's mark its note's text (88.a); a link to the web is no link here."""
 
     text: str | None = None
     style: Literal['bold', 'italic', 'sup', 'sub', 'code', 'math'] | None = None
     image: EpubImage | None = None
     display: bool | None = None  # a formula's: displayed, set apart from the line (`\[ … \]`), rather than in it (`\( … \)`)
+    link: EpubLink | None = None
+    note: str | None = None  # a note's mark's: the note's text, cut by the core at 1,000 characters
 
 
 STYLES = ('bold', 'italic', 'sup', 'sub', 'code', 'math')
@@ -90,6 +101,8 @@ class EpubLine(BaseModel):
     # core's `level`, served as the nesting it stands for, so the view sets nested lists as a browser does)
     items: list['EpubLine'] | None = None
     items_numbered: bool | None = None
+    # its place among the section's blocks in the core's order, which a link into the book names (88.a)
+    block: int | None = None
     # the chunks that hold it (86.a), by their numbers: where its place in the section's indexed text meets theirs; [] where
     # none does, None where the search holds no chunk of the section
     chunks: list[int] | None = None
@@ -296,6 +309,14 @@ def math_runs(text: str) -> list[EpubRun]:
                     display=one['display'] is not None) for one in found]
 
 
+def link_of(link: object) -> EpubLink | None:
+    """A run's link as the core names it (88.a), `{'label': 's12', 'block': 3}`; None for anything else, so a link the view
+    cannot follow is plain text."""
+    if not isinstance(link, dict) or not isinstance(link.get('label'), str) or not isinstance(link.get('block'), int):
+        return None
+    return EpubLink(label=link['label'], block=link['block'])
+
+
 def runs_of(runs: list[dict], images: Iterator[EpubImage]) -> list[EpubRun]:
     """A line's runs, each split where an image's mark stands and the image set there, the next of the section's images;
     a mark without an image stays out, as in the parts. NUL is never served, as the text's is not. A style the view does not
@@ -303,10 +324,12 @@ def runs_of(runs: list[dict], images: Iterator[EpubImage]) -> list[EpubRun]:
     out: list[EpubRun] = []
     for run in runs:
         style = run.get('style') if run.get('style') in STYLES else None
+        link, note = link_of(run.get('link')), run.get('note')
         pieces = str(run.get('text') or '').replace('\x00', '').split(IMAGE_MARK)
         for at, piece in enumerate(pieces):
             if piece:
-                out.extend(math_runs(piece) if style == 'math' else [EpubRun(text=piece, style=style)])
+                out.extend(math_runs(piece) if style == 'math' else [
+                    EpubRun(text=piece, style=style, link=link, note=str(note) if link and note else None)])
             if at < len(pieces) - 1 and (image := next(images, None)) is not None:
                 out.append(EpubRun(image=image))
     return out
@@ -342,8 +365,9 @@ def blocks_of(blocks: list[dict] | None, images: list[EpubImage], marks: list[st
     queue = iter(images)
     groups: list[EpubGroup] = []
     open_items: list[tuple[int, EpubLine]] = []  # the last list's items a deeper one may stand under, by their depth
-    for block in blocks:
+    for index, block in enumerate(blocks):
         line = line_of(block, queue)
+        line.block = index  # its place in the core's order, counted before a stamped line drops, as a link names it
         text = str(block.get('text') or '')
         if marks and any(mark in text.lower() for mark in marks):
             continue

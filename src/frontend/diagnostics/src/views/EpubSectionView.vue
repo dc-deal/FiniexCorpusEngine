@@ -34,6 +34,7 @@ const props = defineProps<{
   kb: KnowledgeBase
   work: string
   section: string
+  block?: number | null  // the block a link into the book led to (88.a)
 }>()
 
 const store = useEpubStore()
@@ -51,6 +52,14 @@ useViewName(() => (shown.value ? `${shown.value.work_title} ${shown.value.label}
 // readable, the book's blocks, where the API gives them; raw, the text in its runs with its line breaks, always a switch away
 const asked = ref<'readable' | 'raw'>('readable')
 const mode = computed(() => (shown.value?.blocks ? asked.value : 'raw'))
+
+// the block a link led to (88.a), brought into view once the section stands, and outlined by EpubBlocks; the page scrolls,
+// nothing moves
+const bookPane = ref<HTMLElement | null>(null)
+watch([shown, () => props.block, mode], () => {
+  if (props.block == null || !shown.value) return
+  bookPane.value?.querySelector<HTMLElement>(`[data-blocks~="${props.block}"]`)?.scrollIntoView({ block: 'center' })
+}, { flush: 'post' })
 
 function neighbour(label: string | null | undefined) {
   return label ? { to: { name: 'epub-section', params: { kb: props.kb, work: props.work, section: label } }, label } : null
@@ -85,12 +94,20 @@ function neighbour(label: string | null | undefined) {
         <span class="analysis-hint">the section as the book sets it, beside the chunks the search holds of it; the pointer on one outlines the other</span>
       </template>
       <SideBySide>
-        <div class="book-pane" data-part="book-pane">
+        <div ref="bookPane" class="book-pane" data-part="book-pane">
           <div v-if="shown.blocks" class="mode">
             <AppButton size="compact" :active="mode === 'readable'" data-mode="readable" @click="asked = 'readable'">readable</AppButton>
             <AppButton size="compact" :active="mode === 'raw'" data-mode="raw" @click="asked = 'raw'">raw</AppButton>
           </div>
-          <EpubBlocks v-if="mode === 'readable' && shown.blocks" :groups="shown.blocks" :kb="kb" :work="work" :lit="blockLit" @point="pointBlock" />
+          <EpubBlocks
+            v-if="mode === 'readable' && shown.blocks"
+            :groups="shown.blocks"
+            :kb="kb"
+            :work="work"
+            :lit="blockLit"
+            :target="block"
+            @point="pointBlock"
+          />
           <!-- the text in its runs, its line breaks kept; an image where its mark stood, inline in its line or a block of its own -->
           <div v-else class="section-text" data-part="section-text">
             <template v-for="(part, at) in shown.parts" :key="at">

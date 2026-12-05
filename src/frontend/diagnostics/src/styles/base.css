@@ -87,9 +87,11 @@ summary,
  * A chunk and the blocks of the book it holds, outlined together while the pointer is on one of them (the operator's 86.a,
  * 5 Dec): the annotation role and its dash, as a chunk's boundary is drawn. An outline takes no room, so nothing moves ("the
  * frame may move nothing in the design"); it stands a little outside the box, clear of the glyphs at its edge. One class for
- * the EPUB's blocks, an HTML original's blocks and the chunks beside both.
+ * the EPUB's blocks, an HTML original's blocks and the chunks beside both; and the same look for the block a link into the
+ * book led to (88.a), outlined while the address names it.
  */
-.cover-lit {
+.cover-lit,
+.block-target {
   outline: 2px dashed var(--color-annotation);
   outline-offset: 2px;
 }

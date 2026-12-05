@@ -1239,29 +1239,32 @@ test('a page stacks its panes on a phone, its form scrolling in its own box, and
 const EPUB_KEY = 'an_invented_epub'
 const EPUB_PATHS = ['One', 'Two', 'Chapter Three › A Subsection Whose Heading Runs Long Enough to Wrap on a Phone', 'Four › Short', 'Five']
 const epubRun = (text: string, style: string | null = null) => ({ text, style, image: null })
-const epubLine = (kind: string, runs: object[], chunks: number[]) => ({ kind, runs, cells: null, image: null, chunks })
+const epubLine = (kind: string, runs: object[], chunks: number[], block: number) => ({ kind, runs, cells: null, image: null, chunks, block })
+const EPUB_NOTE = 'An invented note on the row that spans two.'
 
 // each block names the chunks that hold it, as the API places them (86.a): chunk 1 the paragraph and the list, chunk 2 from the
-// list's second item, which both hold, to the figure
+// list's second item, which both hold, to the figure; and its place in the core's order (88.a), which a note's mark in the
+// paragraph names: the table's second row in the next section
 function anEpubSection(at: number): object {
   return {
     knowledge_base: 'licensed', source_id: EPUB_KEY, work_title: 'An Invented EPUB', label: `s${at + 1}`, heading_path: EPUB_PATHS[at],
     place: `OEBPS/text/ch${at + 1}.xhtml`, parts: [{ kind: 'text', text: 'An invented paragraph, its words in its runs.\n', image: null }],
     blocks: [
       { kind: 'paragraph', numbered: null, chunks: [1], lines: [epubLine('paragraph', [epubRun('An invented paragraph, '),
-        epubRun('its words', 'italic'), epubRun(' in its '), epubRun('runs', 'bold'), epubRun(' beside '),
+        epubRun('its words', 'italic'), epubRun(' in its '), epubRun('runs', 'bold'),
+        { text: '7', style: 'sup', image: null, link: { label: `s${at + 2}`, block: 6 }, note: EPUB_NOTE }, epubRun(' beside '),
         { text: null, style: null, image: { href: 'OEBPS/images/eq.svg', alt: 'an invented formula', inline: true } }, epubRun(' and '),
-        { text: '\\Sigma w_i = 1', style: 'math', image: null, display: false }, epubRun('.')], [1])] },
+        { text: '\\Sigma w_i = 1', style: 'math', image: null, display: false }, epubRun('.')], [1], 0)] },
       // a numbered list, a bulleted list inside its second item (loader 4); a cell spanning two rows
-      { kind: 'list', numbered: true, chunks: [1, 2], lines: [epubLine('list_item', [epubRun('a first item')], [1]),
-        { ...epubLine('list_item', [epubRun('a second item')], [1, 2]), items_numbered: false,
-          items: [epubLine('list_item', [epubRun('a nested point')], [2]), epubLine('list_item', [epubRun('another nested point')], [2])] }] },
+      { kind: 'list', numbered: true, chunks: [1, 2], lines: [epubLine('list_item', [epubRun('a first item')], [1], 1),
+        { ...epubLine('list_item', [epubRun('a second item')], [1, 2], 2), items_numbered: false,
+          items: [epubLine('list_item', [epubRun('a nested point')], [2], 3), epubLine('list_item', [epubRun('another nested point')], [2], 4)] }] },
       { kind: 'table', numbered: null, chunks: [2], lines: [
-        { kind: 'row', runs: [], image: null, chunks: [2], cells: [{ runs: [epubRun('An invented strategy')], header: true, colspan: 2, rowspan: 1 }] },
-        { kind: 'row', runs: [], image: null, chunks: [2], cells: [{ runs: [epubRun('long')], header: false, colspan: 1, rowspan: 2 },
+        { kind: 'row', runs: [], image: null, chunks: [2], block: 5, cells: [{ runs: [epubRun('An invented strategy')], header: true, colspan: 2, rowspan: 1 }] },
+        { kind: 'row', runs: [], image: null, chunks: [2], block: 6, cells: [{ runs: [epubRun('long')], header: false, colspan: 1, rowspan: 2 },
           { runs: [epubRun('short')], header: false, colspan: 1, rowspan: 1 }] },
-        { kind: 'row', runs: [], image: null, chunks: [2], cells: [{ runs: [epubRun('shorter')], header: false, colspan: 1, rowspan: 1 }] }] },
-      { kind: 'image', numbered: null, chunks: [2], lines: [{ kind: 'image', runs: [], cells: null, chunks: [2],
+        { kind: 'row', runs: [], image: null, chunks: [2], block: 7, cells: [{ runs: [epubRun('shorter')], header: false, colspan: 1, rowspan: 1 }] }] },
+      { kind: 'image', numbered: null, chunks: [2], lines: [{ kind: 'image', runs: [], cells: null, chunks: [2], block: 8,
         image: { href: 'OEBPS/images/figure.svg', alt: 'an invented figure', inline: false } }] },
     ],
     chunks: [
@@ -1472,6 +1475,43 @@ test('an HTML chunk outlines the blocks of the original it holds and a block its
   expect(await analysisBoxes(page, entry), 'a box moved under the outline').toEqual(still)
   await page.mouse.move(0, 0)
   await expect.poll(() => coverLit(page, entry)).toEqual(NONE_LIT)
+})
+
+// 88.a (the operator on a note's mark, 5 Dec: "a reference to 11: where to?"): the pointer resting on a mark shows its note's
+// text in a card, and a click leads to the block the link names, in its section, brought into view and outlined as a chunk's
+// blocks are, the layout not moved by the outline
+test('a note\'s mark shows its note and leads to its block, brought into view and outlined, nothing moved (88.a)', async ({ page }) => {
+  await anInventedEpub(page)
+  // the target section as it stands without a target: its boxes, from the analysis's own corner
+  await page.goto(`/#/licensed/epub/${EPUB_KEY}/s3`)
+  await settled(page)
+  const images = page.locator('[data-part="epub-blocks"] img')
+  await expect.poll(() => images.evaluateAll(all => all.length > 0 && all.every(image => (image as HTMLImageElement).naturalWidth > 0))).toBe(true)
+  const plain = await analysisBoxes(page)
+  await page.goto(`/#/licensed/epub/${EPUB_KEY}/s2`)
+  await settled(page)
+  // the note's text in its card under the pointer
+  const mark = page.locator('[data-part="note-mark"]')
+  await mark.hover()
+  const card = page.locator('[data-part="hover-card"]')
+  await expect(card.locator('.card-title')).toHaveText('Note 7')
+  await expect(card.locator('[data-part="note-text"]')).toHaveText(EPUB_NOTE)
+  await expect(card).toBeInViewport()
+  // a click leads to the block, the second row of the next section's table
+  await mark.click()
+  await expect.poll(() => decodeURIComponent(page.url())).toContain(`#/licensed/epub/${EPUB_KEY}/s3?block=6`)
+  await settled(page)
+  const target = page.locator('[data-part="epub-blocks"] .block-target')
+  await expect(target).toHaveCount(1)
+  await expect(target).toHaveAttribute('data-blocks', '6')
+  await expect(target).toBeInViewport()
+  expect(await target.evaluate(row => `${getComputedStyle(row).outlineStyle} ${getComputedStyle(row).outlineWidth}`)).toBe('dashed 2px')
+  await page.mouse.move(0, 0)
+  await expect.poll(() => images.evaluateAll(all => all.every(image => (image as HTMLImageElement).naturalWidth > 0))).toBe(true)
+  expect(await analysisBoxes(page), 'a box moved under the target\'s outline').toEqual(plain)
+  // and the check sees a frame that moves things: a border in the outline's place
+  await page.addStyleTag({ content: '.block-target { border: 2px solid; }' })
+  expect(await analysisBoxes(page)).not.toEqual(plain)
 })
 
 // 179 (the operator: "Lab has no indentation ... the same style and indentation concept"): every fold is the one FoldSection, its

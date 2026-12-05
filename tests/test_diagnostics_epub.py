@@ -232,6 +232,30 @@ def test_a_served_section_counts_its_formulas_and_its_reading_says_what_no_model
                                               'short': '2 images not read'}
 
 
+def test_a_run_in_a_link_names_where_it_leads_and_a_note_s_mark_its_note():
+    """88.a: the core names a link's target section and block, and a note's mark its note; the API passes both through. A
+    note without a link, or a link it cannot follow, is no link: the run stays plain text."""
+    runs = epub_works.runs_of([
+        {'text': 'Herons wade', 'style': None},
+        {'text': '1', 'style': 'sup', 'link': {'label': 's2', 'block': 0}, 'note': '1 Herons are birds.'},
+        {'text': 'the next chapter', 'style': None, 'link': {'label': 's3', 'block': 0}},
+        {'text': 'odd', 'style': None, 'link': {'label': 's3'}, 'note': 'a note on nothing'},
+        {'text': 'loose', 'style': None, 'note': 'no link'}], iter([]))
+    said = [(run.text, run.style, run.link.model_dump() if run.link else None, run.note) for run in runs]
+    assert said == [('Herons wade', None, None, None), ('1', 'sup', {'label': 's2', 'block': 0}, '1 Herons are birds.'),
+                    ('the next chapter', None, {'label': 's3', 'block': 0}, None), ('odd', None, None, None), ('loose', None, None, None)]
+
+
+def test_each_line_names_its_block_in_the_core_s_order_a_stamped_one_still_counted():
+    """88.a: a link names its target block by its place among the section's blocks as the core gives them, so a line keeps
+    that place though a stamped line before it is left out, and a nested item keeps its own."""
+    raw = [{'kind': 'paragraph', 'text': 'a stamped line', 'runs': [{'text': 'a stamped line', 'style': None}]},
+           {'kind': 'paragraph', 'text': 'One.', 'runs': [{'text': 'One.', 'style': None}]},
+           an_item('Research', 1, True), an_item('Where', 2, False), an_item('Data', 1, True)]
+    groups = epub_works.blocks_of(raw, [], ['a stamped line'])
+    assert [line.block for line in epub_works.walked([line for group in groups for line in group.lines])] == [1, 2, 3, 4]
+
+
 def test_a_line_that_holds_only_an_image_is_the_image_standing_alone():
     image = epub_works.EpubImage(href='f.png', alt='a figure', inline=False)
     [group] = epub_works.blocks_of([{'kind': 'paragraph', 'text': IMAGE_MARK, 'runs': [{'text': IMAGE_MARK, 'style': None}]}], [image], [])

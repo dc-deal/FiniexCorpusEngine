@@ -1559,8 +1559,21 @@ export interface components {
             items?: components["schemas"]["EpubLine"][] | null;
             /** Items Numbered */
             items_numbered?: boolean | null;
+            /** Block */
+            block?: number | null;
             /** Chunks */
             chunks?: number[] | null;
+        };
+        /**
+         * EpubLink
+         * @description Where a link inside the book leads (88.a): the section, as the librarian labels it, and the block within it, in the
+         *     core's order of the section's blocks.
+         */
+        EpubLink: {
+            /** Label */
+            label: string;
+            /** Block */
+            block: number;
         };
         /**
          * EpubPart
@@ -1580,7 +1593,8 @@ export interface components {
          * EpubRun
          * @description A run of a line's text in one style (83.a): none, bold, italic, sup, sub or code, as the book sets it; a formula the
          *     publisher keeps as MathML (84.a), its bare LaTeX, in the line or displayed; or an image where its mark stands, inline in
-         *     the line. Text only, never the book's markup: the view builds its elements from it.
+         *     the line. Text only, never the book's markup: the view builds its elements from it. A run inside a link into the book
+         *     names where it leads, and a note's mark its note's text (88.a); a link to the web is no link here.
          */
         EpubRun: {
             /** Text */
@@ -1590,6 +1604,9 @@ export interface components {
             image?: components["schemas"]["EpubImage"] | null;
             /** Display */
             display?: boolean | null;
+            link?: components["schemas"]["EpubLink"] | null;
+            /** Note */
+            note?: string | null;
         };
         /** EpubSection */
         EpubSection: {
