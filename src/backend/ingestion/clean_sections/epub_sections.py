@@ -25,15 +25,18 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import unquote
 
-from bs4 import BeautifulSoup, CData, NavigableString, Tag
+from bs4 import BeautifulSoup, CData, Comment, NavigableString, Tag
 
-from backend.ingestion.clean_sections import html_sections
+from backend.configuration import data_paths
+from backend.ingestion.clean_sections import epub_formulas, html_sections
+from backend.ingestion.clean_sections.epub_formulas import Formulas
 from backend.ingestion.sections import Section
 
 # 82.a (5 Dec 2026): styled headings read as headings, an overlong section split; 3: styled spans (F1); 4 (the EPUB review of
 # 5 Dec): no text dropped (h5 and h6, a table's caption, text standing beside a block in a div or an aside), a nested list's
-# items each a line of its own
-LOADER_VERSION = 4
+# items each a line of its own; 5 (84.a): a formula the publisher keeps as MathML is its LaTeX, checked by a round trip, in
+# place of its image
+LOADER_VERSION = 5
 IMAGE_MARK = '⟦image⟧'
 # A paragraph whose class names a heading is one, where a publisher styles its headings instead of tagging them (5 Dec 2026:
 # one book set every subheading as <p class="heading-3">, so each of its 30 chapters was one section, the longest 79,607
@@ -73,6 +76,10 @@ class Image:
 class EpubSection:
     section: Section
     images: list[Image] = field(default_factory=list)
+    formulas: int = 0  # formulas set from the publisher's MathML (84.a), where an image or a spoken alt text stood
+
+
+FORMULA = 'formula'  # the element a publisher's formula stands in until the walker reads it: its LaTeX, delimited
 
 
 @dataclass
@@ -229,10 +236,55 @@ def read_loose_text(soup: BeautifulSoup) -> int:
     return made
 
 
-def marked(html: bytes, document: str) -> tuple[str, list[Image]]:
+def mathml_of(soup: BeautifulSoup) -> list[str]:
+    """Every formula a document keeps as MathML: live in the text, or in a comment right after the image that sets it."""
+    found = [str(element) for element in soup.find_all(True) if element.name.split(':')[-1] == 'math'
+             and element.find_parent(lambda tag: tag.name.split(':')[-1] == 'math') is None]
+    for image in soup.find_all('img'):
+        if (comment := _comment_after(image)) is not None and (mathml := epub_formulas.commented_mathml(str(comment))):
+            found.append(mathml)
+    return found
+
+
+def _comment_after(image: Tag) -> Comment | None:
+    node = image.next_sibling
+    while isinstance(node, NavigableString) and not isinstance(node, Comment) and not node.strip():
+        node = node.next_sibling
+    return node if isinstance(node, Comment) else None
+
+
+def set_formulas(soup: BeautifulSoup, formulas: Formulas | None) -> list[str]:
+    """Each formula the publisher keeps as MathML, where its round trip holds, becomes its LaTeX in the place of the image
+    that set it (and the comment beside it) or of the live MathML (and its alt text, which may be spoken words: "StartFraction
+    … Over …"). Returns the delimited formulas in document order, so each section can count its own."""
+    if formulas is None:
+        return []
+
+    def put(element: Tag, formula) -> None:
+        holder = soup.new_tag(FORMULA)
+        holder.string = html_sections.delimited(formula.latex, formula.block).strip()
+        element.replace_with(holder)
+
+    for element in [tag for tag in soup.find_all(True) if tag.name.split(':')[-1] == 'math']:
+        if element.decomposed or element.find_parent(lambda tag: tag.name.split(':')[-1] == 'math') is not None:
+            continue
+        if (formula := formulas.get(str(element))) is not None:
+            put(element, formula)
+    for image in soup.find_all('img'):
+        comment = _comment_after(image)
+        mathml = epub_formulas.commented_mathml(str(comment)) if comment is not None else None
+        if mathml and (formula := formulas.get(mathml)) is not None:
+            comment.extract()
+            put(image, formula)
+    return [str(holder.string) for holder in soup.find_all(FORMULA)]  # in document order
+
+
+def marked(html, document: str, formulas: Formulas | None = None) -> tuple[str, list[Image], list[str]]:
     """The document with each image replaced by `IMAGE_MARK` where it stands, and the images in that order. An image on its
-    own becomes a paragraph of its own, so the walker, which reads paragraphs and headings, keeps its place."""
-    soup = BeautifulSoup(html, 'html.parser')
+    own becomes a paragraph of its own, so the walker, which reads paragraphs and headings, keeps its place. A formula the
+    publisher keeps as MathML is set first (`set_formulas`): its image is then no image of the section."""
+    soup = html if isinstance(html, BeautifulSoup) else BeautifulSoup(html, 'html.parser')
+    placed = set_formulas(soup, formulas)
     read_minor_headings(soup)
     read_loose_text(soup)
     promote_styled_headings(soup)
@@ -247,16 +299,33 @@ def marked(html: bytes, document: str) -> tuple[str, list[Image]]:
             paragraph = soup.new_tag('p')
             paragraph.string = IMAGE_MARK
             image.replace_with(paragraph)
-    return str(soup), images
+    return str(soup), images, placed
 
 
-def load_epub_sections(path: Path, source_id: str, with_blocks: bool = False) -> list[EpubSection]:
+def formulas_of(soups: list[BeautifulSoup], cache: Path | None) -> Formulas:
+    """A book's formulas, verified once for the whole book (`epub_formulas.Formulas`)."""
+    return Formulas([mathml for soup in soups for mathml in mathml_of(soup)], cache)
+
+
+def _count_in(text: str, placed: list[str]) -> int:
+    """How many of the formulas still to place stand in a section's text, in order: the walker keeps each as written, but
+    for runs of whitespace, which it collapses."""
+    count, at = 0, 0
+    while count < len(placed) and (found := text.find(' '.join(placed[count].split()), at)) >= 0:
+        at = found + len(' '.join(placed[count].split()))
+        count += 1
+    return count
+
+
+def load_epub_sections(path: Path, source_id: str, with_blocks: bool = False,
+                       formula_cache: Path | None = data_paths.EPUB_FORMULAS) -> list[EpubSection]:
     """Every document of the spine cut into sections at its headings, numbered across the book, each with its images.
 
     Args:
         path: The EPUB.
         source_id: The work's key, which the sections carry.
         with_blocks: Give each section its blocks too (`Section.blocks`, 83.a), for a view; the sections are the same.
+        formula_cache: Where the verdicts on the book's MathML formulas are kept (`epub_formulas`); None verifies them anew.
 
     Returns:
         The sections in reading order. A section's url is `<file name>/<document>#<anchor>`: where it stands in the EPUB.
@@ -264,13 +333,16 @@ def load_epub_sections(path: Path, source_id: str, with_blocks: bool = False) ->
     out: list[EpubSection] = []
     with zipfile.ZipFile(path) as archive:
         book = read_book(archive)
-        for document, label in book.documents:
-            html, images = marked(archive.read(document), document)
-            cut = html_sections.parse_sections(html, PROFILE_WITH_BLOCKS if with_blocks else PROFILE, source_id,
-                                               f'{path.name}/{document}', label or book.title)
-            for section in (part for whole in cut for part in split_long(whole)):
-                count = section.text.count(IMAGE_MARK)
-                section.ordinal = len(out)
-                out.append(EpubSection(section, images[:count]))
-                images = images[count:]
+        soups = [(document, label, BeautifulSoup(archive.read(document), 'html.parser')) for document, label in book.documents]
+    formulas = formulas_of([soup for _, _, soup in soups], formula_cache)
+    for document, label, soup in soups:
+        html, images, placed = marked(soup, document, formulas)
+        cut = html_sections.parse_sections(html, PROFILE_WITH_BLOCKS if with_blocks else PROFILE, source_id,
+                                           f'{path.name}/{document}', label or book.title)
+        for section in (part for whole in cut for part in split_long(whole)):
+            count = section.text.count(IMAGE_MARK)
+            set_here = _count_in(section.text, placed)
+            section.ordinal = len(out)
+            out.append(EpubSection(section, images[:count], set_here))
+            images, placed = images[count:], placed[set_here:]
     return out

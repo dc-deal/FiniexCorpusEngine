@@ -1,9 +1,10 @@
 """The EPUB route (decision 123.a): the spine in reading order, cut at headings, images kept where they stand."""
 
+import json
 import sys
 import zipfile
 
-from backend.ingestion.clean_sections import epub_sections
+from backend.ingestion.clean_sections import epub_formulas, epub_sections
 from backend.ingestion.clean_sections.epub_sections import IMAGE_MARK, load_epub_sections
 
 CONTAINER = ('<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
@@ -243,3 +244,38 @@ def test_an_inline_element_holding_paragraphs_leaves_them_paragraphs(tmp_path, m
     characters. The paragraphs stay paragraphs, and loose text beside them is still read."""
     first = chapter_blocks(tmp_path, monkeypatch, '<i class="wrap"><p>First heron.</p>Loose words.<p>Second heron.</p></i>')[0].section
     assert first.text.split('\n') == ['First heron.', 'Loose words.', 'Second heron.']
+
+
+def test_a_formula_kept_as_mathml_is_its_latex_in_place_of_its_image(tmp_path, monkeypatch):
+    """Loader 5 (84.a): one publisher keeps each formula image's MathML in a comment beside it, another sets MathML live with
+    a spoken alt text. Where the round trip holds, the formula is its LaTeX, a run of style math, and its image no image of
+    the section; the verdicts are kept in the cache, so a second load verifies nothing."""
+    cache = tmp_path / 'formulas.json'
+    body = ('<p>The weight <img src="../images/eq.png" alt="images"/><!--<math display="inline" '
+            'xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>w</mi><mi>i</mi></msub></math>--> of asset i.</p>'
+            '<p>Spoken: <math alttext="w sub i" display="block"><msup><mi>e</mi><mn>2</mn></msup></math></p>'
+            '<p>Unread <img src="../images/eq.png" alt="eq"/> stays an image.</p>')
+    monkeypatch.setattr(sys.modules[__name__], 'CHAPTER_ONE', f'<html><body><h1>Chapter One</h1>{body}</body></html>')
+    first = load_epub_sections(an_epub(tmp_path), 'invented', with_blocks=True, formula_cache=cache)[0]
+    assert first.section.text.split('\n') == ['The weight \\(w_i\\) of asset i.', 'Spoken: \\[ e^2 \\]',
+                                              f'Unread {IMAGE_MARK} stays an image.']
+    assert first.formulas == 2 and [image.alt for image in first.images] == ['eq']
+    # a run of style math once the view's API knows the style (line 2's round); till then the formula reads in its line
+    assert ''.join(run['text'] for run in first.section.blocks[0]['runs']) == 'The weight \\(w_i\\) of asset i.'
+    stored = json.loads(cache.read_text(encoding='utf-8'))
+    assert stored['converter'] == epub_formulas.CONVERTER_VERSION and len(stored['formulas']) == 2
+
+    def no_check(items):
+        raise AssertionError('verified again')
+
+    monkeypatch.setattr(epub_formulas, 'verify', no_check)
+    again = load_epub_sections(an_epub(tmp_path), 'invented', formula_cache=cache)[0]
+    assert again.section.text == first.section.text
+
+
+def test_a_formula_whose_round_trip_fails_keeps_its_image(tmp_path, monkeypatch):
+    body = ('<p>Price <img src="../images/eq.png" alt="images"/><!--<math><mi>x</mi></math>--> here.</p>')
+    monkeypatch.setattr(sys.modules[__name__], 'CHAPTER_ONE', f'<html><body><h1>Chapter One</h1>{body}</body></html>')
+    monkeypatch.setattr(epub_formulas, 'verify', lambda items: [False for _ in items])
+    first = load_epub_sections(an_epub(tmp_path), 'invented', formula_cache=None)[0]
+    assert first.section.text == f'Price {IMAGE_MARK} here.' and first.formulas == 0 and len(first.images) == 1

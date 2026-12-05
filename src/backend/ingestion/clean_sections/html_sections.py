@@ -145,13 +145,15 @@ def text_of(element: Tag, skip: frozenset = frozenset()) -> str:
 BLOCK_KINDS = {'p': 'paragraph', 'li': 'list_item', 'dd': 'definition', 'dt': 'term', 'pre': 'code', 'blockquote': 'quote',
                'figcaption': 'caption', 'tr': 'row'}
 STYLES = (('strong', 'bold'), ('b', 'bold'), ('em', 'italic'), ('i', 'italic'), ('sup', 'sup'), ('sub', 'sub'), ('code', 'code'))
+# A publisher's formula, set by the EPUB loader as its delimited LaTeX in a `formula` element (84.a), is a run of its own
+# style once the view's API knows the style: `('formula', 'math')` joins STYLES with line 2's round that renders it.
 # 83.a, F1 (line 2's finding, 5 Dec 2026): a publisher's export may set its emphasis in classed spans (span.Strong,
 # span.Emphasis, span.Superscript; one book holds about 2,200 of them and not one <em>), so a class that names a style
 # styles its run too. "subscript" and "superscript" only as whole words of the class, never "sub" or "sup" alone, which
 # would take a "subtitle" for a subscript.
 CLASS_STYLES = ((re.compile(r'strong|bold', re.I), 'bold'), (re.compile(r'emphasis|italic', re.I), 'italic'),
                 (re.compile(r'superscript', re.I), 'sup'), (re.compile(r'subscript', re.I), 'sub'))
-STYLE_ORDER = ('bold', 'italic', 'sup', 'sub', 'code')
+STYLE_ORDER = ('math', 'bold', 'italic', 'sup', 'sub', 'code')
 
 
 def style_of(string, element: Tag) -> str | None:
@@ -205,7 +207,7 @@ def styled_runs(element: Tag, skip: frozenset = frozenset()) -> list[dict]:
         if not text.strip() and not runs:
             continue
         style = style_of(string, element)
-        if runs and runs[-1]['style'] == style:
+        if runs and runs[-1]['style'] == style and style != 'math':  # each formula a run of its own
             runs[-1]['text'] += text
         else:
             runs.append({'text': text, 'style': style})

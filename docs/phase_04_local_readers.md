@@ -505,6 +505,14 @@ subscript both read small); of those they differed on, 3 of 8. About 94 % of the
 only the disagreements finds three faults of four. The whole book took about 85 minutes of the machine and nothing else.
 Its readings are not served yet. The group document stays with the licensed working data.
 
+**→ now (the same evening): measured against the publisher's own formulas.** The book keeps each formula image's MathML
+in a comment beside it, which the EPUB review found, so every reading can be held to the formula itself by KaTeX's
+canonical tokens, phase 1's instrument. The first reader set 86.9 % of the formulas exactly, not the 94 % estimated
+from 90 judged ones. Where the two readers agree, 97.7 % are exact; where they differ, 46 %. The judge never failed a
+right reading and passed a third of the wrong ones it saw. Most faults are the one the judge named, a capital subscript
+read small. That book's formulas are now served from its MathML instead (phase 3, the EPUB route's `LOADER_VERSION` 5),
+so its readings stay for its charts, and the rule of agreement and judge for books that ship no MathML.
+
 **Stage 2 sees an order of blocks (75.a, 5 Dec).** Finance p. 445's fault came from assembly /6, which kept the layout
 model's order of regions; /7 on sorts by position, so the reading is mended, but nothing short of the judge looked at an
 order of blocks. Stage 2 already knows where each block's words stand in the PDF's text layer, so it now flags two

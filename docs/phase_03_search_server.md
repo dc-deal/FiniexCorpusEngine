@@ -508,3 +508,18 @@ were usable as text. What it found is taken up here:
   bullet is a list item, the bullet left to the view. Over every EPUB, every section still lines up block for line and no
   word is read twice. The free HTML sources read as before: a nested list is read apart only where a profile asks
   (`Profile.nested_lists`).
+- **A publisher's formulas from its own MathML** (84.a, step 1, 5 Dec; `LOADER_VERSION` 5). The review found that one
+  publisher's EPUBs keep each formula image's MathML in a comment right after the image (in one book nearly nine images of
+  ten), and another sets MathML live with an alt text of spoken words ("StartFraction … Over …"), which the HTML route took
+  for LaTeX. Both are the publisher's own formula, exact where a reading of its image is not: held to it, the local
+  readers of 83.a set 86.9 % of one book's formulas exactly (phase 4). The EPUB loader now writes each such formula as
+  LaTeX (`clean_sections/mathml_latex.py`) and serves it in the image's place, `\( … \)` in a line or `\[ … \]` as a
+  block, as a PDF page's reading writes it, and a section counts its `formulas` beside its `images`; in a section's
+  blocks it becomes a run of style `math` with the view's round that sets it with KaTeX, and stands in its line till then. A formula is served only where the round trip holds: KaTeX renders the LaTeX and its
+  canonical tokens equal the source MathML's, phase 1's instrument (`clean_sections/epub_formulas.py`). Of the held
+  EPUBs' formulas 99.0 % hold; the rest (a euro sign KaTeX's strict mode refuses, an i with a diaeresis) keep their image
+  or alt text. The verdicts are kept in a local cache keyed by the MathML's hash and the converter's version, so only a
+  book's first load starts KaTeX. `mathml-to-latex` 1.5.0 (npm, MIT, May 2025) was checked first, bundled and run in the
+  project's mini-racer: it gave back 86.3 % exactly, wrapping a scripted base in parentheses it does not have, setting a
+  bevelled fraction stacked, and writing `&` outside an array, `\euro`, `\hdots` and `\left{`, which KaTeX refuses;
+  `mml2tex` (PyPI) has one release, 0.1.0.
