@@ -30,7 +30,7 @@ from bs4 import BeautifulSoup
 from backend.ingestion.clean_sections import html_sections
 from backend.ingestion.sections import Section
 
-LOADER_VERSION = 2  # 82.a (5 Dec 2026): headings set as styled paragraphs read as headings; an overlong section split
+LOADER_VERSION = 3  # 82.a (5 Dec 2026): styled headings read as headings, an overlong section split; 3: styled spans (F1)
 IMAGE_MARK = '⟦image⟧'
 # A paragraph whose class names a heading is one, where a publisher styles its headings instead of tagging them (5 Dec 2026:
 # one book set every subheading as <p class="heading-3">, so each of its 30 chapters was one section, the longest 79,607

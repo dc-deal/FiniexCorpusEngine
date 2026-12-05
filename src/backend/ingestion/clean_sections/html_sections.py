@@ -136,6 +136,25 @@ def text_of(element: Tag) -> str:
 BLOCK_KINDS = {'p': 'paragraph', 'li': 'list_item', 'dd': 'definition', 'dt': 'term', 'pre': 'code', 'blockquote': 'quote',
                'figcaption': 'caption', 'tr': 'row'}
 STYLES = (('strong', 'bold'), ('b', 'bold'), ('em', 'italic'), ('i', 'italic'), ('sup', 'sup'), ('sub', 'sub'), ('code', 'code'))
+# 83.a, F1 (line 2's finding, 5 Dec 2026): a publisher's export may set its emphasis in classed spans (span.Strong,
+# span.Emphasis, span.Superscript; one book holds about 2,200 of them and not one <em>), so a class that names a style
+# styles its run too. "subscript" and "superscript" only as whole words of the class, never "sub" or "sup" alone, which
+# would take a "subtitle" for a subscript.
+CLASS_STYLES = ((re.compile(r'strong|bold', re.I), 'bold'), (re.compile(r'emphasis|italic', re.I), 'italic'),
+                (re.compile(r'superscript', re.I), 'sup'), (re.compile(r'subscript', re.I), 'sub'))
+STYLE_ORDER = ('bold', 'italic', 'sup', 'sub', 'code')
+
+
+def style_of(string, element: Tag) -> str | None:
+    """The style of one piece of an element's text: from the tags and the classes between it and the element."""
+    found = set()
+    for parent in string.parents:
+        if parent is element or not isinstance(parent, Tag):
+            break
+        found.update(name for tag, name in STYLES if parent.name == tag)
+        for name in parent.get('class') or []:
+            found.update(style for pattern, style in CLASS_STYLES if pattern.search(name))
+    return next((name for name in STYLE_ORDER if name in found), None)
 
 
 def styled_runs(element: Tag) -> list[dict]:
@@ -146,8 +165,7 @@ def styled_runs(element: Tag) -> list[dict]:
         text = _SPACE.sub(' ', str(string))
         if not text.strip() and not runs:
             continue
-        style = next((name for tag, name in STYLES for parent in string.parents
-                      if parent is not element and isinstance(parent, Tag) and parent.name == tag and element in parent.parents), None)
+        style = style_of(string, element)
         if runs and runs[-1]['style'] == style:
             runs[-1]['text'] += text
         else:

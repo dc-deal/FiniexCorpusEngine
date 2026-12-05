@@ -488,4 +488,7 @@ were usable as text. What it found is taken up here:
   cells, quote, code, caption, term, definition) and its text in styled runs (bold, italic, superscript, subscript, code),
   so a view can set a section as the book does without ever taking the book's markup. The cut is the same, so a section's
   label means the same text in the search and in the view; over the private base's EPUBs every section lines up block
-  for line. The free HTML sources read as before (blocks are off unless asked for).
+  for line. The free HTML sources read as before (blocks are off unless asked for). A publisher's export may set its
+  emphasis in classed spans and never in tags (`span.Strong`, `span.Emphasis`, `span.Superscript`), so a class that names
+  a style styles its run too (line 2's finding F1; `LOADER_VERSION` 3): one book's runs, all plain before, now show its
+  bold, italic, superscripts and subscripts.

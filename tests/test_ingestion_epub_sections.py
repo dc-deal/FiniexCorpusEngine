@@ -160,3 +160,14 @@ def test_a_split_section_carries_its_blocks_with_its_lines():
     long = Section('book', 0, ['Chapter'], '\n'.join(lines), blocks=[{'kind': 'paragraph', 'text': line} for line in lines])
     parts = epub_sections.split_long(long, limit=1_000)
     assert all([block['text'] for block in part.blocks] == part.text.split('\n') for part in parts)
+
+
+def test_a_classed_span_styles_its_run_as_a_tag_would(tmp_path, monkeypatch):
+    """83.a, F1: one export sets its emphasis in classed spans and never in <em>; a "subtitle" class names no subscript."""
+    chapter = ('<html><body><h1>Chapter One</h1><p>A <span class="Strong-NEW">strong</span> word, an '
+               '<span class="Emphasis">emphasised</span> one, x<span class="Superscript">2</span> and '
+               '<span class="subtitle">a subtitle</span>.</p></body></html>')
+    monkeypatch.setattr(sys.modules[__name__], 'CHAPTER_ONE', chapter)
+    runs = load_epub_sections(an_epub(tmp_path), 'invented', with_blocks=True)[0].section.blocks[0]['runs']
+    assert [(run['text'], run['style']) for run in runs if run['style']] == [('strong', 'bold'), ('emphasised', 'italic'), ('2', 'sup')]
+    assert any('a subtitle' in run['text'] and run['style'] is None for run in runs)
