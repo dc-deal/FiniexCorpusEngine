@@ -1482,8 +1482,8 @@ export interface components {
         };
         /**
          * EpubCell
-         * @description A table cell: its runs, whether it heads its column, and how many columns it spans; an empty one is kept, so the
-         *     grid stands.
+         * @description A table cell: its runs, whether it heads its column, and how many columns and rows it spans (loader 4); an empty one
+         *     is kept, so the grid stands.
          */
         EpubCell: {
             /** Runs */
@@ -1498,6 +1498,11 @@ export interface components {
              * @default 1
              */
             colspan: number;
+            /**
+             * Rowspan
+             * @default 1
+             */
+            rowspan: number;
         };
         /**
          * EpubGroup
@@ -1534,7 +1539,7 @@ export interface components {
         /**
          * EpubLine
          * @description One block of the section, one line of its text (the core's `blocks`): its kind, its runs, a row's cells; an image
-         *     standing alone where a line holds nothing but its mark.
+         *     standing alone where a line holds nothing but its mark; a list item's own list, the items of a list inside it.
          */
         EpubLine: {
             /**
@@ -1550,6 +1555,10 @@ export interface components {
             /** Cells */
             cells?: components["schemas"]["EpubCell"][] | null;
             image?: components["schemas"]["EpubImage"] | null;
+            /** Items */
+            items?: components["schemas"]["EpubLine"][] | null;
+            /** Items Numbered */
+            items_numbered?: boolean | null;
             /** Chunks */
             chunks?: number[] | null;
         };

@@ -1283,3 +1283,13 @@ The record of how the diagnostics frontend came about, mistakes included.
     - Line 1 reported a grey box before a superscript in a licensed section; it was not reproduced. No element or
       pseudo-element stands over those characters, and the runs there are plain text and then `sup`. In Chromium, in both
       themes and at three widths, the pixels there hold only the ground and the glyphs.
+- **Loader 4** (5 Dec), on line 1's 161af59 (block fields `level` and `rowspan`, code runs with their lines).
+  - `epub_works`: `EpubCell.rowspan`; `EpubLine.items` and `items_numbered` in place of the asked `level`. A flat level
+    would have left the view to number around the sub-items, which the UI does not compute.
+  - `blocks_of` nests by depth. `walked` gives the order in which `covered` places nested items.
+  - `EpubList.vue` is recursive. `EpubBlocks` passes its `cover()` down and sets `rowspan`.
+  - What went wrong:
+    - The regenerated type made `rowspan` required, as `colspan` is, so the unit test's cells needed it.
+    - Twice a licensed probe met a 500 while line 1 rewrote the private index: "attempt to write a readonly database",
+      then "database disk image is malformed". The next read held both times, the integrity check said ok, and the
+      live view answered the same sections. A probe that reads the index retries now.

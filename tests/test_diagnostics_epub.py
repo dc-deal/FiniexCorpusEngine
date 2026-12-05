@@ -164,6 +164,48 @@ def test_a_served_section_names_for_each_block_the_chunks_that_hold_it(served, m
     assert (len(section['chunks']), section['indexed_characters']) == (2, len(text))
 
 
+def an_item(text: str, level: int, numbered: bool) -> dict:
+    return {'kind': 'list_item', 'text': text, 'runs': [{'text': text, 'style': None}], 'numbered': numbered, 'level': level}
+
+
+def test_a_deeper_list_item_stands_in_the_list_inside_its_parent_and_never_breaks_the_list_around_it():
+    """Loader 4: the core says how deep an item stands; the API serves the nesting, so the view sets nested lists as a
+    browser does and numbers nothing itself. A run of unnumbered sub-items stays inside the numbered list around it."""
+    raw = [an_item('Research', 1, True), an_item('Where', 2, False), an_item('How', 2, False), an_item('Deeper', 3, True),
+           an_item('Data', 1, True), an_item('A bullet', 1, False),
+           {'kind': 'paragraph', 'text': 'Between.', 'runs': [{'text': 'Between.', 'style': None}]},
+           an_item('An orphan', 2, False), an_item('Its sibling', 2, False)]
+    groups = epub_works.blocks_of(raw, [], [])
+
+    def shape(lines):
+        return [(line.runs[0].text, line.items_numbered, shape(line.items) if line.items else None) for line in lines]
+
+    assert [(group.kind, group.numbered) for group in groups] == [('list', True), ('list', False), ('paragraph', None), ('list', False)]
+    assert shape(groups[0].lines) == [('Research', False, [('Where', None, None), ('How', True, [('Deeper', None, None)])]),
+                                      ('Data', None, None)]
+    # a numbered list's level-1 items go on past its sub-items; a bulleted level-1 item after it starts its own list
+    assert shape(groups[1].lines) == [('A bullet', None, None)]
+    # an item deeper than any open one stands where an item of its list would, its siblings beside it
+    assert shape(groups[3].lines) == [('An orphan', None, None), ('Its sibling', None, None)]
+
+
+def test_a_cell_spanning_rows_says_so_and_a_nested_item_is_held_by_its_own_chunks():
+    raw = [{'kind': 'row', 'text': 'Grey | 4', 'cells': [
+               {'text': 'Grey', 'header': False, 'runs': [{'text': 'Grey', 'style': None}], 'colspan': 1, 'rowspan': 2},
+               {'text': '4', 'header': False, 'runs': [{'text': '4', 'style': None}], 'colspan': 2}]},
+           an_item('Research', 1, True), an_item('Where', 2, False), an_item('Data', 1, True)]
+    groups = epub_works.blocks_of(raw, [], [])
+    assert [(cell.colspan, cell.rowspan) for cell in groups[0].lines[0].cells] == [(1, 2), (2, 1)]
+    text = 'Grey | 4\nResearch\nWhere\nData'
+    chunks = [HtmlChunk(id='c1', number=1, text='', start=0, end=text.index('Where'), overlap=0),
+              HtmlChunk(id='c2', number=2, text='', start=text.index('Where'), end=len(text), overlap=0)]
+    shown = epub_works.covered(groups, text, chunks)
+    research, data = shown[1].lines
+    # each line its own chunks, the nested item's in the order walked, the list's group every chunk of its items
+    assert (research.chunks, research.items[0].chunks, data.chunks, shown[1].chunks) == ([1], [2], [2], [1, 2])
+    assert groups[1].lines[0].items[0].chunks is None  # the cut's own lines stay as they were
+
+
 def test_a_line_that_holds_only_an_image_is_the_image_standing_alone():
     image = epub_works.EpubImage(href='f.png', alt='a figure', inline=False)
     [group] = epub_works.blocks_of([{'kind': 'paragraph', 'text': IMAGE_MARK, 'runs': [{'text': IMAGE_MARK, 'style': None}]}], [image], [])

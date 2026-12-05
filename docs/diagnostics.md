@@ -2360,3 +2360,35 @@ outline is in the annotation role, dashed, 2 px wide and 2 px outside the box. A
 - An image that loads late, when a hover scrolls to it, moves what stands below it. That shift is the image's, not the
   outline's, so the boxes are measured once every image has loaded.
 427 unit tests, 108 checks in the browser (2 skipped on today's data), 1,853 Python tests.
+
+**Nested lists, row spans and code as set, in an EPUB section (line 1's EPUB loader 4, 5 Dec).** The core's blocks now say how
+deep a list item stands, how many rows a cell spans, and how a code block breaks and indents its lines.
+- **Nested lists.** The API serves the nesting the depth stands for: an item carries the items of the list inside it
+  (`EpubLine.items`) and whether that list is numbered (`items_numbered`). An item deeper than any open one stands where an
+  item of its list would. A run of unnumbered sub-items stays inside the numbered list around it, so the list never breaks
+  at the change.
+  - The view sets each list inside its item, as a browser sets a nested `<ol>` or `<ul>` (`EpubList`), so the browser numbers
+    and marks every list itself and the view counts nothing.
+  - An item's own text stands in a block of its own. That block names the chunks that hold it, so the pointer on an item is
+    on that item and not on the list inside it.
+- **Row spans.** A cell's `rowspan` passes through beside `colspan`, so the grid stands under a spanned cell.
+- **Code as set.** A code block's runs hold its line breaks and leading spaces, and the view's `pre-wrap` shows them as set.
+  The block's line in the section's text, which the search reads and the chunks are placed in, stays one line.
+
+**Measured:**
+- Python tests:
+  - sub-items under their parent, a deeper one under the nearest item above it, a bulleted level-1 item starting a list of
+    its own, an orphaned deeper item standing as an item of its list;
+  - a row span passed through;
+  - a nested item's chunks placed in the order walked.
+- Unit tests: a numbered list with a bulleted list inside its second item, the browser left two items to number; a cell
+  spanning two rows; code with its own line breaks and indentation.
+- A browser check over the invented EPUB: the nested list stands indented under its item, the spanning cell reaches the
+  bottom of the row below, and a chunk outlines the nested items it holds.
+- On this machine, measured without any text leaving the browser, in four licensed EPUBs:
+  - the view's lists, nested lists and items matched the API's in every section checked, the nested ones indented 24 px or
+    more;
+  - every code block kept the API's line breaks and indented lines, and none ran past its pane;
+  - every spanning cell reached the bottom of its last row;
+  - no sideways scroll and no console error.
+427 unit tests, 108 checks in the browser (2 skipped on today's data), 1,860 Python tests.

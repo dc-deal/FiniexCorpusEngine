@@ -141,14 +141,17 @@ describe('a licensed EPUB work (123.a)', () => {
         { text: '<script>alert(1)</script>', style: 'code', image: null }] }] },
       { kind: 'list', numbered: true, lines: [
         { kind: 'list_item', cells: null, image: null, runs: [{ text: 'first', style: null, image: null }] },
-        { kind: 'list_item', cells: null, image: null, runs: [{ text: 'second', style: null, image: null }] }] },
+        { kind: 'list_item', cells: null, image: null, runs: [{ text: 'second', style: null, image: null }], items_numbered: false, items: [
+          { kind: 'list_item', cells: null, image: null, runs: [{ text: 'a point', style: null, image: null }] },
+          { kind: 'list_item', cells: null, image: null, runs: [{ text: 'another point', style: null, image: null }] }] }] },
       { kind: 'table', numbered: null, lines: [
-        { kind: 'row', image: null, runs: [], cells: [{ runs: [{ text: 'Strategy', style: null, image: null }], header: true, colspan: 2 }] },
-        { kind: 'row', image: null, runs: [], cells: [{ runs: [{ text: 'a', style: null, image: null }], header: false, colspan: 1 },
-          { runs: [], header: false, colspan: 1 }] }] },
+        { kind: 'row', image: null, runs: [], cells: [{ runs: [{ text: 'Strategy', style: null, image: null }], header: true, colspan: 2, rowspan: 1 }] },
+        { kind: 'row', image: null, runs: [], cells: [{ runs: [{ text: 'a', style: null, image: null }], header: false, colspan: 1, rowspan: 2 },
+          { runs: [], header: false, colspan: 1, rowspan: 1 }] },
+        { kind: 'row', image: null, runs: [], cells: [{ runs: [{ text: 'b', style: null, image: null }], header: false, colspan: 1, rowspan: 1 }] }] },
       { kind: 'quote', numbered: null, lines: [{ kind: 'quote', cells: null, image: null, runs: [{ text: 'a quote', style: null, image: null }] }] },
       { kind: 'code', numbered: null, lines: [
-        { kind: 'code', cells: null, image: null, runs: [{ text: 'x = 1', style: null, image: null }] },
+        { kind: 'code', cells: null, image: null, runs: [{ text: 'for x in xs:\n    go(x)', style: null, image: null }] },
         { kind: 'code', cells: null, image: null, runs: [{ text: 'y = 2', style: null, image: null }] }] },
       { kind: 'caption', numbered: null, lines: [{ kind: 'caption', cells: null, image: null, runs: [{ text: 'a caption', style: null, image: null }] }] },
       { kind: 'terms', numbered: null, lines: [
@@ -167,13 +170,18 @@ describe('a licensed EPUB work (123.a)', () => {
     expect([paragraph.find('em').text(), paragraph.find('strong').text(), paragraph.find('sup').text()]).toEqual(['per year', 'never', '2'])
     expect([paragraph.find('code').text(), paragraph.find('script').exists()]).toEqual(['<script>alert(1)</script>', false])
     expect(paragraph.find('[data-part="inline-image"]').attributes('alt')).toBe('eq1')
-    // a numbered list, a table with its header cell spanning, an empty cell kept, a term list, a figure with its alt
-    expect(blocks.find('[data-kind="list"]').element.tagName).toBe('OL')
-    expect(blocks.findAll('[data-kind="list"] li').map(item => item.text())).toEqual(['first', 'second'])
+    // a numbered list, the bulleted list inside its second item set inside it (loader 4), so the browser numbers two items
+    const list = blocks.find('[data-kind="list"]')
+    expect(list.element.tagName).toBe('OL')
+    expect(list.findAll(':scope > li > .item').map(item => item.text())).toEqual(['first', 'second'])
+    expect(list.findAll(':scope > li:nth-child(2) > ul > li > .item').map(item => item.text())).toEqual(['a point', 'another point'])
+    // a table with its header cell spanning two columns, a cell spanning two rows, an empty cell kept
     const header = blocks.find('[data-kind="table"] th')
-    expect([header.text(), header.attributes('colspan')]).toEqual(['Strategy', '2'])
-    expect(blocks.findAll('[data-kind="table"] td')).toHaveLength(2)
-    expect(blocks.find('[data-kind="code"]').text()).toBe('x = 1\ny = 2')
+    expect([header.text(), header.attributes('colspan'), header.attributes('rowspan')]).toEqual(['Strategy', '2', undefined])
+    expect(blocks.find('[data-kind="table"] td[rowspan="2"]').text()).toBe('a')
+    expect(blocks.findAll('[data-kind="table"] td')).toHaveLength(3)
+    // code with its own line breaks and indentation, as set
+    expect(blocks.find('[data-kind="code"]').text()).toBe('for x in xs:\n    go(x)\ny = 2')
     expect([blocks.find('[data-kind="terms"] dt').text(), blocks.find('[data-kind="terms"] dd').text()]).toEqual(['Delta', 'the change'])
     expect(blocks.find('[data-kind="image"] figcaption').text()).toBe('a figure')
     // the chunks beside, the search's
@@ -216,9 +224,9 @@ describe('a licensed EPUB work (123.a)', () => {
     expect(lit()).toEqual({ blocks: ['two', 'three'], chunks: ['2'] })
     await view.findAll('.chunk')[1]!.trigger('mouseleave')
     expect(lit()).toEqual({ blocks: [], chunks: [] })
-    await blocks.findAll('li')[0]!.trigger('mouseenter')
+    await blocks.findAll('li > .item')[0]!.trigger('mouseenter')
     expect(lit()).toEqual({ blocks: ['two'], chunks: ['1', '2'] })
-    await blocks.findAll('li')[0]!.trigger('mouseleave')
+    await blocks.findAll('li > .item')[0]!.trigger('mouseleave')
     expect(lit()).toEqual({ blocks: [], chunks: [] })
     // a block no chunk holds names none, and the pointer on it outlines nothing
     const unheld = blocks.findAll('[data-kind="paragraph"]')[1]!
