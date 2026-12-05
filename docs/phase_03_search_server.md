@@ -533,3 +533,10 @@ were usable as text. What it found is taken up here:
   with the same mark. The note's own mark, leading back, and an index's page number, landing wherever its page starts,
   carry no note. Over the held EPUBs no raw link is left in a run and every section still lines up block for line; the
   text is the same, so nothing is embedded again.
+- **A work's cover** (89.a, 5 Dec; the operator: a thumbnail before each title in the sources list, large under the
+  pointer). `search/covers.py` makes a work's cover once into a small JPEG kept with the local working files, keyed by
+  the file's name, time and size: an EPUB's cover as its package names it (EPUB 3's `cover-image` property, EPUB 2's
+  `<meta name="cover">`, else an image named for the cover, else the first image of the first document, where a cover
+  page stands), a PDF's first page; a web page or a source file has none, and the view draws its own placeholder. Every
+  held EPUB but one, which holds no image at all, has its cover this way; a licensed book's cover stays on this machine
+  like the book.
