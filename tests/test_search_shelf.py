@@ -226,6 +226,7 @@ def test_a_works_extent_counts_the_words_served_and_a_series_sums_its_works(tmp_
     out = shelf.with_extents(shelves, {'a': {'id': 'herons', 'title': 'Herons'}, 'b': {'id': 'herons', 'title': 'Herons'}})
     group = out['free']['series']['herons']
     assert (group['works'], group['words'], group['pages'], group['share']) == (2, 400, 24, 1.0)
+    assert group['images'] is None  # its parts are PDFs, whose figures are not counted: never "0 images"
     assert [row['extent']['share'] for row in out['free']['works'][:2]] == [0.25, 0.75] and out['free']['largest_words'] == 400
 
 

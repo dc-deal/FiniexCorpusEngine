@@ -351,10 +351,12 @@ def with_extents(shelves: dict[str, dict], series: dict[str, dict]) -> dict[str,
             if not part or not row.get('extent'):
                 continue
             group = groups.setdefault(part['id'], {'title': part.get('title'), 'works': 0, 'words': 0, 'pages': 0,
-                                                   'sections': 0, 'images': 0, 'share': None})
+                                                   'sections': 0, 'images': None, 'share': None})
             group['works'] += 1
-            for field in ('words', 'pages', 'sections', 'images'):
+            for field in ('words', 'pages', 'sections'):
                 group[field] += row['extent'][field] or 0
+            if row['extent']['images'] is not None:  # a series counts images only where a part does (line 2, 5 Dec)
+                group['images'] = (group['images'] or 0) + row['extent']['images']
         shelf['series'] = groups
     extents = [row['extent'] for shelf in shelves.values() for row in shelf['works'] if row.get('extent')]
     extents += [group for shelf in shelves.values() for group in shelf['series'].values()]
