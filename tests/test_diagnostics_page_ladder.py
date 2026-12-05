@@ -158,6 +158,19 @@ def test_an_epub_section_s_reading_says_its_formulas_checked_and_its_images_unre
     assert page_ladder.section_ladder('licensed', 's3', None, 'an-epub', None, formulas=4).rungs[-1].said.startswith('4 formulas')
 
 
+def test_an_epub_section_s_reading_names_its_formulas_of_both_kinds_and_its_images_left():
+    """84.a step 2: the publisher's formulas and those read from their images stand apart in the rung's words; an image left
+    unread keeps the rung unreached."""
+    both = page_ladder.section_reading(formulas=12, images=3, formulas_read=9)
+    assert (both.reached, both.short) == (False, '3 images not read')
+    assert both.said == ("12 formulas from the publisher's MathML, checked by a round trip; 9 formulas read from their images, "
+                         'confirmed by a second reader or the judge; 3 images not read')
+    # one formula, read from its image
+    read = page_ladder.section_reading(formulas_read=1)
+    assert (read.reached, read.said, read.short) == (True, '1 formula read from its image, confirmed by a second reader or the judge',
+                                                     '1 formula checked')
+
+
 @pytest.mark.readings
 def test_the_page_route_carries_the_page_s_ladder_and_never_waits_for_the_search():
     client = TestClient(create_app(public_only=True), base_url=LOCAL)

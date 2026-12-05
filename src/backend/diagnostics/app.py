@@ -485,7 +485,7 @@ def create_app(public_only: bool = False, warm_search: bool = False, librarian_c
         # each block naming the chunks that hold it (86.a), placed in the same indexed text
         return found.model_copy(update={
             'ladder': page_ladder.section_ladder(knowledge_base, label, None, source_id, search.ready(), held, kept,
-                                                 formulas=found.formulas or 0,
+                                                 formulas=found.formulas or 0, formulas_read=found.formulas_read or 0,
                                                  images=sum(1 for part in found.parts if part.kind == 'image')),
             'blocks': epub_works.covered(found.blocks, chunks[1], chunks[0]) if chunks else found.blocks,
             'chunks': chunks[0] if chunks else None, 'indexed_characters': len(chunks[1]) if chunks else None,

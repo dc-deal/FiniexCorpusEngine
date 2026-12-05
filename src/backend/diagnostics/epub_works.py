@@ -72,6 +72,9 @@ class EpubRun(BaseModel):
     display: bool | None = None  # a formula's: displayed, set apart from the line (`\[ … \]`), rather than in it (`\( … \)`)
     link: EpubLink | None = None
     note: str | None = None  # a note's mark's: the note's text, cut by the core at 1,000 characters
+    # a formula's: read from its image by two local readers and confirmed, by their agreement or the formula judge (84.a
+    # step 2), where the book keeps no MathML; None for the publisher's own
+    read: bool | None = None
 
 
 STYLES = ('bold', 'italic', 'sup', 'sub', 'code', 'math')
@@ -167,8 +170,10 @@ class EpubSection(BaseModel):
     parts: list[EpubPart]
     # the section in its typed blocks, gathered for the readable view (83.a); None where the core gave none
     blocks: list[EpubGroup] | None = None
-    # the formulas it sets from the publisher's MathML (84.a), each checked by a round trip before it is served; the core's
+    # the formulas it sets from the publisher's MathML (84.a), each checked by a round trip before it is served, and those read
+    # from their images and confirmed (84.a step 2); the core's counts
     formulas: int | None = None
+    formulas_read: int | None = None
     # what the search holds of it (83.a's addendum): its chunks in the private index, placed in its text as indexed, and that
     # text's length; why there are none where the index cannot say. Set by the app, beside the ladder
     chunks: list[HtmlChunk] | None = None
@@ -192,6 +197,7 @@ class Cut:
     images: list[EpubImage]
     blocks: list[EpubGroup] | None = None
     formulas: int = 0
+    formulas_read: int = 0
 
 
 _cut: dict[tuple[str, stamps.Stamp | None], list[Cut]] = {}
@@ -224,7 +230,7 @@ def cut(key: str, path: Path) -> list[Cut]:
         place = item.section.url.split('/', 1)[1] if item.section.url and '/' in item.section.url else item.section.url
         images = [EpubImage(href=image.href, alt=image.alt, inline=image.inline) for image in item.images]
         sections.append(Cut(label_of(item.section.ordinal), ' > '.join(item.section.heading_path), place, text, images,
-                            blocks_of(item.section.blocks, images, marks), item.formulas))
+                            blocks_of(item.section.blocks, images, marks), item.formulas, item.formulas_read))
     with _lock:
         _cut[stamp] = sections
     return sections
@@ -298,15 +304,15 @@ def parts_of(text: str, images: list[EpubImage]) -> list[EpubPart]:
     return parts
 
 
-def math_runs(text: str) -> list[EpubRun]:
-    """A math run's formulas (84.a), one run each: its LaTeX without the core's delimiters, and whether it stands displayed.
-    Two formulas the core joined, standing side by side, part again; a run of style math that holds anything beside its
-    formulas is served as the text it is, never typeset."""
+def math_runs(text: str, read: bool = False) -> list[EpubRun]:
+    """A math run's formulas (84.a), one run each: its LaTeX without the core's delimiters, whether it stands displayed, and
+    whether it was read from its image (84.a step 2). Two formulas the core joined, standing side by side, part again; a run
+    of style math that holds anything beside its formulas is served as the text it is, never typeset."""
     found = list(DELIMITED.finditer(text))
     if not found or DELIMITED.sub('', text).strip():
         return [EpubRun(text=text)]
     return [EpubRun(text=(one['display'] if one['display'] is not None else one['inline']).strip(), style='math',
-                    display=one['display'] is not None) for one in found]
+                    display=one['display'] is not None, read=True if read else None) for one in found]
 
 
 def link_of(link: object) -> EpubLink | None:
@@ -328,7 +334,7 @@ def runs_of(runs: list[dict], images: Iterator[EpubImage]) -> list[EpubRun]:
         pieces = str(run.get('text') or '').replace('\x00', '').split(IMAGE_MARK)
         for at, piece in enumerate(pieces):
             if piece:
-                out.extend(math_runs(piece) if style == 'math' else [
+                out.extend(math_runs(piece, bool(run.get('read'))) if style == 'math' else [
                     EpubRun(text=piece, style=style, link=link, note=str(note) if link and note else None)])
             if at < len(pieces) - 1 and (image := next(images, None)) is not None:
                 out.append(EpubRun(image=image))
@@ -441,7 +447,7 @@ def section(key: str, label: str, title: str) -> EpubSection | None:
         return None
     one = sections[at]
     return EpubSection(source_id=key, work_title=title, label=one.label, heading_path=one.heading_path, place=one.place,
-                       parts=parts_of(one.text, one.images), blocks=one.blocks, formulas=one.formulas,
+                       parts=parts_of(one.text, one.images), blocks=one.blocks, formulas=one.formulas, formulas_read=one.formulas_read,
                        previous=sections[at - 1].label if at > 0 else None,
                        next=sections[at + 1].label if at + 1 < len(sections) else None)
 

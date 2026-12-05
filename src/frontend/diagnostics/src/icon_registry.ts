@@ -3,12 +3,15 @@ import {
   IconAlertCircle,
   IconAlertTriangle,
   IconBan,
+  IconBook,
+  IconBrowser,
   IconCircle,
   IconCircleCheck,
   IconCircleDashed,
   IconCircleDotted,
   IconCircleFilled,
   IconCircleX,
+  IconCode,
   IconDatabaseCog,
   IconEyeOff,
   IconFileText,
@@ -93,6 +96,11 @@ export const ICONS = {
   'show-standing': IconRotate,
   // the private index being rebuilt (1.a): the header's banner while a run writes it, always with its words
   'index-rebuilding': IconDatabaseCog,
+  // a work's format where it has no cover, in its placeholder (89.a): a web page, a source file, a book whose file holds no
+  // picture; with the title's first letters beneath
+  'format-html': IconBrowser,
+  'format-code': IconCode,
+  'format-book': IconBook,
 } satisfies Record<string, Component>
 
 export type IconName = keyof typeof ICONS

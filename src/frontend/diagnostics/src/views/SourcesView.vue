@@ -273,7 +273,13 @@ onMounted(() => {
             <td class="work-cell" :class="{ measured: line.work.extent }" :style="measured(line.work.extent)">
               <div class="work-line">
                 <!-- its cover first (89.a), large under the pointer; a framed box where it has none -->
-                <WorkCover :kb="line.work.knowledge_base" :work-id="line.work.epub_key ?? line.work.id" :title="line.work.title" :cover="line.work.cover" />
+                <WorkCover
+                  :kb="line.work.knowledge_base"
+                  :work-id="line.work.epub_key ?? line.work.id"
+                  :title="line.work.title"
+                  :cover="line.work.cover"
+                  :format="line.work.format"
+                />
                 <!-- the whole record under the pointer and on the keyboard's focus: the title, id and notes shortened to a line
                      each here, the publisher and licence that stand nowhere else (B2, tip 3) -->
                 <HoverCard class="work-card" :title="line.work.title" :rows="cardRows(line.work)">

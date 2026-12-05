@@ -1652,6 +1652,8 @@ export interface components {
             link?: components["schemas"]["EpubLink"] | null;
             /** Note */
             note?: string | null;
+            /** Read */
+            read?: boolean | null;
         };
         /** EpubSection */
         EpubSection: {
@@ -1677,6 +1679,8 @@ export interface components {
             blocks?: components["schemas"]["EpubGroup"][] | null;
             /** Formulas */
             formulas?: number | null;
+            /** Formulas Read */
+            formulas_read?: number | null;
             /** Chunks */
             chunks?: components["schemas"]["HtmlChunk"][] | null;
             /** Indexed Characters */
