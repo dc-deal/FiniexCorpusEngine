@@ -219,3 +219,11 @@ The record of how this phase came about, mistakes included.
   control run of the active judge was started, to show how far two of its runs differ. The title rule of the work search
   was first set at half the title's words, which would have let one word such as "trading" name every two-word title; it
   was set to more than half before anything was committed.
+- **83.a, step 2 (5 Dec, the operator: "mach selbstorchestriert weiter, du hast die Ressourcen um zu judgen"):** the book
+  first proposed for the test turned out to be a kept edition that serves nothing, so another one was taken. The witness
+  looked weak (half its answers disagreeing, a fifth not rendering) until its failing answers were read: narration with the
+  LaTeX at the end, recovered in the analysis, not in a new run; the judge sample had been drawn on the first count and was
+  read again under the second, which is stated beside the numbers. Found on the way, and mended the same hour: today's
+  title rule had named held works as examples in a test and a docstring, and today's chapters had given counts of the
+  private holdings; the release check caught the first, a reading of rule 251.a the second. The example titles reached the
+  public history in one commit; whether to rewrite it is the operator's.

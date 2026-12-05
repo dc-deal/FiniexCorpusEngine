@@ -493,6 +493,18 @@ changes the judge beyond its aim, and its aim barely exists: across both knowled
 call a table's rows merged where stacked entries could be meant. It stays a prototype and is not made active; the
 convention lives in the readers' and the table judge's prompts.
 
+**An EPUB's images read locally (83.a, step 2, 5 Dec).** An EPUB holds its formulas, charts and drawn tables as images,
+which the search only marks as an image. One licensed EPUB rich in formulas was read on the bench machine: Qwen3-VL
+sorted every image by kind (`epub-image/kind-1`; nearly all of them formulas) and read each by its kind, a formula to
+LaTeX (a small one enlarged to 120 pixels first), a chart or diagram to a description, a drawn table to HTML; 99 % of
+the formula readings render. GLM-4.5V read a seeded sample of the formulas again as a witness, and a judge of one formula
+(`judge-formula/1`, a prototype: the image beside the reading rendered) read 90 of them. The witness first seemed to
+disagree on half the formulas, until its answers that did not render turned out to be narration with the LaTeX after the
+last colon; read so, the two agree on 87 %. Of the judged formulas the two agreed on, 1 in 82 was wrong (a capital
+subscript both read small); of those they differed on, 3 of 8. About 94 % of the readings are right, and a judge reading
+only the disagreements finds three faults of four. The whole book took about 85 minutes of the machine and nothing else.
+Its readings are not served yet. The group document stays with the licensed working data.
+
 **Stage 2 sees an order of blocks (75.a, 5 Dec).** Finance p. 445's fault came from assembly /6, which kept the layout
 model's order of regions; /7 on sorts by position, so the reading is mended, but nothing short of the judge looked at an
 order of blocks. Stage 2 already knows where each block's words stand in the PDF's text layer, so it now flags two
