@@ -14,6 +14,7 @@ import RecordZone from '@/components/base/RecordZone.vue'
 import SectionRecord from '@/components/SectionRecord.vue'
 import SideBySide from '@/components/base/SideBySide.vue'
 import { useEpubStore } from '@/stores/epub_store'
+import { useCoverHover } from '@/use_cover_hover'
 import { useViewName } from '@/view_name'
 import type { KnowledgeBase } from '@/types/api/source_types'
 
@@ -26,7 +27,8 @@ import type { KnowledgeBase } from '@/types/api/source_types'
  * blocks, 83.a), where a page shows its image, with its raw text a switch away (the readable view never replaces the raw
  * one); on the right what the search holds of it, its chunks, where a page shows its reading. The images come from the
  * EPUB's own zip through the API, never extracted. The text is the book's, so it never leaves this machine: no screenshot,
- * test or file holds it.
+ * test or file holds it. The pointer on a chunk outlines the blocks it holds, on a block the chunks that hold it (86.a), as a
+ * PDF page frames a block's box on its image.
  */
 const props = defineProps<{
   kb: KnowledgeBase
@@ -36,8 +38,10 @@ const props = defineProps<{
 
 const store = useEpubStore()
 const { sectionError } = storeToRefs(store)
+const { litChunks, pointChunk, pointBlock, blockLit, clear } = useCoverHover()
 
 watch(() => [props.kb, props.work, props.section] as const, ([kb, work, section]) => {
+  clear()
   void store.loadSection(kb, work, section)
 }, { immediate: true })
 
@@ -78,7 +82,7 @@ function neighbour(label: string | null | undefined) {
          wide container; on a narrow screen one above the other -->
     <AnalysisSection v-if="shown && !sectionError">
       <template #hint>
-        <span class="analysis-hint">the section as the book sets it, beside the chunks the search holds of it</span>
+        <span class="analysis-hint">the section as the book sets it, beside the chunks the search holds of it; the pointer on one outlines the other</span>
       </template>
       <SideBySide>
         <div class="book-pane" data-part="book-pane">
@@ -86,7 +90,7 @@ function neighbour(label: string | null | undefined) {
             <AppButton size="compact" :active="mode === 'readable'" data-mode="readable" @click="asked = 'readable'">readable</AppButton>
             <AppButton size="compact" :active="mode === 'raw'" data-mode="raw" @click="asked = 'raw'">raw</AppButton>
           </div>
-          <EpubBlocks v-if="mode === 'readable' && shown.blocks" :groups="shown.blocks" :kb="kb" :work="work" />
+          <EpubBlocks v-if="mode === 'readable' && shown.blocks" :groups="shown.blocks" :kb="kb" :work="work" :lit="blockLit" @point="pointBlock" />
           <!-- the text in its runs, its line breaks kept; an image where its mark stood, inline in its line or a block of its own -->
           <div v-else class="section-text" data-part="section-text">
             <template v-for="(part, at) in shown.parts" :key="at">
@@ -110,6 +114,8 @@ function neighbour(label: string | null | undefined) {
           :characters="shown.indexed_characters ?? 0"
           :not-found="shown.not_found"
           :why-not="shown.chunks ? null : shown.chunks_why_not ?? 'the private index holds no chunk of this section'"
+          :lit="litChunks"
+          @point="pointChunk"
         />
       </SideBySide>
     </AnalysisSection>

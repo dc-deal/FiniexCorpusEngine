@@ -223,6 +223,30 @@ describe('HtmlArticleView', () => {
     expect(original.find('span[data-image="A chart"]').exists()).toBe(true)
   })
 
+  it('outlines the blocks a chunk holds while the pointer is on it, and on a block the chunks that hold it (86.a)', async () => {
+    vi.mocked(getHtmlArticle).mockResolvedValue(anArticle([aSection({ original: '<h3 id="Early">Early developments</h3>'
+      + '<p data-chunks="1">w0 w1</p><ul><li data-chunks="1 2">w2</li><li data-chunks="2">w3 w4</li></ul>' })]))
+    const view = mountSection()
+    await flushPromises()
+    const original = view.find('[data-part="original"]')
+    const lit = () => ({ blocks: original.findAll('.cover-lit').map(block => block.attributes('data-chunks')),
+      chunks: view.findAll('.chunk.cover-lit').map(chunk => chunk.attributes('data-chunk')) })
+    // the sanitiser keeps the API's marks
+    expect(original.findAll('[data-chunks]')).toHaveLength(3)
+    await view.findAll('.chunk')[1]!.trigger('mouseenter')
+    expect(lit()).toEqual({ blocks: ['1 2', '2'], chunks: ['2'] })
+    await view.findAll('.chunk')[1]!.trigger('mouseleave')
+    expect(lit()).toEqual({ blocks: [], chunks: [] })
+    // a block under the pointer outlines itself and both chunks that hold it; off the original, nothing
+    await original.find('li').trigger('mouseover')
+    expect(lit()).toEqual({ blocks: ['1 2'], chunks: ['1', '2'] })
+    await original.trigger('mouseleave')
+    expect(lit()).toEqual({ blocks: [], chunks: [] })
+    // the heading is the section's own and names no chunk: the pointer on it outlines nothing
+    await original.find('h3').trigger('mouseover')
+    expect(lit()).toEqual({ blocks: [], chunks: [] })
+  })
+
   it('stands a heading dropped as noise greyed at its place, with its original and no chunks', async () => {
     const dropped = aSection({ label: 'd1', heading_path: 'See also', text: '', chunks: [], previous: null, url: null,
       next: 'd2', dropped: true, original: '<h2 id="See_also">See also</h2>' })

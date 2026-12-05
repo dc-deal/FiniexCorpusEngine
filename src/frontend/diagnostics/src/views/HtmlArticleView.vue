@@ -121,7 +121,7 @@ const chosen = computed(() => shown.value?.entries.find(entry => entry.label ===
     <!-- each section's original beside its chunks: the analysis, the one part that takes the wide container (183) -->
     <AnalysisSection v-if="shown && !articleError">
       <template #hint>
-        <span class="analysis-hint">each section's original beside the chunks the search holds of it</span>
+        <span class="analysis-hint">each section's original beside the chunks the search holds of it; the pointer on one outlines the other</span>
       </template>
       <article
         v-for="(entry, at) in shown.entries"

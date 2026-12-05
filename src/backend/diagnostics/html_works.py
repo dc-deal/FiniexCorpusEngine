@@ -20,6 +20,7 @@ import sqlite3
 import threading
 from pathlib import Path
 
+from bs4 import BeautifulSoup, Tag
 from pydantic import BaseModel
 
 from backend.configuration import data_paths
@@ -28,6 +29,7 @@ from backend.diagnostics.ladder_types import PageLadder
 from backend.diagnostics.readings import KnowledgeBase
 from backend.ingestion import chunking
 from backend.ingestion.clean_sections import html_stripped
+from backend.ingestion.clean_sections.html_sections import text_of
 from backend.search import retrieval
 
 DATABASE = retrieval.DATABASE
@@ -312,6 +314,70 @@ def placed(text: str, chunk_texts: list[str]) -> list[tuple[int | None, int | No
     return found
 
 
+def lines_placed(lines: list[str], text: str) -> list[tuple[int, int] | None]:
+    """Each block's line in a section's indexed text, found in order from where the line before it ended: its start and end,
+    None where it is not there (86.a). The indexed text is the section's blocks a line each, so each is found right where
+    the one before it ended, and a line the view leaves out (a stamped one) is passed over. Measured 5 Dec: every block of
+    the licensed EPUBs and of every free HTML section stood in its section's indexed text, in order."""
+    found: list[tuple[int, int] | None] = []
+    at = 0
+    for line in lines:
+        start = text.find(line, at) if line else -1
+        if start < 0:
+            found.append(None)
+            continue
+        found.append((start, start + len(line)))
+        at = start + len(line)
+    return found
+
+
+def holding(chunks: list[HtmlChunk], place: tuple[int, int] | None) -> list[int]:
+    """The numbers of the chunks whose place in the section's text meets a block's (86.a): those that hold any of it, two
+    where the overlap holds it; none for a block not placed."""
+    if place is None:
+        return []
+    start, end = place
+    return [chunk.number for chunk in chunks
+            if chunk.start is not None and chunk.end is not None and chunk.start < end and chunk.end > start]
+
+
+# The stripped original's wrappers: a run of items stands in one list, rows in one table, terms in one definition list
+# (`html_stripped._render`), each item one block of the section's text
+ITEMS = {'ul': ('li',), 'ol': ('li',), 'dl': ('dt', 'dd')}
+
+
+def line_elements(fragment: BeautifulSoup) -> list[Tag]:
+    """The stripped original's blocks in order, one per line of the section's indexed text: a top-level element, or each item,
+    row or term of a wrapper; a heading is the section's own, no line of its text."""
+    found: list[Tag] = []
+    for element in fragment.find_all(True, recursive=False):
+        if element.name in ('h1', 'h2', 'h3', 'h4', 'h5', 'h6'):
+            continue
+        if element.name in ITEMS:
+            found += element.find_all(list(ITEMS[element.name]), recursive=False)
+        elif element.name == 'table':
+            found += [row for body in element.find_all(['thead', 'tbody'], recursive=False) for row in body.find_all('tr', recursive=False)]
+        else:
+            found.append(element)
+    return found
+
+
+def marked(original: str, text: str, chunks: list[HtmlChunk]) -> str:
+    """The stripped original with each block naming the chunks that hold it (86.a), `data-chunks="1 2"`, so the view can
+    outline a chunk's blocks and a block's chunks. A block's text is read as the loader reads it (`text_of`):
+    `html_stripped`'s own test holds every stripped section's text, so read, to the section's indexed text. A block no
+    chunk holds carries nothing."""
+    if not chunks:
+        return original
+    soup = BeautifulSoup(original, 'html.parser')
+    elements = line_elements(soup)
+    for element, place in zip(elements, lines_placed([text_of(element) for element in elements], text)):
+        held = holding(chunks, place)
+        if held:
+            element['data-chunks'] = ' '.join(str(number) for number in held)
+    return str(soup)
+
+
 def article(source_id: str, label: str, title: str, database: Path | None = None) -> HtmlArticle | None:
     """The top unit of the outline that holds section `label`, every place in it in the work's order: its sections, each with
     its original and chunks, its dropped headings where they stand, and its headings without text of their own. Grouped by
@@ -403,4 +469,5 @@ def section(source_id: str, label: str, title: str, database: Path | None = None
                        not_found=sum(1 for chunk in chunks if chunk.start is None),
                        previous=label_of(ordinal - 1) if ordinal > 0 else None,
                        next=label_of(ordinal + 1) if last is not None and ordinal < last else None,
-                       original=original, original_why_not=None if original is not None else NO_ORIGINAL)
+                       original=marked(original, text, chunks) if original is not None else None,
+                       original_why_not=None if original is not None else NO_ORIGINAL)

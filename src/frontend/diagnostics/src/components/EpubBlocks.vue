@@ -3,6 +3,7 @@ import { epubImageUrl } from '@/api/api_client'
 import EpubRuns from '@/components/EpubRuns.vue'
 import type { EpubSection } from '@/types/api/epub_types'
 import type { KnowledgeBase } from '@/types/api/source_types'
+import type { PointedBlock } from '@/use_cover_hover'
 
 type Group = NonNullable<EpubSection['blocks']>[number]
 
@@ -13,38 +14,54 @@ type Group = NonNullable<EpubSection['blocks']>[number]
  * own surface; a caption quieter; terms and definitions as a term list; an image at its mark, inline in its line or a
  * figure of its own with its alt text. Every element is built from text: the book's text is untrusted input and never
  * reaches the page as markup. The raw text stays a switch away, in the view.
+ *
+ * Each block names the chunks the API says hold it (86.a): a line of a list, a table or a term list its own, a block drawn
+ * as one (a paragraph, a code block, a figure) its group's. The pointer on it says so, and `lit` says which to outline.
  */
-defineProps<{
+const props = defineProps<{
   groups: Group[]
   kb: KnowledgeBase
   work: string
+  lit?: (chunks: number[] | null | undefined, key: string) => boolean
 }>()
+
+const emit = defineEmits<{ point: [block: PointedBlock | null] }>()
+
+// a block's chunks on the element, its outline, and the pointer on it said; `key` its place, a group's or a line's in it
+function cover(chunks: number[] | null | undefined, key: string) {
+  return {
+    'class': { 'cover-lit': props.lit?.(chunks, key) ?? false },
+    'data-chunks': chunks?.length ? chunks.join(' ') : undefined,
+    'onMouseenter': () => emit('point', chunks?.length ? { key, chunks } : null),
+    'onMouseleave': () => emit('point', null),
+  }
+}
 </script>
 
 <template>
   <div class="epub-blocks" data-part="epub-blocks">
     <template v-for="(group, at) in groups" :key="at">
-      <p v-if="group.kind === 'paragraph'" class="block-paragraph" data-kind="paragraph">
+      <p v-if="group.kind === 'paragraph'" class="block-paragraph" data-kind="paragraph" v-bind="cover(group.chunks, `g${at}`)">
         <EpubRuns :runs="group.lines[0]?.runs ?? []" :kb="kb" :work="work" />
       </p>
-      <blockquote v-else-if="group.kind === 'quote'" class="block-quote" data-kind="quote">
+      <blockquote v-else-if="group.kind === 'quote'" class="block-quote" data-kind="quote" v-bind="cover(group.chunks, `g${at}`)">
         <EpubRuns :runs="group.lines[0]?.runs ?? []" :kb="kb" :work="work" />
       </blockquote>
-      <pre v-else-if="group.kind === 'code'" class="block-code" data-kind="code"><template v-for="(line, row) in group.lines" :key="row"><EpubRuns :runs="line.runs" :kb="kb" :work="work" /><template v-if="row < group.lines.length - 1">{{ '\n' }}</template></template></pre>
-      <p v-else-if="group.kind === 'caption'" class="block-caption" data-kind="caption">
+      <pre v-else-if="group.kind === 'code'" class="block-code" data-kind="code" v-bind="cover(group.chunks, `g${at}`)"><template v-for="(line, row) in group.lines" :key="row"><EpubRuns :runs="line.runs" :kb="kb" :work="work" /><template v-if="row < group.lines.length - 1">{{ '\n' }}</template></template></pre>
+      <p v-else-if="group.kind === 'caption'" class="block-caption" data-kind="caption" v-bind="cover(group.chunks, `g${at}`)">
         <EpubRuns :runs="group.lines[0]?.runs ?? []" :kb="kb" :work="work" />
       </p>
-      <figure v-else-if="group.kind === 'image' && group.lines[0]?.image" class="block-image" data-kind="image">
+      <figure v-else-if="group.kind === 'image' && group.lines[0]?.image" class="block-image" data-kind="image" v-bind="cover(group.chunks, `g${at}`)">
         <img :src="epubImageUrl(kb, work, group.lines[0].image.href)" :alt="group.lines[0].image.alt" loading="lazy">
         <figcaption v-if="group.lines[0].image.alt">{{ group.lines[0].image.alt }}</figcaption>
       </figure>
       <component :is="group.numbered ? 'ol' : 'ul'" v-else-if="group.kind === 'list'" class="block-list" data-kind="list">
-        <li v-for="(line, row) in group.lines" :key="row"><EpubRuns :runs="line.runs" :kb="kb" :work="work" /></li>
+        <li v-for="(line, row) in group.lines" :key="row" v-bind="cover(line.chunks, `g${at}.${row}`)"><EpubRuns :runs="line.runs" :kb="kb" :work="work" /></li>
       </component>
       <div v-else-if="group.kind === 'table'" class="block-table scroll-x" data-kind="table">
         <table>
           <tbody>
-            <tr v-for="(line, row) in group.lines" :key="row">
+            <tr v-for="(line, row) in group.lines" :key="row" v-bind="cover(line.chunks, `g${at}.${row}`)">
               <component :is="cell.header ? 'th' : 'td'" v-for="(cell, column) in line.cells ?? []" :key="column" :colspan="cell.colspan > 1 ? cell.colspan : undefined">
                 <EpubRuns :runs="cell.runs" :kb="kb" :work="work" />
               </component>
@@ -54,8 +71,8 @@ defineProps<{
       </div>
       <dl v-else-if="group.kind === 'terms'" class="block-terms" data-kind="terms">
         <template v-for="(line, row) in group.lines" :key="row">
-          <dt v-if="line.kind === 'term'"><EpubRuns :runs="line.runs" :kb="kb" :work="work" /></dt>
-          <dd v-else><EpubRuns :runs="line.runs" :kb="kb" :work="work" /></dd>
+          <dt v-if="line.kind === 'term'" v-bind="cover(line.chunks, `g${at}.${row}`)"><EpubRuns :runs="line.runs" :kb="kb" :work="work" /></dt>
+          <dd v-else v-bind="cover(line.chunks, `g${at}.${row}`)"><EpubRuns :runs="line.runs" :kb="kb" :work="work" /></dd>
         </template>
       </dl>
     </template>

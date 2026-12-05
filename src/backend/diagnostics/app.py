@@ -448,9 +448,11 @@ def create_app(public_only: bool = False, warm_search: bool = False, librarian_c
         chunks = None if held else epub_works.section_chunks(source_id, label, page_ladder.INDEX_DB[knowledge_base]())
         why_not = (coverage_ladder.not_embedded(knowledge_base, held) if held
                    else 'the private index holds no chunk of this section on this machine' if chunks is None else None)
+        # each block naming the chunks that hold it (86.a), placed in the same indexed text
         return found.model_copy(update={
             'ladder': page_ladder.section_ladder(knowledge_base, label, None, source_id, search.ready(), held, kept),
-            'chunks': chunks[0] if chunks else None, 'indexed_characters': chunks[1] if chunks else None,
+            'blocks': epub_works.covered(found.blocks, chunks[1], chunks[0]) if chunks else found.blocks,
+            'chunks': chunks[0] if chunks else None, 'indexed_characters': len(chunks[1]) if chunks else None,
             'not_found': chunks[2] if chunks else None, 'chunks_why_not': why_not})
 
     @app.get('/api/{knowledge_base}/epub/{source_id}/image', response_class=Response,

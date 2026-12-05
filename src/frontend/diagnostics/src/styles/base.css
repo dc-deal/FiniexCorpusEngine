@@ -82,3 +82,14 @@ summary,
   border-left: 2px dashed var(--color-annotation);
   padding-left: var(--space-sm);
 }
+
+/*
+ * A chunk and the blocks of the book it holds, outlined together while the pointer is on one of them (the operator's 86.a,
+ * 5 Dec): the annotation role and its dash, as a chunk's boundary is drawn. An outline takes no room, so nothing moves ("the
+ * frame may move nothing in the design"); it stands a little outside the box, clear of the glyphs at its edge. One class for
+ * the EPUB's blocks, an HTML original's blocks and the chunks beside both.
+ */
+.cover-lit {
+  outline: 2px dashed var(--color-annotation);
+  outline-offset: 2px;
+}

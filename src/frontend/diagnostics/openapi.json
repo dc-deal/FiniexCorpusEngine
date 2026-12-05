@@ -4172,6 +4172,20 @@
               }
             ],
             "title": "Numbered"
+          },
+          "chunks": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chunks"
           }
         },
         "type": "object",
@@ -4254,6 +4268,20 @@
                 "type": "null"
               }
             ]
+          },
+          "chunks": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chunks"
           }
         },
         "type": "object",

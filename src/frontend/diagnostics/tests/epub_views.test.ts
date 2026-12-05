@@ -193,4 +193,37 @@ describe('a licensed EPUB work (123.a)', () => {
     // without blocks the raw text stands alone, no switch to show
     expect(view.find('[data-mode="readable"]').exists()).toBe(false)
   })
+
+  it('outlines the blocks a chunk holds while the pointer is on it, and on a block the chunks that hold it (86.a)', async () => {
+    const item = (text: string, chunks: number[]) => ({ kind: 'list_item' as const, cells: null, image: null, chunks,
+      runs: [{ text, style: null, image: null }] })
+    const paragraph = (text: string, chunks: number[]) => ({ kind: 'paragraph' as const, numbered: null, chunks,
+      lines: [{ kind: 'paragraph' as const, cells: null, image: null, chunks, runs: [{ text, style: null, image: null }] }] })
+    vi.mocked(getEpubSection).mockResolvedValue(aSection({
+      blocks: [paragraph('one', [1]), { kind: 'list', numbered: false, chunks: [1, 2], lines: [item('two', [1, 2]), item('three', [2])] },
+        paragraph('four', [])],
+      chunks: [{ id: 'k:0000:0', number: 1, text: 'one\ntwo', start: 0, end: 7, overlap: 0, tokens: 2 },
+        { id: 'k:0000:1', number: 2, text: 'two\nthree', start: 4, end: 13, overlap: 3, tokens: 2 }],
+      indexed_characters: 18, not_found: 0 }))
+    const view = mount(EpubSectionView, { props: { kb: 'licensed', work: KEY, section: 's1' }, global: { plugins: [createPinia(), router] } })
+    await flushPromises()
+    const blocks = view.find('[data-part="epub-blocks"]')
+    const lit = () => ({ blocks: blocks.findAll('.cover-lit').map(block => block.text()),
+      chunks: view.findAll('.chunk.cover-lit').map(chunk => chunk.attributes('data-chunk')) })
+    // each block names its chunks, the list's items their own
+    expect(blocks.findAll('[data-chunks]').map(block => block.attributes('data-chunks'))).toEqual(['1', '1 2', '2'])
+    await view.findAll('.chunk')[1]!.trigger('mouseenter')
+    expect(lit()).toEqual({ blocks: ['two', 'three'], chunks: ['2'] })
+    await view.findAll('.chunk')[1]!.trigger('mouseleave')
+    expect(lit()).toEqual({ blocks: [], chunks: [] })
+    await blocks.findAll('li')[0]!.trigger('mouseenter')
+    expect(lit()).toEqual({ blocks: ['two'], chunks: ['1', '2'] })
+    await blocks.findAll('li')[0]!.trigger('mouseleave')
+    expect(lit()).toEqual({ blocks: [], chunks: [] })
+    // a block no chunk holds names none, and the pointer on it outlines nothing
+    const unheld = blocks.findAll('[data-kind="paragraph"]')[1]!
+    expect(unheld.attributes('data-chunks')).toBeUndefined()
+    await unheld.trigger('mouseenter')
+    expect(lit()).toEqual({ blocks: [], chunks: [] })
+  })
 })
