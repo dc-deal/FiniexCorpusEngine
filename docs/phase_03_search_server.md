@@ -563,6 +563,16 @@ were usable as text. What it found is taken up here:
   largest extent the shelf holds. A series sums its works (`series`, by the catalogs' series ids), and its share is of the
   same largest, so no bar runs past its end. A PDF's figures are not counted: a drawn chart is no image in the file, and
   counting placed images took about seven minutes over the archive while missing exactly those charts.
+- **A work's one line** (10.a, the operator, 5 Dec: "a short description of what the work is and what it offers", in
+  place of the file name under each title). `search/work_summaries.py` asks a small model (Haiku 5.5) for one line per
+  work from what the search serves of it: its title, the headings of its served sections in order and the opening of its
+  text, front matter left out (a copyright page, a cataloguing record, praise, a series list, acknowledgements: the first
+  run summarised about one work in ten from such a page). A line is derived, never quoted, kept with its model and day,
+  and read in the session; a line written by hand (`by`) is never asked again, nor is a work whose input did not change
+  (its sha256 is kept), nor one held back from providers. The first run read every line: five were written again by hand
+  (a CFR section whose pages open with its neighbour's text, a set of articles read as its first article, a book read as
+  its foreword). The free base's lines are tracked (`corpus/summaries.json`), the licensed base's stay local; the whole
+  run cost about 0.06 USD.
 - **A work's cover** (89.a, 5 Dec; the operator: a thumbnail before each title in the sources list, large under the
   pointer). `search/covers.py` makes a work's cover once into a small JPEG kept with the local working files, keyed by
   the file's name, time and size: an EPUB's cover as its package names it (EPUB 3's `cover-image` property, EPUB 2's

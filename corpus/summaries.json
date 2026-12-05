@@ -1,0 +1,221 @@
+{
+ "about": "One line per work: what it is and what it offers (10.a). Derived, never quoted: written by a small model from the served text, read by a person; `by` says who wrote the line that stands. Written by python -m backend.search.work_summaries.",
+ "works": {
+  "bis_quarterly_review_2022_12_fx_market": {
+   "summary": "a BIS survey analysis of global FX turnover in April 2022, its rise in short-dated derivatives and inter-dealer trading, and the shift toward bilateral execution",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "3e20fbd4092b67ed4b14fe83aff63ad2ee32e68991cc1093d130eef818a9b0af"
+  },
+  "bis_triennial_survey_2022_fx_turnover": {
+   "summary": "a central bank survey reporting foreign exchange turnover by instrument, counterparty, currency pair and geography for April 2022",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "e8fa02e502c882509b5518f6f46ffee2e0987b7020423bd53d68dd90570f4da6"
+  },
+  "bongaerts_kang_van_dijk_conditional_volatility_targeting_2020": {
+   "summary": "A journal article testing volatility-targeting strategies on equity index futures and investable factors, assessing their returns and tail risk",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "0b7aa4753df0e4ae033322a7c46ee927c0dee5187c3da9743f0ec6d7067700b3"
+  },
+  "caporale_plastun_crypto_momentum_2020": {
+   "summary": "tests whether a momentum effect follows one-day abnormal returns in Bitcoin, Ethereum and Litecoin, using statistical tests and trading simulations over 2015–2019",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "a4f39c6406cbecd48fe364b5a5cab32f0f61ab86a4f8dfcc4bd6ec2fa8b97d68"
+  },
+  "carta_conversano_kelly_criterion_2020": {
+   "summary": "a research paper applying the Kelly criterion to optimize equity portfolios, benchmarked against Markowitz mean-variance and tested on EuroStoxx50 data",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "3ddc07cef0f22a89e3bb356fc72e2a6ac6e7dc584c0af59515184bb0ac669011"
+  },
+  "deep_walk_forward_validation_2025": {
+   "summary": "A walk-forward validation framework for interpretable, hypothesis-driven trading on US equity microstructure signals, with reinforcement learning and honest out-of-sample reporting",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "847d21d795ce48a0f867466097a88a8d941027e2261f8a3736ea511e112c63fd"
+  },
+  "esma_decision_2018_796_cfd_restriction": {
+   "summary": "A regulatory decision imposing a temporary EU-wide restriction on selling contracts for differences to retail clients, with its supervisory rationale",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "d1240c6802ebc36a68ffed6ceb47e9c1ba50eb183e4d652bb11f6d6462ead6ef"
+  },
+  "eu_delegated_directive_2017_593": {
+   "summary": "A Commission delegated directive setting out how investment firms must safeguard client financial instruments and funds under MiFID II, with rules on product governance and fees",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "c24a5c58b0cf45b9cb1a81c55aaaf9674ab226292b51edd19a45caff3785aabe"
+  },
+  "eu_delegated_regulation_2017_565": {
+   "summary": "A commission delegated regulation setting out organisational requirements, operating conditions and conduct rules for MiFID II investment firms",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "49518cf149d388425c947daebe5cb05f4f2ddf32380a3c374bcfbdd0896de5d9"
+  },
+  "eu_delegated_regulation_2017_589": {
+   "summary": "An EU regulatory technical standard setting organisational, testing and risk-control requirements for investment firms running algorithmic trading systems",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "f719e276f26fd572c1a15296a0b6a71e4af7c90c6eea1e540776fd8a2480cf11"
+  },
+  "eu_directive_1997_9_investor_compensation": {
+   "summary": "a legal directive setting minimum harmonised rules requiring each EU member state to run an investor-compensation scheme for investment firms",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "c832c54663f6152d990f2934b6ea740235baf4edaf37c1c6d695f34eeca5d3cf"
+  },
+  "eu_regulation_2023_1114_mica": {
+   "summary": "a Union regulation setting out rules for issuing and trading crypto-assets not already covered by existing financial services law",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "5aaa0bd2e2ec13272c4241a28b0b78712e78b8490bf2a6a5ba0b0b7a772df438"
+  },
+  "fed_sr_11_7_model_risk_management_2011": {
+   "summary": "a supervisory guidance on managing risk from banks' quantitative models, covering development, validation, and governance",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "4668b684c0a9274f8b7b2239ede52148aa6c395e430a2af05b28d80cb1fa302e"
+  },
+  "fed_sr_26_2_model_risk_management_2026": {
+   "summary": "A supervisory letter revising model risk management expectations for banks, covering development, validation, monitoring and third-party models",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "5596277e1948995aec9c6a8f9b6449a883f87f11b2cc55bcfb9c3deb376aa865"
+  },
+  "fix_latest_ep284_infrastructure": {
+   "summary": "A FIX Protocol specification covering infrastructure messages, business rejects, and standard responses for pre-trade, trade, and post-trade workflows",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "3d97a69eb764b8a90eff966f345da6f82f9fa29717a2c361cf4ec7ffebb22c4f"
+  },
+  "fix_latest_ep284_introduction": {
+   "summary": "a specification of the FIX protocol's structure, covering datatypes, global components and extension packs",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "b665143b1b72d78fb8bcda2fed56d418eade5b3c298980d04a63789858d64c5a"
+  },
+  "fix_latest_ep284_order_state_changes": {
+   "summary": "A FIX protocol reference defining how order states may change, with precedence rules and transition matrices for each scenario",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "44f4067db4868b25ad1b78ad9843b0f1182ac51137865c6301c02087af5d3484"
+  },
+  "fix_latest_ep284_post_trade": {
+   "summary": "a FIX Protocol specification for post-trade messages covering allocation instructions, acknowledgements and alerts",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "4e6c1d8e620dd7dda8a009e6e3da56302ca8a5babac428c3687270274b152ad1"
+  },
+  "fix_latest_ep284_pre_trade": {
+   "summary": "A pre-trade specification of FIX message categories covering quote, RFQ and market data request, snapshot and report formats",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "e3142a395e69854e2e72f103265ce1b5bc057ab8b57263bcf766de2ae2118bf9"
+  },
+  "fix_latest_ep284_trade": {
+   "summary": "a FIX protocol specification for trade messages, covering order handling, execution reports and cancellations",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "1234c508f706a2bc197e624845affc25bcec74191c5e3753239b92fcebcdafdf"
+  },
+  "fix_session_layer_technical_standard": {
+   "summary": "a normative errata to the FIX session layer standard, listing corrections to its message, sequencing and recovery rules for trading counterparties",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "4dbd4fb8e1803a90f1ee169a49dea9a2be5453f80c96e7a3ae731665839b3da0"
+  },
+  "fix_session_layer_test_cases": {
+   "summary": "conformance test scenarios for FIX session-layer logon, heartbeat, and header/trailer handling, for buyside and sellside systems",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "47e07ce6d175cb11fa0c4bdb8e6c545cc9d6e18002667e8776de168d062043f6"
+  },
+  "google_site_reliability_engineering": {
+   "summary": "A practitioner's account contrasting the traditional sysadmin model of running services with Google's SRE approach and the tensions it creates between development and operations",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "4a57b3b28b7bb93c08641a12e9c41f7fc553e5536ec9b120bc96e9445759d3db"
+  },
+  "kaminski_lo_stop_loss_rules_2014": {
+   "summary": "A research paper testing whether mechanical stop-loss exit-and-re-entry rules actually reduce investment losses",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "00092814b804ea0eef07655ede36ec6fa9f7e6358de47800839bf1c0bedce0b0"
+  },
+  "kleppmann_accounting_for_computer_scientists": {
+   "summary": "a graph-theory introduction to accounting, treating accounts as nodes and transactions as labelled edges",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "52cf9dfbde9490dc8e74a4eb09a332c3c41d82eed738fec3b8273d83e69f8f06"
+  },
+  "lefevre_reminiscences_of_a_stock_operator": {
+   "summary": "a fictionalised first-person memoir of a stock speculator, from reading the quotation board as a boy to large campaigns in stocks and commodities",
+   "by": "the session (claude-opus-5-5), from its contents",
+   "at": "2026-12-05",
+   "input_sha256": "6fdaaa766865ed0205064878229f75ebaf6b13dc4afa38a740ddf834e333c2e3"
+  },
+  "makarov_schoar_crypto_arbitrage_2020": {
+   "summary": "An empirical study of cross-exchange bitcoin price gaps, arbitrage spreads and order-flow decomposition across countries",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "49b2d71737c81c0fc9aad33fc59e4f41a37b652bb78920777aa270ad50129cf2"
+  },
+  "miralles_quiros_bitcoin_price_shocks_2022": {
+   "summary": "A study of intraday Bitcoin price reactions to hourly shocks, testing for over- and underreaction effects",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "ae9d8e5eda89af391cd7c0434ecc62361ed3042c99daddb55de94cf283794260"
+  },
+  "openstax_principles_of_accounting_v1": {
+   "summary": "a textbook introducing financial accounting concepts, users of accounting information, and career paths in the accounting field",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "93199a6f7fa13425190ccb8aad0290ead7ec6738aff8dae522a01aef4f9ae270"
+  },
+  "openstax_principles_of_finance_2e": {
+   "summary": "A college textbook surveying corporate, personal and market finance, with chapters on planning, financial statements, markets and time value of money",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "b9dc510f77dfe400fe0df9478aee13ac524b757eba026e4c8024271772899816"
+  },
+  "pynnonen_rank_test_car_2022": {
+   "summary": "A methods paper proposing rank-based tests for cumulative abnormal stock returns that stay robust under partially overlapping event windows",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "08ae58788675c891c569275bda5cbf3727bfb751c229a02cc983d0a22bc76f88"
+  },
+  "regulation_t_12_cfr_220_2025": {
+   "summary": "A federal regulation setting credit, margin, and payment rules for broker-dealer accounts, with definitions and account-type provisions",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "46de1e4637d0ee4642914c72dfdc4d367bf1117f49749848b16e2f5ee9b56f27"
+  },
+  "sec_regulation_nms_rule_600_2025": {
+   "summary": "the definitions section of Regulation NMS: the security designation and the terms its quoting, order-routing and execution-disclosure rules use",
+   "by": "the session (claude-opus-5-5), from its contents",
+   "at": "2026-12-05",
+   "input_sha256": "3e6e4a8342e66e039871285079cb2b7f4480ae696cc736ba1336e4ca9ba6c361"
+  },
+  "sec_regulation_nms_rule_605_2025": {
+   "summary": "Federal regulation requiring market centers and broker-dealers to publish standardized monthly statistics on order execution quality and routing",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "bef63a660dda4e6bc4841bb5aceed8c838dc42cb7c1b2c9a0f42c68bbdb25594"
+  },
+  "sec_regulation_nms_rule_606_2025": {
+   "summary": "A federal regulation setting out how brokers and market centers must publicly post order routing reports for NMS stocks",
+   "by": "claude-haiku-5-5",
+   "at": "2026-12-05",
+   "input_sha256": "681f0d689482925f187c883b6ff1f1b35bfbd06d45d13806faab56c953217283"
+  },
+  "wikipedia_trading_set": {
+   "summary": "a set of eleven Wikipedia articles on trading ideas: the Sharpe ratio, drawdown, the Kelly criterion, backtesting, margin, FX swaps, moving averages, spreads and more",
+   "by": "the session (claude-opus-5-5), from its contents",
+   "at": "2026-12-05",
+   "input_sha256": "29aaecda8c72ca09284160a573efa5fba3a3ca924728e6cd0535f635fe3cc405"
+  }
+ }
+}
