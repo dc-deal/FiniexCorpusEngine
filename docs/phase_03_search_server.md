@@ -523,6 +523,14 @@ were usable as text. What it found is taken up here:
   project's mini-racer: it gave back 86.3 % exactly, wrapping a scripted base in parentheses it does not have, setting a
   bevelled fraction stacked, and writing `&` outside an array, `\euro`, `\hdots` and `\left{`, which KaTeX refuses;
   `mml2tex` (PyPI) has one release, 0.1.0.
+- **A formula read from its image, served where confirmed** (84.a step 2, 3.a, 5 Dec; `LOADER_VERSION` 8). Where a book
+  keeps no MathML, its formula images are read on the bench machine (phase 4) by a first reader and again by a witness;
+  a formula is confirmed where the two agree by KaTeX's canonical tokens (97.7 % of such formulas were exact where a
+  publisher's own MathML could tell, phase 4), or where they differ and the formula judge passes the first reading.
+  Confirmed formulas are kept in a local store by the image's sha256 (`epub_formulas.read_formulas`), and the EPUB loader
+  sets each in its image's place, inline where the image stood in a line, else as a block; a section counts them as
+  `formulas_read`, apart from the publisher's `formulas`, and their runs say `read`, so a view can tell a formula read
+  from its image from one the publisher gave. Every other image stays an image.
 - **A link inside an EPUB followed** (88.a, 5 Dec; `LOADER_VERSION` 6). A footnote's mark, a cross reference and an index
   entry are links inside the book, which a view showed as plain text ("a reference to 11: where to?", the operator). The
   walker now keeps a run's link where it points inside the source (`html_sections.link_of`; a link to the web is none) and

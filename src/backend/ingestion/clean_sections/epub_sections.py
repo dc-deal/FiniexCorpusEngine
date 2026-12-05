@@ -17,6 +17,7 @@ route's walker either way. Pandoc would need a system program, which the project
 """
 
 import dataclasses
+import hashlib
 import posixpath
 import re
 import xml.etree.ElementTree as ElementTree
@@ -36,8 +37,9 @@ from backend.ingestion.sections import Section
 # 5 Dec): no text dropped (h5 and h6, a table's caption, text standing beside a block in a div or an aside), a nested list's
 # items each a line of its own; 5 (84.a): a formula the publisher keeps as MathML is its LaTeX, checked by a round trip, in
 # place of its image; 6 (88.a): a link inside the book names the section and block it leads to, a note's mark its note;
-# 7 (2.a, the operator, 5 Dec): a typesetter's proof's running heads and margin marks are dropped
-LOADER_VERSION = 7
+# 7 (2.a, the operator, 5 Dec): a typesetter's proof's running heads and margin marks are dropped; 8 (84.a step 2, 3.a): a
+# formula read from its image and confirmed (two readers agree, or the judge passed it) in the image's place
+LOADER_VERSION = 8
 IMAGE_MARK = '⟦image⟧'
 # A paragraph whose class names a heading is one, where a publisher styles its headings instead of tagging them (5 Dec 2026:
 # one book set every subheading as <p class="heading-3">, so each of its 30 chapters was one section, the longest 79,607
@@ -56,6 +58,7 @@ BLOCK_LEVEL = frozenset({*html_sections.BLOCKS, *CONTAINERS, 'h1', 'h2', 'h3', '
                          'summary'})
 MAX_SECTION_CHARS = 20_000  # a section longer than this, with no heading inside, is split at its paragraphs' edges
 DOCUMENT_TYPES = ('application/xhtml+xml', 'text/html')
+IMAGE_FILES = ('.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp')
 NAMESPACES = {'container': 'urn:oasis:names:tc:opendocument:xmlns:container', 'opf': 'http://www.idpf.org/2007/opf',
               'dc': 'http://purl.org/dc/elements/1.1/', 'ncx': 'http://www.daisy.org/z3986/2005/ncx/'}
 # The whole body is the content; a chapter's first heading is its title, which the navigation's label stands in for where a
@@ -78,9 +81,11 @@ class EpubSection:
     section: Section
     images: list[Image] = field(default_factory=list)
     formulas: int = 0  # formulas set from the publisher's MathML (84.a), where an image or a spoken alt text stood
+    formulas_read: int = 0  # formulas read from their images and confirmed (84.a step 2), where the image stood
 
 
-FORMULA = 'formula'  # the element a publisher's formula stands in until the walker reads it: its LaTeX, delimited
+FORMULA = 'formula'  # the element a formula stands in until the walker reads it: its LaTeX, delimited
+READ = 'read'  # the formula element's `data-source` where the formula was read from its image, not given as MathML
 
 
 @dataclass
@@ -281,39 +286,49 @@ def _comment_after(image: Tag) -> Comment | None:
     return node if isinstance(node, Comment) else None
 
 
-def set_formulas(soup: BeautifulSoup, formulas: Formulas | None) -> list[str]:
+def set_formulas(soup: BeautifulSoup, formulas: Formulas | None, read: dict | None = None,
+                 image_sha: dict[str, str] | None = None, document: str = '') -> list[tuple[str, str | None]]:
     """Each formula the publisher keeps as MathML, where its round trip holds, becomes its LaTeX in the place of the image
     that set it (and the comment beside it) or of the live MathML (and its alt text, which may be spoken words: "StartFraction
-    … Over …"). Returns the delimited formulas in document order, so each section can count its own."""
-    if formulas is None:
+    … Over …"). Then each image whose formula was read and confirmed (`read`, by the image's sha256) becomes that formula,
+    inline where the image stood in a line of text, else as a block. Returns the delimited formulas in document order, each
+    with its source (None: the publisher's MathML; `READ`: read from its image), so each section can count its own."""
+    if formulas is None and not read:
         return []
 
-    def put(element: Tag, formula) -> None:
-        holder = soup.new_tag(FORMULA)
-        holder.string = html_sections.delimited(formula.latex, formula.block).strip()
+    def put(element: Tag, latex: str, block: bool, source: str | None = None) -> None:
+        holder = soup.new_tag(FORMULA, attrs={'data-source': source} if source else {})
+        holder.string = html_sections.delimited(latex, block).strip()
         element.replace_with(holder)
 
     for element in [tag for tag in soup.find_all(True) if tag.name.split(':')[-1] == 'math']:
         if element.decomposed or element.find_parent(lambda tag: tag.name.split(':')[-1] == 'math') is not None:
             continue
-        if (formula := formulas.get(str(element))) is not None:
-            put(element, formula)
+        if formulas is not None and (formula := formulas.get(str(element))) is not None:
+            put(element, formula.latex, formula.block)
     for image in soup.find_all('img'):
         comment = _comment_after(image)
         mathml = epub_formulas.commented_mathml(str(comment)) if comment is not None else None
-        if mathml and (formula := formulas.get(mathml)) is not None:
+        if formulas is not None and mathml and (formula := formulas.get(mathml)) is not None:
             comment.extract()
-            put(image, formula)
-    return [str(holder.string) for holder in soup.find_all(FORMULA)]  # in document order
+            put(image, formula.latex, formula.block)
+            continue
+        found = (read or {}).get((image_sha or {}).get(_href(document, image.get('src') or ''), ''))
+        if found is not None:
+            holder = image.find_parent(html_sections.BLOCKS)
+            inline = holder is not None and bool(holder.get_text(strip=True))
+            put(image, found.latex, not inline, READ)
+    return [(str(holder.string), holder.get('data-source')) for holder in soup.find_all(FORMULA)]  # in document order
 
 
-def marked(html, document: str, formulas: Formulas | None = None) -> tuple[str, list[Image], list[str]]:
+def marked(html, document: str, formulas: Formulas | None = None, read: dict | None = None,
+           image_sha: dict[str, str] | None = None) -> tuple[str, list[Image], list[tuple[str, str | None]]]:
     """The document with each image replaced by `IMAGE_MARK` where it stands, and the images in that order. An image on its
     own becomes a paragraph of its own, so the walker, which reads paragraphs and headings, keeps its place. A formula the
     publisher keeps as MathML is set first (`set_formulas`): its image is then no image of the section."""
     soup = html if isinstance(html, BeautifulSoup) else BeautifulSoup(html, 'html.parser')
     drop_proof_furniture(soup)
-    placed = set_formulas(soup, formulas)
+    placed = set_formulas(soup, formulas, read, image_sha, document)
     read_minor_headings(soup)
     read_loose_text(soup)
     promote_styled_headings(soup)
@@ -336,18 +351,19 @@ def formulas_of(soups: list[BeautifulSoup], cache: Path | None) -> Formulas:
     return Formulas([mathml for soup in soups for mathml in mathml_of(soup)], cache)
 
 
-def _count_in(text: str, placed: list[str]) -> int:
+def _count_in(text: str, placed: list[tuple[str, str | None]]) -> int:
     """How many of the formulas still to place stand in a section's text, in order: the walker keeps each as written, but
     for runs of whitespace, which it collapses."""
     count, at = 0, 0
-    while count < len(placed) and (found := text.find(' '.join(placed[count].split()), at)) >= 0:
-        at = found + len(' '.join(placed[count].split()))
+    while count < len(placed) and (found := text.find(' '.join(placed[count][0].split()), at)) >= 0:
+        at = found + len(' '.join(placed[count][0].split()))
         count += 1
     return count
 
 
 def load_epub_sections(path: Path, source_id: str, with_blocks: bool = False,
-                       formula_cache: Path | None = data_paths.EPUB_FORMULAS) -> list[EpubSection]:
+                       formula_cache: Path | None = data_paths.EPUB_FORMULAS,
+                       read_store: Path | None = data_paths.EPUB_READ_FORMULAS) -> list[EpubSection]:
     """Every document of the spine cut into sections at its headings, numbered across the book, each with its images.
 
     Args:
@@ -355,6 +371,7 @@ def load_epub_sections(path: Path, source_id: str, with_blocks: bool = False,
         source_id: The work's key, which the sections carry.
         with_blocks: Give each section its blocks too (`Section.blocks`, 83.a), for a view; the sections are the same.
         formula_cache: Where the verdicts on the book's MathML formulas are kept (`epub_formulas`); None verifies them anew.
+        read_store: The formulas read from images and confirmed (`epub_formulas.read_formulas`); None serves none.
 
     Returns:
         The sections in reading order. A section's url is `<file name>/<document>#<anchor>`: where it stands in the EPUB.
@@ -363,17 +380,21 @@ def load_epub_sections(path: Path, source_id: str, with_blocks: bool = False,
     with zipfile.ZipFile(path) as archive:
         book = read_book(archive)
         soups = [(document, label, BeautifulSoup(archive.read(document), 'html.parser')) for document, label in book.documents]
+        read = epub_formulas.read_formulas(read_store)
+        image_sha = {name: hashlib.sha256(archive.read(name)).hexdigest() for name in archive.namelist()
+                     if name.lower().endswith(IMAGE_FILES)} if read else {}
     formulas = formulas_of([soup for _, _, soup in soups], formula_cache)
     notes = {(document, element['id']) for document, _, soup in soups for element in soup.find_all(id=True) if is_note(element)}
     for document, label, soup in soups:
-        html, images, placed = marked(soup, document, formulas)
+        html, images, placed = marked(soup, document, formulas, read, image_sha)
         cut = html_sections.parse_sections(html, PROFILE_WITH_BLOCKS if with_blocks else PROFILE, source_id,
                                            f'{path.name}/{document}', label or book.title)
         for section in (part for whole in cut for part in split_long(whole)):
             count = section.text.count(IMAGE_MARK)
             set_here = _count_in(section.text, placed)
+            read_here = sum(1 for _, source in placed[:set_here] if source == READ)
             section.ordinal = len(out)
-            out.append(EpubSection(section, images[:count], set_here))
+            out.append(EpubSection(section, images[:count], set_here - read_here, read_here))
             images, placed = images[count:], placed[set_here:]
     if with_blocks:
         follow_links(out, notes)

@@ -313,3 +313,24 @@ def test_a_proofs_running_heads_and_margin_marks_are_dropped_only_where_its_stam
     unstamped = '<p>Herons wade.</p><p>Page 141</p><p>k</p>'
     monkeypatch.setattr(sys.modules[__name__], 'CHAPTER_ONE', f'<html><body><h1>Chapter One</h1>{unstamped}</body></html>')
     assert load_epub_sections(an_epub(tmp_path), 'invented')[0].section.text == 'Herons wade.\nPage 141\nk'
+
+
+def test_a_formula_read_from_its_image_and_confirmed_stands_in_its_place(tmp_path, monkeypatch):
+    """84.a step 2 (3.a): where a book keeps no MathML, a formula read from its image and confirmed (two readers agree, or
+    the judge passed it) is served in the image's place, by the image's sha256, inline or as a block as the image stood;
+    its run says it was read; an image the store does not hold, or holds unconfirmed, stays an image."""
+    import hashlib
+
+    body = ('<p>The return <img src="../images/eq.png" alt="eq"/> per year.</p><div><img src="../images/eq.png" alt=""/></div>')
+    monkeypatch.setattr(sys.modules[__name__], 'CHAPTER_ONE', f'<html><body><h1>Chapter One</h1>{body}</body></html>')
+    store = tmp_path / 'read.json'
+    digest = hashlib.sha256(b'\x89PNG').hexdigest()
+    store.write_text(json.dumps({'formulas': {digest: {'latex': 'r_t', 'how': 'two readers agree'}}}), encoding='utf-8')
+    first = load_epub_sections(an_epub(tmp_path), 'invented', with_blocks=True, formula_cache=None, read_store=store)[0]
+    assert first.section.text.split('\n')[:2] == ['The return \\(r_t\\) per year.', '\\[ r_t \\]']
+    assert (first.formulas, first.formulas_read, len(first.images)) == (0, 2, 0)
+    run = next(run for run in first.section.blocks[0]['runs'] if run['style'] == 'math')
+    assert run['read'] is True
+    store.write_text(json.dumps({'formulas': {digest: {'latex': 'r_t', 'how': 'one reader said so'}}}), encoding='utf-8')
+    plain = load_epub_sections(an_epub(tmp_path), 'invented', formula_cache=None, read_store=store)[0]
+    assert plain.formulas_read == 0 and len(plain.images) == 2

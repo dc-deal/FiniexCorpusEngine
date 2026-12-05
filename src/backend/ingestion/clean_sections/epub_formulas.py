@@ -55,6 +55,31 @@ def verify(items: list[tuple[str, str]]) -> list[bool]:
             for (mathml, latex), done in zip(items, rendered)]
 
 
+# Formulas read from a book's images where it keeps no MathML (84.a step 2, 3.a): by the image's sha256, its LaTeX and how
+# it was confirmed, "two readers agree" (two local readers' canonical tokens equal: 97.7 % exact where measured against a
+# publisher's own formulas) or "the judge passed it" (the readers differed and the formula judge found it right). Written by
+# the run that read them, read here; a book's images held nowhere in it stay images.
+READ_HOW = ('two readers agree', 'the judge passed it')
+
+
+@dataclass(frozen=True)
+class ReadFormula:
+    latex: str
+    how: str
+
+
+def read_formulas(store: Path | None) -> dict[str, ReadFormula]:
+    """The formulas read from images and confirmed, by the image's sha256; {} where there is no store."""
+    if store is None or not store.exists():
+        return {}
+    try:
+        data = json.loads(store.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+    return {digest: ReadFormula(entry['latex'], entry['how']) for digest, entry in (data.get('formulas') or {}).items()
+            if entry.get('how') in READ_HOW and entry.get('latex')}
+
+
 class Formulas:
     """The verified formulas of one book, read from the cache and completed in one call for what it lacks."""
 

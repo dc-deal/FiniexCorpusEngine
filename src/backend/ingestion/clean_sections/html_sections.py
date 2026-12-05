@@ -220,10 +220,11 @@ def styled_runs(element: Tag, skip: frozenset = frozenset()) -> list[dict]:
             continue
         style = style_of(string, element)
         href = link_of(string, element)
+        read = style == 'math' and string.parent is not None and string.parent.get('data-source') == 'read'
         if runs and runs[-1]['style'] == style and style != 'math' and runs[-1].get('href') == href:  # a formula alone
             runs[-1]['text'] += text
         else:
-            runs.append({'text': text, 'style': style, **({'href': href} if href else {})})
+            runs.append({'text': text, 'style': style, **({'href': href} if href else {}), **({'read': True} if read else {})})
     if runs:
         runs[0]['text'] = runs[0]['text'].lstrip()
         runs[-1]['text'] = runs[-1]['text'].rstrip()
