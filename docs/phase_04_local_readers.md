@@ -480,7 +480,16 @@ table cut from the page by the layout model's box, its transcription and a grid 
 agreed with the page judge 46 times and found nothing the page judge missed; the three it missed are the page's
 structure (a table out of order, a title bar split off outside the crop, two printed tables merged into one grid, which
 its instructions do not name). It costs about 4 thousand agent tokens a table against about 14 thousand a page, so its
-gain is cost, not quality, and only beside a check of the page's bindings. Documents:
+gain is cost, not quality, and only beside a check of the page's bindings. `judge-table/2` (76.b, 5 Dec) adds one line:
+two printed tables written as one, or one written as two, is a structure error however the cells are filled. It holds
+the same gate (49 of 49, 0 of 29) and on set C agrees with the page judge on 47 of the 49 tables, the merged trial
+balance now caught; the two left are a table's place in the page's order and a title bar outside the layout model's box,
+which a judge of one table cannot see. The page judge's prototype for 74.a (`judge/5`: `judge/1` and the sentence that
+stacked entries in one cell are the convention; 77.a) did not pass its gate in the session: 44 of 48 planted errors, 1 of
+8 clean pages flagged, where `judge/1`'s own session run had 46 of 49 and 0 of 8. Every case it failed is one where two
+runs of the judge differ in a finding's severity (word swaps called minor, a table's printed title missing called major)
+or a dropped paragraph missed; none touches its sentence. The gate measures the judge's noise as much as a version's
+change, so a sentence aimed at a few pages needs a measure on those pages. Documents:
 [docs/experiments/heldout-c-2026-12-01.md](experiments/heldout-c-2026-12-01.md), and 71.a in the second witness's.
 
 The night's settings are reproducible: the same server settings gave every answer byte for byte again. Any change to

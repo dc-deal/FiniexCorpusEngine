@@ -51,6 +51,25 @@ def test_an_answer_is_stored_as_a_batch_s_judge_record_and_counts_unless_a_calib
     assert set(judged) == {real['target_key']}  # the calibration's answer is a check of the judge, never a verdict on the page
 
 
+def test_a_prototype_is_calibrated_on_its_own_set_and_in_its_own_folder(monkeypatch, tmp_path):
+    """77.a: judge/1's set by its plain name in the plain folder; a prototype's set by the name judge-replan gives it, its folders
+    apart, so its instructions never stand beside another version's requests; an unknown version is refused by name."""
+    monkeypatch.setattr(page_judge, 'active_version', lambda: page_judge.FIRST_VERSION)
+    monkeypatch.setattr(session_judge, 'session_root', lambda knowledge_base: tmp_path)
+    prototype = next(version['version'] for version in page_judge.judge_versions()
+                     if version['state'] == 'prototype' and not version.get('reader_rules') and version['version'].startswith('judge/'))
+    assert session_judge.calibration_plan_name(page_judge.FIRST_VERSION) == f'judge_plan_{check_run.JUDGE_MODEL}.json'
+    assert session_judge.calibration_plan_name(prototype) != session_judge.calibration_plan_name(page_judge.FIRST_VERSION)
+    assert session_judge.calibration_root(None) == session_judge.calibration_root(page_judge.FIRST_VERSION) == tmp_path / session_judge.CALIBRATION
+    assert session_judge.calibration_root(prototype) == tmp_path / session_judge.CALIBRATION / prototype.replace('/', '-')
+    try:
+        session_judge.calibration_plan_name('judge/99')
+    except ValueError as error:
+        assert 'judge/99' in str(error)
+    else:
+        raise AssertionError('an unknown version was taken')
+
+
 def test_the_calibration_passes_only_on_the_api_judge_s_own_gate():
     measures = {'groups': {'values': {'n': 30, 'to_issue': 30}, 'words': {'n': 19, 'to_issue': 18}},
                 'clean': {'n': 8, 'issue': 0}, 'answered': 57}

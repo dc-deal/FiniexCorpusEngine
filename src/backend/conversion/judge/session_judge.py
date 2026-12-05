@@ -6,6 +6,7 @@ the image the reader saw, the formulas rendered, the transcription as the judge 
 answer schema); only the door differs, so the record says `mode: session` and keeps the request's key beside its own.
 
     python -m backend.conversion.judge.session_judge calibrate             # judge/1's calibration set, for the gate (N1.a)
+    python -m backend.conversion.judge.session_judge calibrate --version judge/5   # a prototype's set (147.a), then score --version
     python -m backend.conversion.judge.session_judge prepare --cells LIC-DIRECT-OPUS --chunk 1 --chunks 6
     python -m backend.conversion.judge.session_judge store --knowledge-base licensed
     python -m backend.conversion.judge.session_judge score                 # the calibration's gate
@@ -56,13 +57,26 @@ def session_key(entry: dict, again: int = 0) -> str:
     return hashlib.sha256(json.dumps(spec, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest()
 
 
-def calibration_plan() -> dict:
-    """The active judge's calibration set on the free mirror, as `mini_pilot judge-plan` wrote it."""
+def calibration_plan_name(version: str) -> str:
+    """The plan file of a judge version's calibration set: judge/1's as `mini_pilot judge-plan` wrote it, a later version's as
+    `mini_pilot judge-replan --version` made it again (147.a)."""
     from backend.conversion.measurement import mini_pilot
 
-    version = page_judge.active_version()
-    name = mini_pilot._plan_name(check_run.JUDGE_MODEL, None if version == page_judge.FIRST_VERSION else version)
+    page_judge.state_of(version)  # an unknown version is refused by name
+    return mini_pilot._plan_name(check_run.JUDGE_MODEL, None if version == page_judge.FIRST_VERSION else version)
+
+
+def calibration_plan(version: str | None = None) -> dict:
+    """A judge version's calibration set on the free mirror, the active version's by default."""
+    name = calibration_plan_name(version or page_judge.active_version())
     return json.loads(open_store('free').path('reports', name).read_text(encoding='utf-8'))
+
+
+def calibration_root(version: str | None) -> Path:
+    """The active version's calibration folders as before; a prototype's in a folder of its own, so its instructions never
+    stand beside another version's requests (77.a, 5 Dec 2026)."""
+    root = session_root('free') / CALIBRATION
+    return root if not version or version == page_judge.active_version() else root / version.replace('/', '-')
 
 
 def chunked(plan: dict, chunks: int) -> dict[str, list[list[dict]]]:
@@ -325,9 +339,11 @@ def filtered_pages(knowledge_base: str) -> set[tuple[str, int]]:
 
 
 def calibrate(args) -> list[str]:
-    """The folders of the active judge's calibration set (N1.a), on the free mirror."""
-    plan, store, root = calibration_plan(), open_store('free'), session_root('free') / CALIBRATION
-    write_instructions(root, page_judge.active_version())
+    """The folders of a judge version's calibration set (N1.a), on the free mirror: the active version's, or a prototype's
+    for its gate (147.a, `--version`)."""
+    version = getattr(args, 'version', None) or page_judge.active_version()
+    plan, store, root = calibration_plan(version), open_store('free'), calibration_root(version)
+    write_instructions(root, version)
     made = [str(folder) for entry in plan['entries'] if (folder := write_folder(root, entry, store, calibration=True)) is not None]
     prompts = agent_prompts(root, [Path(folder) for folder in made], store, 'calibration')
     print(f"calibration: {len(made)} folders of {len(plan['entries'])} in {root}; "
@@ -387,11 +403,13 @@ def score(args) -> dict:
     """The calibration's measures and gate, written beside the API judge's (`judge_score_session_<model>.json`)."""
     from backend.conversion.measurement import mini_pilot
 
-    plan, store = calibration_plan(), open_store('free')
+    version = getattr(args, 'version', None) or page_judge.active_version()
+    plan, store = calibration_plan(version), open_store('free')
     records = {entry['reading_key']: store.reading(session_key(entry)) for entry in plan['entries']}
     measures = mini_pilot.judge_measures(plan, {key: record for key, record in records.items() if record is not None})
-    report = {**measures, 'gate': calibration_gate(measures, len(plan['entries'])), 'mode': MODE}
-    path = store.write_report(f"judge_score_session_{plan['model']}.json", report)
+    report = {**measures, 'gate': calibration_gate(measures, len(plan['entries'])), 'mode': MODE, 'judge_version': version}
+    suffix = '' if version == page_judge.active_version() else '_' + version.replace('/', '-')
+    path = store.write_report(f"judge_score_session_{plan['model']}{suffix}.json", report)
     gate = report['gate']
     print(f"session judge: {gate['answered']} of {gate['entries']} answered; caught {gate['caught']} of {gate['planted']} planted, "
           f"flagged {gate['clean_flagged']} of {gate['clean']} clean: {'PASSED' if gate['passed'] else 'NOT PASSED'}; {path.name}")
@@ -437,10 +455,12 @@ def build_parser() -> argparse.ArgumentParser:
     prepared.add_argument('--chunk', type=int, required=True)
     prepared.add_argument('--chunks', type=int, default=6)
     prepared.add_argument('--per-agent', type=int, default=PER_AGENT, help='folders per agent prompt (judge-agent/1)')
-    commands.add_parser('calibrate', help="the active judge's calibration set, as folders")
+    calibrating = commands.add_parser('calibrate', help="a judge version's calibration set, as folders (the active one by default)")
+    calibrating.add_argument('--version', help='a prototype for its gate, as judge/5 (147.a); its set made by mini_pilot judge-replan')
     stored = commands.add_parser('store', help='store the answered folders')
     stored.add_argument('--knowledge-base', choices=('free', 'licensed'), required=True)
-    commands.add_parser('score', help="the calibration's measures and gate")
+    scoring = commands.add_parser('score', help="the calibration's measures and gate")
+    scoring.add_argument('--version', help='the version calibrated, the active one by default')
     gated = commands.add_parser('gate', help="each work's bad share so far")
     gated.add_argument('--cells', required=True)
     for name, said in (('again', "one work's requests the API judge answered, asked of the session once more"),

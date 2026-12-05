@@ -203,3 +203,10 @@ The record of how this phase came about, mistakes included.
   transcriptions went by cell content and mixed up a page's identical empty ledger forms; one look at a crop caught it,
   and pairing now goes by the served reading's own boxes. Slips: a shell heredoc once more turned a regex escape into a
   control character (mended with the editor), and a helper named like a local variable crashed one run.
+- **76.b and 77.a (5 Dec):** the operator asked for both after reading the report. The table judge's second version
+  changed one line only, so its measure stays comparable: the first version's 127 verdicts were set aside in the same
+  folders and the same agents' prompts ran again. The page judge's prototype could not be gated in the session before:
+  the session's calibration knew only the active version, so `session_judge calibrate` and `score` took a `--version`,
+  with a prototype's folders and report apart from the active one's. Asked about the order fault of finance p. 445, the
+  stored first stage was checked again: its order came from assembly /6, and /7 on already sorts by position, so the
+  fault was the assembly's and is mended; what stays open is that no free check looks at the order of blocks.
