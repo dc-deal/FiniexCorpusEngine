@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from backend.configuration import data_paths
-from backend.ingestion import chunking, index_store
+from backend.ingestion import chunking, index_rebuild, index_store
 from backend.ingestion.build import estimated_usd
 from backend.ingestion.paced_embeddings import PacedEmbeddings
 from backend.ingestion.sections import Section
@@ -183,15 +183,27 @@ def main(argv: list[str] | None = None) -> int:
     started = datetime.now(timezone.utc).isoformat(timespec='seconds')
     paced = PacedEmbeddings(embedding_route.embeddings(), args.tokens_per_minute)  # 79.a: never at full speed
     print(f"paced to {args.tokens_per_minute:,} tokens a minute: about {tokens / args.tokens_per_minute:.0f} minutes")
-    store = index_store.chroma(directory / 'chroma', paced, embedding_route.INDEX_MODEL)
-    for number, plan in enumerate(todo, start=1):
-        index_store.replace_source(connection, store, plan['source'], plan['fingerprint'], plan['sections'], plan['chunks'])
-        print(f"{number}/{len(todo)}: {len(plan['chunks'])} chunks embedded, waited {paced.waited:.0f} s so far", flush=True)
-    index_store.record_run(connection, {
-        'started_at': started, 'finished_at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
-        'model': embedding_route.INDEX_MODEL, 'sources_indexed': len(todo), 'sources_unchanged': len(planned) - len(todo),
-        'chunks': sum(len(plan['chunks']) for plan in todo), 'tokens': tokens, 'estimated_usd': estimated_usd(tokens),
-        'measured_usd': None, 'config': chunking.splitting_config()})
+    # 1.a: the run writes a copy and puts it in place at the end, so a reader never sees the index half written
+    database = directory / 'knowledge.sqlite3'
+    marker = index_rebuild.begin(directory, [plan['source']['id'] for plan in todo])
+    try:
+        if connection is not None:
+            connection.close()
+        copy = index_rebuild.writable_copy(database)
+        connection = index_store.connect(copy)
+        store = index_store.chroma(directory / 'chroma', paced, embedding_route.INDEX_MODEL)
+        for number, plan in enumerate(todo, start=1):
+            index_store.replace_source(connection, store, plan['source'], plan['fingerprint'], plan['sections'], plan['chunks'])
+            print(f"{number}/{len(todo)}: {len(plan['chunks'])} chunks embedded, waited {paced.waited:.0f} s so far", flush=True)
+        index_store.record_run(connection, {
+            'started_at': started, 'finished_at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+            'model': embedding_route.INDEX_MODEL, 'sources_indexed': len(todo), 'sources_unchanged': len(planned) - len(todo),
+            'chunks': sum(len(plan['chunks']) for plan in todo), 'tokens': tokens, 'estimated_usd': estimated_usd(tokens),
+            'measured_usd': None, 'config': chunking.splitting_config()})
+        connection.close()
+        index_rebuild.swap(copy, database)
+    finally:
+        index_rebuild.end(marker)
     return 0
 
 

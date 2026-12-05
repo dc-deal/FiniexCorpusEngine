@@ -540,6 +540,14 @@ were usable as text. What it found is taken up here:
   the proof's stamp (`drop_proof_furniture`), so no other book loses a line that reads alike: that book lost about one
   line in seven, all of them furniture; every other book reads as before. Its charts' axis labels stay, as lines of
   text: they are the book's content, set badly by the conversion.
+- **The private index rebuilt out of a reader's sight** (1.a, the operator, 5 Dec). `licensed_index` wrote the index's
+  SQLite file in place for a whole run, minutes long, and SQLite's locks do not hold across the bind mount between this
+  machine and a container, so the view caught it half written ("attempt to write a readonly database", "database disk
+  image is malformed"; a test once, during a run). The run now writes a copy made by SQLite's backup and puts it in place
+  at the end at once (`ingestion/index_rebuild.py`; where a reader holds the file open past twenty seconds, the copy is
+  written into it instead, for seconds, never for the run's minutes), and a marker beside the index (`rebuilding.json`:
+  since when, which works) lets the view say that the index is being rebuilt; one older than twelve hours is a run that
+  died, and says nothing. The vector store beside it is still written in place.
 - **A work's extent** (5.a, the operator, 5 Dec: "how large is this work", as a bar against the largest). The shelf now
   gives each work its `extent`: the words of what the search serves (a formula's LaTeX, an image's mark and a reading's
   image markup are no words), a PDF's pages or the printed pages an EPUB marks (a print edition's page breaks, kept in many
