@@ -365,7 +365,7 @@ def test_a_code_blocks_dollars_stay_as_read():
 
 
 def test_every_assembly_number_is_known_and_an_unknown_one_refused():
-    assert sorted(local_reader.ASSEMBLIES) == [2, 5, 6, 7, 8, 9, 10, 11, 12]
+    assert sorted(local_reader.ASSEMBLIES) == [2, 5, 6, 7, 8, 9, 10, 11, 12, 13]
     with pytest.raises(ValueError):
         local_reader.blocks_page(RESULT, PAGE, 4)
 
@@ -398,3 +398,29 @@ def test_assembly_12_takes_a_prose_block_s_words_from_a_born_digital_layer_and_l
     assert notes['prose_from_layer'] == {'b01': [{'read': 'Articles', 'layer': 'Article'}]}
     text_11, notes_11 = local_reader.blocks_page(result, PAGE, 11)
     assert 'under Articles 65' in text_11 and 'prose_from_layer' not in notes_11
+
+
+def test_assembly_13_also_mends_a_footnote_written_as_other_and_a_table_cell_s_word(monkeypatch):
+    """20.a: a footnote the assembly cannot part from its label stays `other`, and from /13 it takes the layer's words as
+    prose does; a table's words are taken one for one inside their cells, the number beside them never."""
+    from backend.conversion.checks.page_checks import LayerWord
+    from backend.conversion.reading import prose_from_layer
+
+    note = '1 Directive 2004/109/EC of the European Parliament and of the Council of 15 December 2004'.split()
+    cells = 'Client orders received by the firm Article 65 and 66 of this Regulation'.split()
+    words = tuple(LayerWord(token, (10.0 + 20 * at, 1210.0, 28.0 + 20 * at, 1230.0), 'Times', 1) for at, token in enumerate(note)) \
+        + tuple(LayerWord(token, (110.0 + 20 * at, 450.0, 128.0 + 20 * at, 470.0), 'Times', 2) for at, token in enumerate(cells))
+    monkeypatch.setattr(prose_from_layer, 'layer_for', lambda page: (prose_from_layer.Layer(words, 1.0, 1.0), 'born-digital'))
+    table = ('<table><tr><td>Client orders received by the firm</td><td>Articles 65 and 66 of this Regulation</td></tr>'
+             '</table>')
+    result = {'blocks': [
+        block('table', [100, 400, 900, 600], '<fcel>…', html_from_raw=table),
+        block('footnote', [0, 1200, 1000, 1240],
+              '(i) Directive 2004/109/EC of the European Parliament and of the Council of 15 December 2004'),
+    ]}
+    text_12, _ = local_reader.blocks_page(result, PAGE, 12)
+    assert 'Articles 65' in text_12 and '(i) Directive' in text_12
+    text, notes = local_reader.blocks_page(result, PAGE, 13)
+    assert '<td>Article 65 and 66 of this Regulation</td>' in text and '(1) Directive' in text
+    assert notes['prose_from_layer'] == {'b01': [{'read': 'Articles', 'layer': 'Article'}],
+                                         'b02': [{'read': '(i)', 'layer': '1'}]}

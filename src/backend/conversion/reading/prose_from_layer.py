@@ -18,11 +18,16 @@ matched word are neither counted nor taken: an approximate box catches a neighbo
 
 Every change is returned, so the assembly lists it in the reading's conversion notes: the words as read and as taken.
 
+The operator's 20.a (assembly /13) widens it to a footnote the assembly writes as `other` (its layout label `footnote`,
+its marker not parted from its text), mended as prose is, and to the words of a table's cells (`mend_table`): words
+only, one for one inside the same cell, a token holding a digit never compared or changed, the grid and order as read.
+
 No maintained library does this: an OCR post-correction such as a spell checker corrects towards a dictionary, not
 towards the page's own text layer; difflib (the standard library) does the alignment.
 """
 
 import difflib
+import html
 import re
 from dataclasses import dataclass
 from functools import lru_cache
@@ -186,3 +191,72 @@ def mend(body: str, attrs: list[str], box: list[float], layer: Layer) -> tuple[s
     for start, end, text in sorted(edits, reverse=True):
         body = body[:start] + text + body[end:]
     return body, attrs, made
+
+
+# ---------------------------------------------------------------- the words in a table's cells (20.a)
+
+CELL = re.compile(r'(<t[dh]\b[^>]*>)(.*?)(</t[dh]>)', re.S)
+CELL_WORD = re.compile(r'[^\s<>]+')
+CELL_KEPT = re.compile(r'<(?!br\s*/?>)|\\\(|\\\[|\$|`')  # any tag but a line break, inline math, code
+LINE_BREAK = re.compile(r'<br\s*/?>')
+
+
+def _has_digit(text: str) -> bool:
+    return any(ch.isdigit() for ch in text)
+
+
+def mend_table(content: str, box: list[float], layer: Layer) -> tuple[str, list[dict] | str]:
+    """A table's HTML with the words of its cells taken from the layer inside the bound (20.a): words only, one for one
+    inside the same cell. A token holding a digit is compared on neither side and never changed; the grid, the cells and
+    their order stay as read. An insertion, a deletion or words merged or split keep the whole table as read, and so does
+    a cell with inline math, code or a tag other than a line break. Returns the content and the changes, or why kept."""
+    cells = list(CELL.finditer(content))
+    if not cells:
+        return content, 'kept: no cells'
+    if any(CELL_KEPT.search(cell.group(2)) for cell in cells):
+        return content, 'kept: inline math or markup in a cell'
+    words = []  # (text, absolute start, absolute end, key)
+    for cell in cells:
+        masked = LINE_BREAK.sub(lambda tag: ' ' * len(tag.group(0)), cell.group(2))  # a line break parts words, is none
+        for match in CELL_WORD.finditer(masked):
+            text = html.unescape(match.group(0))
+            if _has_digit(text):
+                continue
+            key = _key(text)
+            if key:
+                words.append((match.group(0), cell.start(2) + match.start(), cell.start(2) + match.end(), key))
+    inside = [word for word in _in_box(layer, box) if not _has_digit(word.token)]
+    if len(words) < MIN_TOKENS or len(inside) < MIN_TOKENS:
+        return content, 'kept: too few words'
+    if any(not word.trusted for word in inside):
+        return content, 'kept: math or garbled words in the layer'
+    reader_keys = [word[3] for word in words]
+    layer_keys = [word.token.casefold() for word in inside]
+    opcodes = difflib.SequenceMatcher(None, reader_keys, layer_keys, autojunk=False).get_opcodes()
+    while opcodes and opcodes[0][0] == 'insert':
+        opcodes = opcodes[1:]
+    while opcodes and opcodes[-1][0] == 'insert':
+        opcodes = opcodes[:-1]
+    pairs = []
+    for tag, i1, i2, j1, j2 in opcodes:
+        if tag == 'equal':
+            continue
+        if ''.join(page_checks._loose(words[i][0]) for i in range(i1, i2)) \
+                == ''.join(page_checks._loose(inside[j].token) for j in range(j1, j2)):
+            continue  # split otherwise or punctuation alone, as stage 2 rules it
+        if tag != 'replace' or i2 - i1 != j2 - j1:
+            return content, f'kept: not one word for one ({tag})'
+        pairs.extend((i, j) for i, j in zip(range(i1, i2), range(j1, j2))
+                     if (inside[j].alias or '').casefold() != reader_keys[i])
+    if not pairs:
+        return content, 'kept: agrees with the layer'
+    first_layer, last_layer = opcodes[0][3], opcodes[-1][4]
+    similarity = difflib.SequenceMatcher(None, reader_keys, layer_keys[first_layer:last_layer], autojunk=False).ratio()
+    if len(pairs) > MAX_DIFFERING or similarity < MIN_SIMILARITY:
+        return content, f'kept: {len(pairs)} words differ, similarity {similarity:.2f}'
+    made = []
+    for i, j in sorted(pairs, reverse=True):
+        read, start, end, _ = words[i]
+        content = content[:start] + _swap(read, html.escape(inside[j].token, quote=False)) + content[end:]
+        made.append({'read': html.unescape(read), 'layer': inside[j].token})
+    return content, made[::-1]

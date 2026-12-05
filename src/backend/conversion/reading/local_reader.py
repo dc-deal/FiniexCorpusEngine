@@ -144,6 +144,10 @@ MODELS = {
     'paddleocr-vl-p1-layer': {'cell': 'LAB-PADDLE-P1-L', 'folder': 'paddleocr-vl-p1', 'answer': 'blocks', 'prompt': None,
                               'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V (llama.cpp)',
                               'parameter_set': 'paddleocr-vl-glm45v/19', 'assembly': 12},
+    # 20.a (5 Dec): /13, footnotes written as other and the words of table cells from the layer too
+    'paddleocr-vl-p1-layer-tables': {'cell': 'LAB-PADDLE-P1-LT', 'folder': 'paddleocr-vl-p1', 'answer': 'blocks',
+                                     'prompt': None, 'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V (llama.cpp)',
+                                     'parameter_set': 'paddleocr-vl-glm45v/20', 'assembly': 13},
 }
 STOP_REASONS = {'stop': 'end_turn', 'length': 'max_tokens', None: 'end_turn'}
 BOX = re.compile(r'bbox="(\d+) (\d+) (\d+) (\d+)"')
@@ -274,7 +278,9 @@ BLOCKS_CONVERTER = 'paddle-blocks-to-page1/2'  # /1 on 28 Nov: equation numbers 
 # `\[…\]` too (F13), an equation number never bound across columns (F16).
 # /12 (the operator's 16.a, 5 Dec): on a born-digital page a prose block's words are taken from the text layer where the
 # two differ in a few words (`prose_from_layer`), each change listed in the notes; structure stays as read.
-ASSEMBLIES = {number: f'paddle-blocks-to-page1/{number}' for number in (2, 5, 6, 7, 8, 9, 10, 11, 12)}
+# /13 (20.a, 5 Dec): also a footnote written as `other` (layout label footnote) and the words of a table's cells, one for
+# one inside a cell, never a number, the grid or the order (`prose_from_layer.mend_table`).
+ASSEMBLIES = {number: f'paddle-blocks-to-page1/{number}' for number in (2, 5, 6, 7, 8, 9, 10, 11, 12, 13)}
 # The layout model's labels as page/1 classes. Read as text: every label the vendor reads with "OCR:". A label not listed
 # becomes `other`, its label said in why=, so nothing is dropped unseen.
 PROSE_LABELS = {'text', 'content', 'abstract', 'reference', 'reference_content', 'algorithm', 'vertical_text', 'aside_text',
@@ -639,11 +645,17 @@ def blocks_page(result: dict, page: dict, assembly: int = 2) -> tuple[str, dict]
         else:
             cls, body = 'other', ' '.join(raw.split())
             attrs.append(f'why="layout label {label}"')
-        if layer is not None and cls in prose_from_layer.PROSE_CLASSES and body:  # /12: 16.a
+        said = None
+        if layer is not None and body and (cls in prose_from_layer.PROSE_CLASSES  # /12: 16.a
+                                           or (assembly >= 13 and cls == 'other' and label == 'footnote')):  # /13: 20.a
             body, attrs, said = prose_from_layer.mend(body, attrs, block['box'], layer)
+        elif layer is not None and body and assembly >= 13 and cls == 'table':  # /13: a table's words (20.a)
+            body, said = prose_from_layer.mend_table(body, block['box'], layer)
+        if said is not None:
             if isinstance(said, list):
                 from_layer[bid] = said
-            counts[f'prose {said.split(":")[0] if isinstance(said, str) else "words from the layer"}'] += 1
+            kind = 'table' if cls == 'table' else 'prose'
+            counts[f'{kind} {said.split(":")[0] if isinstance(said, str) else "words from the layer"}'] += 1
         counts[cls] += 1
         fence = ':' * max(3, 1 + max((len(run) for run in re.findall(r'^(:{3,})', body, re.M)), default=0))
         head = ' '.join([f'#{bid}', f'.{cls}', *attrs, f'bbox="{_box(block["box"], width, height)}"'])

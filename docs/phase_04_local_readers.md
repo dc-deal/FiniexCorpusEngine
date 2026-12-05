@@ -547,7 +547,9 @@ cannot tell 2 % from 40 %. Document: [docs/experiments/pilot-eu565-2026-12-05.md
 **→ now (16.a, 19.a):** judged on all 83 pages, the API readings have 1 bad page. The chain's faults on this born-digital
 work are single words, so assembly /12 takes a prose block's words from the text layer where at most 3 differ (the reader
 stays image-only, structure stays its own; `prose_from_layer`): 4 bad pages remain (two footnotes written as `other`, two
-table pages), no good page turned bad, and the witness rule judges 46 %.
+table pages), no good page turned bad, and the witness rule judges 46 %. Assembly /13 (20.a) also takes the layer's
+words for footnotes written as `other` and, one word for one inside a cell, for table cells (never a number, the grid
+or the order): no bad page is left of 83, against the API readings' one, and the rule judges 40 %.
 
 **A work's free facts, before any local read (14.a, 5 Dec).** The pilot round's first step (12.a) counts what a PDF's
 own objects say about how its pages must be read, per work, with no model (`conversion/reading/work_facts.py`, kept

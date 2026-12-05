@@ -102,3 +102,38 @@ def test_a_scan_has_no_layer_and_a_born_digital_page_has_one():
     scan.insert_image(scan.rect, pixmap=pixmap)
     scan.insert_text((72, 100), 'An OCR layer under the picture of the page, never the print.')
     assert prose_from_layer.layer_of(scan, 1200, 1600) == (None, 'a scan: the page is an image, its layer is no print')
+
+
+TABLE = ('<table><tr><th>Record</th><th>Rule</th></tr>'
+         '<tr><td>Client orders received by the firm</td><td>Articles 65 and 66 of this Regulation</td></tr>'
+         '<tr><td>Aggregated transactions of clients</td><td>Article 24(1) of Directive 2014/65/EU</td></tr></table>')
+TABLE_LAYER = ('Record', 'Rule', 'Client', 'orders', 'received', 'by', 'the', 'firm', 'Article', '65', 'and', '66', 'of',
+               'this', 'Regulation', 'Aggregated', 'transactions', 'of', 'clients', 'Article', '24(1', 'of', 'Directive',
+               '2014/65/EU')
+
+
+def test_a_table_cell_s_word_takes_the_layer_s_word_and_numbers_grid_and_order_stay():
+    content, said = prose_from_layer.mend_table(TABLE, BOX, _layer(*TABLE_LAYER))
+    assert said == [{'read': 'Articles', 'layer': 'Article'}]
+    assert content == TABLE.replace('Articles 65', 'Article 65')
+
+
+def test_a_table_s_numbers_are_never_compared_or_changed():
+    layer = tuple(token.replace('66', '67') for token in TABLE_LAYER)
+    content, said = prose_from_layer.mend_table(TABLE, BOX, _layer(*layer))
+    assert '66 of this Regulation' in content and said == [{'read': 'Articles', 'layer': 'Article'}]
+
+
+def test_a_word_missing_from_a_cell_keeps_the_whole_table_as_read():
+    layer = TABLE_LAYER[:8] + ('Article', '65', 'and', '66', 'of', 'all', 'this') + TABLE_LAYER[14:]
+    content, said = prose_from_layer.mend_table(TABLE, BOX, _layer(*layer))
+    assert content == TABLE and said.startswith('kept: not one word for one')
+
+
+def test_a_cell_with_markup_or_math_keeps_the_table_as_read():
+    for cell in ('<b>Client</b> orders', 'the rate \\(r\\) here'):
+        table = TABLE.replace('Client orders', cell)
+        assert prose_from_layer.mend_table(table, BOX, _layer(*TABLE_LAYER)) == (table, 'kept: inline math or markup in a cell')
+    with_break = TABLE.replace('Client orders', 'Client<br>orders')
+    content, said = prose_from_layer.mend_table(with_break, BOX, _layer(*TABLE_LAYER))
+    assert content == with_break.replace('Articles 65', 'Article 65') and said == [{'read': 'Articles', 'layer': 'Article'}]
