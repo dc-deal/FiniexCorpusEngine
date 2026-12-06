@@ -2140,6 +2140,16 @@
               }
             ]
           },
+          "served_from_lab": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServedFromLab"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "agent_prompt": {
             "anyOf": [
               {
@@ -5356,6 +5366,17 @@
               }
             ],
             "title": "Promoted Said"
+          },
+          "served_from_lab_said": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Served From Lab Said"
           },
           "promotable": {
             "type": "boolean",
@@ -12120,6 +12141,68 @@
         },
         "type": "object",
         "title": "Served"
+      },
+      "ServedFromLab": {
+        "properties": {
+          "cell": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cell"
+          },
+          "judgement_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judgement Key"
+          },
+          "judge": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge"
+          },
+          "judged_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judged At"
+          },
+          "same_text_as": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Same Text As"
+          }
+        },
+        "type": "object",
+        "title": "ServedFromLab",
+        "description": "A local Lab reading that serves a page with no pipeline reading, because the judge passed it (the operator's 21.b,\n6 Dec): the cell that read it, the judgement that passed it, by which judge and when, and where that judgement stands on\na reading of the same text, byte for byte, that reading's key (the core's `served_from_lab`)."
       },
       "Shares": {
         "properties": {

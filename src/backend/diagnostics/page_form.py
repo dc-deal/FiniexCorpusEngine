@@ -100,6 +100,9 @@ class FormReading(BaseModel):
     served_said: str | None = None
     test_reading: bool = False  # a local model's test reading (#17), the Lab's
     promoted_said: str | None = None  # "promoted from the Lab: better", where a person made it the page's reading (#18)
+    # where a Lab reading serves the page because the judge passed it (21.b), that in words: "served from the Lab: judge/1
+    # passed it", or the reading of the same text it passed; it stands in Readings, and its words keep it a Lab reading
+    served_from_lab_said: str | None = None
     promotable: bool = False  # a page/1 Lab reading nobody promoted: the one kind the core promotes
     recall: str | None = None  # its own "show": the reading alone on the page, by its key; None for the reading shown
     # where judges beneath it in the same tab show the same reading with their findings (42.a), why its own show is greyed, in
@@ -379,6 +382,20 @@ def promoted_said(attempt: Any) -> str | None:
     return 'promoted from the Lab' + (f': {promoted.reason_short or promoted.reason}' if promoted.reason_short or promoted.reason else '')
 
 
+def served_from_lab_said(attempt: Any, by_key: dict[str, Any] | None = None) -> str | None:
+    """A Lab reading serving the page because the judge passed it (21.b), in words: "served from the Lab: judge/1 passed
+    it"; where the judge passed a reading of the same text, byte for byte, that reading by its number ("judge/1 passed
+    reading 1, the same text"); None for any other reading."""
+    served = getattr(attempt, 'served_from_lab', None)
+    if served is None:
+        return None
+    judge = served.judge or 'the judge'
+    if not served.same_text_as:
+        return f'served from the Lab: {judge} passed it'
+    twin = (by_key or {}).get(served.same_text_as)
+    return f"served from the Lab: {judge} passed {f'reading {twin.number}' if twin is not None else 'a reading'}, the same text"
+
+
 def set_hover(reference: Any, entry: dict | None) -> list[HoverRow]:
     """A parameter set in a card (53.a): its state, model, host and runtime, each stage with its model and what it does,
     its limits, and how the core named it where it derived it; the registry's words."""
@@ -429,7 +446,8 @@ def reading_row(attempt: Any, people: list[Any], chosen: Any = None, trials: boo
                        version=attempt.reader_version, result_state=state, result_said=said, reason_said=why, shown=bool(attempt.shown),
                        test_reading=bool(getattr(attempt, 'test_reading', False)),
                        promoted_said=promoted_said(attempt),
-                       promotable=prototype and attempt.reader_version == 'page/1' and not getattr(attempt, 'promoted', None),
+                       served_from_lab_said=served_from_lab_said(attempt, by_key),
+                       promotable=in_lab(attempt) and attempt.reader_version == 'page/1',
                        recall=None if attempt.shown else attempt.reading_key,
                        served_said='served' if attempt.shown else None,
                        cell=getattr(attempt, 'cell', None),
@@ -476,7 +494,10 @@ def reading_why_not(verdicts: list[FormVerdict]) -> str | None:
 
 
 def in_lab(attempt: Any) -> bool:
-    return bool(attempt.prototype) and not getattr(attempt, 'promoted', None)
+    """A Lab reading that is not the page's: a prototype's or a test reading, neither promoted by a person (#18) nor serving
+    the page because the judge passed it (21.b)."""
+    return (bool(attempt.prototype) and not getattr(attempt, 'promoted', None)
+            and getattr(attempt, 'served_from_lab', None) is None)
 
 
 EARLIEST = datetime.min.replace(tzinfo=timezone.utc)
@@ -574,6 +595,11 @@ def shown_verdicts(attempts: list[Any], people: list[Any], reading_key: str | No
         rows = [judge_row(attempt, standing)] if standing is not None else []
         rows += [person_row(person) for person in mine if person.applies and not person.archived and person.standing]
         said, said_at = 'as shown: the verdicts on the served reading', None
+        # a served reading never judged whose text another reading's verdict holds for (21.b's twin): where that verdict stands
+        same = getattr(attempt, 'same_text_as', None)
+        twin = next((one for one in attempts if same is not None and one.reading_key == same.reading_key), None)
+        if not rows and twin is not None:
+            return ShownVerdicts(said=said, count=0, rows=[], why_not=f'its verdict stands on reading {twin.number}, the same text')
     elif in_lab(attempt) or (judgement is not None and not judgement.counts):
         return ShownVerdicts(said='in the Lab: no verdict applies', recalled=True, count=None, rows=[], why_not=TRIAL)
     else:
@@ -598,10 +624,10 @@ def form_of(attempts: list[Any] | None, people: list[Any], chosen: Any = None, c
     reading as shown; None for a page no reader has read."""
     if attempts is None:
         return None
-    pipeline = [attempt for attempt in attempts if not attempt.prototype or getattr(attempt, 'promoted', None)]
+    # the page's readings: the pipeline's, a promoted one (#18) and a Lab reading serving the page (21.b); the rest is the Lab
+    pipeline = [attempt for attempt in attempts if not in_lab(attempt)]
     pipeline = [*[attempt for attempt in pipeline if attempt.shown], *reversed([attempt for attempt in pipeline if not attempt.shown])]
-    lab = sorted((attempt for attempt in attempts if attempt.prototype and not getattr(attempt, 'promoted', None)),
-                 key=lambda one: one.stored_at or '', reverse=True)
+    lab = sorted((attempt for attempt in attempts if in_lab(attempt)), key=lambda one: one.stored_at or '', reverse=True)
     by_key = {attempt.reading_key: attempt for attempt in attempts}
     readings = [reading_row(attempt, people, chosen, lab=context, by_key=by_key) for attempt in pipeline]
     # the Lab (37.a): the test readings, and beside them each pipeline reading's own row holding what was tried on it

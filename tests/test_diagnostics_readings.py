@@ -1073,6 +1073,28 @@ def test_a_recall_shows_the_page_as_then_its_verdicts_and_its_blocks_and_a_trial
 
 
 @pytest.mark.readings
+def test_a_lab_reading_the_judge_passed_serves_its_page_in_readings_and_its_recall_says_so(tmp_path):
+    # invented over Kelly (21.b): the page's reading is a local Lab reading the judge passed, its judgement counting
+    row = copy.deepcopy(next(row for row in kelly_rows() if row.get('text_file') and row['check']['state'] == 'ok'))
+    judge1 = {'version': 'judge/1', 'version_state': 'active', 'counts': True, 'standing': True, 'again': 0,
+              'stored_at': '2026-12-05T22:57:18+00:00', 'verdict': 'ok', 'outcome': 'ok', 'findings': []}
+    passed = {'cell': 'AN-INVENTED-LOCAL-CELL', 'judgement_key': 'j9', 'judge': 'judge/1', 'judged_at': '2026-12-05T22:57:18+00:00'}
+    row['attempts'] = [{'reading_key': row['reading_key'], 'model': 'an-invented-ocr', 'mode': 'local', 'attempt': 0,
+                        'class_now': 'ok', 'stored_at': '2026-12-05T20:00:00+00:00', 'reader_version': 'an-invented-ocr/pipeline',
+                        'prototype': True, 'test_reading': True, 'cell': 'AN-INVENTED-LOCAL-CELL', 'served_from_lab': passed,
+                        'judgements': [judge1]}]
+    row['served_from_lab'] = passed
+    corpus = a_corpus(tmp_path, [row])
+    attempts = corpus.page(KELLY, row['pdf_page'], 'Kelly').attempts
+    assert [(one.shown, one.served_from_lab.judge, one.served_from_lab.same_text_as) for one in attempts] == [(True, 'judge/1', None)]
+    form = page_form.form_of(attempts, [])
+    assert ([one.served_from_lab_said for one in form.readings], form.lab, form.verdicts.count) == (
+        ['served from the Lab: judge/1 passed it'], [], 1)
+    recalled = corpus.recall(KELLY, row['pdf_page'], readings.recall_id(row['reading_key'], judge1))
+    assert recalled.said == 'judge/1 (counts) on reading 1, read by an-invented-ocr/pipeline (test reading), served from the Lab'
+
+
+@pytest.mark.readings
 def test_a_reader_prototypes_reading_is_an_attempt_of_its_own_and_a_recall_names_the_reader(tmp_path):
     # invented over Kelly (210.a): a reading by the reader prototype page/2 beside the served one, judged by judge/4
     row = copy.deepcopy(next(row for row in kelly_rows() if row.get('text_file') and row['check']['state'] == 'ok'))
@@ -1093,6 +1115,14 @@ def test_a_reader_prototypes_reading_is_an_attempt_of_its_own_and_a_recall_names
     assert readings.recall_said({'version': 'judge/1', 'version_state': 'active', 'counts': True}, 1, {**served, 'shown': True}) == (
         'judge/1 (counts) on reading 1, the served one')
     assert readings.reading_said(1, served) == 'reading 1, served before'
+    # a Lab reading the judge passed serves the page (21.b): served from the Lab, never "never served", and its judge counts
+    from_lab = {'prototype': True, 'test_reading': True, 'reader_version': 'an-invented-ocr/pipeline', 'shown': True,
+                'served_from_lab': {'cell': 'AN-INVENTED-LOCAL-CELL', 'judge': 'judge/1'}}
+    assert readings.reading_said(3, from_lab) == 'reading 3, read by an-invented-ocr/pipeline (test reading), served from the Lab'
+    assert readings.reading_said(3, {**from_lab, 'shown': False}) == (
+        'reading 3, read by an-invented-ocr/pipeline (test reading), served from the Lab before')
+    assert readings.recall_said({'version': 'judge/1', 'counts': True}, 3, from_lab) == (
+        'judge/1 (counts) on reading 3, read by an-invented-ocr/pipeline (test reading), served from the Lab')
     assert readings.recall_said({'version': 'judge/1', 'counts': False, 'again': 1}, 1, served) == (
         'judge/1 (asked again, never counts) on reading 1, served before')
 

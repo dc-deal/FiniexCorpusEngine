@@ -587,6 +587,18 @@ class ParameterSetRef(BaseModel):
     derived: str | None = None
 
 
+class ServedFromLab(BaseModel):
+    """A local Lab reading that serves a page with no pipeline reading, because the judge passed it (the operator's 21.b,
+    6 Dec): the cell that read it, the judgement that passed it, by which judge and when, and where that judgement stands on
+    a reading of the same text, byte for byte, that reading's key (the core's `served_from_lab`)."""
+
+    cell: str | None = None
+    judgement_key: str | None = None
+    judge: str | None = None
+    judged_at: str | None = None
+    same_text_as: str | None = None
+
+
 class SameText(BaseModel):
     """A reading never judged whose text is byte for byte that of another, judged one (the core's `same_text_as`): that
     verdict holds for the text, never as one of its own."""
@@ -621,6 +633,9 @@ class Attempt(BaseModel):
     prototype: bool | None = None
     test_reading: bool | None = None  # a local model's test reading (#17), a prototype too, the Lab's
     promoted: Promotion | None = None  # a Lab reading a person made the page's reading (#18)
+    # a Lab reading that serves the page because the judge passed it (21.b): the page's reading, as a promoted one is, and
+    # still a Lab reading in its words ("lab stays lab")
+    served_from_lab: ServedFromLab | None = None
     agent_prompt: AgentPrompt | None = None  # a session's reading: its agent's prompt (#17), a hover, never a column
     retry_of: str | None = None  # the reading a re-read with the judge's findings re-read, by its key
     retry_of_number: int | None = None  # and by its number among the page's readings
@@ -1005,8 +1020,12 @@ def read_by(attempt: dict | None) -> str:
 
 def reading_said(number: int, attempt: dict | None) -> str:
     """A recalled reading in words (35.a): 'reading 2, the served one', 'reading 1, served before', and a Lab reading
-    'reading 3, read by page/2 (prototype), never served'; a pipeline reading whose format failed was never served."""
+    'reading 3, read by page/2 (prototype), never served'; a pipeline reading whose format failed was never served. A Lab
+    reading the judge passed serves the page (21.b): 'reading 1, read by paddleocr-vl/pipeline (test reading), served from
+    the Lab', never "never served"."""
     attempt = attempt or {}
+    if attempt.get('served_from_lab'):
+        return f"reading {number}{read_by(attempt)}, served from the Lab{'' if attempt.get('shown') else ' before'}"
     if attempt.get('prototype'):
         return f'reading {number}{read_by(attempt)}, never served'
     if attempt.get('shown'):
