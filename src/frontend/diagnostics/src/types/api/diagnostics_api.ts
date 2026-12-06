@@ -1932,6 +1932,10 @@ export interface components {
             recall?: string | null;
             /** Show Why Not */
             show_why_not?: string | null;
+            /** Show Judge Recall */
+            show_judge_recall?: string | null;
+            /** Show Judge Said */
+            show_judge_said?: string | null;
             /**
              * Verdicts
              * @default []

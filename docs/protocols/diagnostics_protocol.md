@@ -1381,3 +1381,21 @@ The record of how the diagnostics frontend came about, mistakes included.
   - View: `RouteWhy` says a page's Lab readings; `PageView` shows the analysis on a recall even where the page is not read.
   - Before this, the core's first try at the contract answered 500 on the work's pages (`PageRow` refused the null fields)
     and on the page (`Trace` refused them). A probe through every route found both, and nothing else.
+- **23.a and 24.a** (6 Dec), the operator's decisions through line 1.
+  - API: `page_form.active_judges`, `judge_shown`; `reading_why_not` greys a reading's show only for two or more judges.
+    `FormReading.show_judge_recall` and `show_judge_said` are new.
+  - View: `PageForm` takes `personPick` (a model the page view keeps), `offWhy` for each tab's card, one watch for the tab
+    a page opens on, and the reading's "show judge" link; "on the page" while that judge is recalled.
+  - Older browser checks that assumed the views before:
+    - four took a reading with one judge as keeping its own show, or a greyed one. They now take a reading whose show is
+      its own, or go by its address;
+    - the 42.a check became the 23.a check;
+    - one clicked a Lab tab that holds nothing, on a page the check finds at run time. It now clicks the tabs with rows
+      and holds every tab in place.
+  - What went wrong:
+    - The new browser check first looked for the judge's row by its show link after the click. A recalled judge's row
+      says "on the page" instead, so the locator found nothing. The check now finds the framed row.
+    - The first full browser run failed two of those older checks, which the first pass over them had missed: they reach
+      a reading's show, or an empty tab, by another path (the 181.a and 46.a checks).
+    - A hand probe of the three Lab-only pages found the greyed Verdicts tab saying "no verdict applies to the reading
+      shown" on a page that shows no reading. It now says "no verdict on the page as served", true on both kinds of page.

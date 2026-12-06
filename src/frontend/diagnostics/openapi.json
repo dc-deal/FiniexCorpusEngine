@@ -5384,6 +5384,28 @@
             ],
             "title": "Show Why Not"
           },
+          "show_judge_recall": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Show Judge Recall"
+          },
+          "show_judge_said": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Show Judge Said"
+          },
           "verdicts": {
             "items": {
               "$ref": "#/components/schemas/FormVerdict"

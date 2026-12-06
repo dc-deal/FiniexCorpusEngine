@@ -127,6 +127,8 @@ const imageUrl = computed(() => pageImageUrl(props.kb, props.work, props.page))
 // address names it, `?judgement=<reading key>:<version>:<again>`, so it can be sent. While one is recalled the analysis
 // shows the reading it judged with its findings, framed and marked in the overlay colour; the record above stays standing.
 const recallId = computed(() => (typeof address.query.judgement === 'string' && address.query.judgement ? address.query.judgement : null))
+// the form's tab the person picked last (24.a), kept here from page to page, since the form is drawn anew for each page
+const formPick = ref<'readings' | 'lab' | 'verdicts' | null>(null)
 
 // A person's verdict from here (213.b): offered only where the app was started with --allow-verdicts, and only on the
 // standing reading, never on a recalled judgement; once its export has finished the page is asked again, in place
@@ -604,6 +606,7 @@ watch(box, async () => {
         <!-- the page's readings and verdicts in one form (#18): Readings, Lab and Verdicts, each with its count -->
         <PageForm
           v-if="shown.form"
+          v-model:person-pick="formPick"
           :form="shown.form"
           :recall-id="recallId"
           :recall-to="recallLink"
