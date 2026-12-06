@@ -259,3 +259,10 @@ The record of how this phase came about, mistakes included.
   the character that follows it in its line, and only an accent alone in its line is placed by geometry). Two of the
   judge's bad pages the witness first missed were turned pages, now set aside as not witnessed. The judge itself missed
   real faults on pages it passed, which the local reading now serves (21.b): the question goes to the operator.
+- **29.a, 30.a (6 Dec, the operator):** the pages the judge passed and the witness marks are no longer served; the
+  witness writes which reading it saw (key and text hash) per page, and the export serves a local reading only where that
+  text was seen and left unmarked. Strict by choice: a text the witness never saw is treated as a marked one, since a
+  fallback to the text layer costs little and a wrong quote costs the project's promise. Counted after the rebuild: the
+  pages taken back are exactly the marked ones; no work left or joined the shelf. 30.a fixes how the loop of 27.a is
+  measured before it is adopted: the marked blocks of this book as the exercise set, a held-out set of formula pages of a
+  second born-digital book read by the same chain, the criterion written before that run.

@@ -29,6 +29,7 @@ numbers, never text.
 """
 
 import argparse
+import json
 import re
 import sys
 import unicodedata
@@ -237,6 +238,37 @@ def witness_page(parsed, page: pymupdf.Page, image_size: tuple[int, int], render
     return witnesses
 
 
+def report_name(cell: str) -> str:
+    return f'glyph_witness_{cell}.json'
+
+
+def seen_pages(store, cell: str) -> dict[tuple[str, int], dict]:
+    """What the witness saw of a cell's pages, by (file, pdf_page): the reading it saw (key and text's hash), the blocks it
+    marked, whether the page is turned. Empty where it never ran over the cell."""
+    path = store.path('reports', report_name(cell))
+    if not path.exists():
+        return {}
+    report = json.loads(path.read_text(encoding='utf-8'))
+    return {(file, int(number)): entry for file, work in report['works'].items()
+            for number, entry in work.get('witnessed', {}).items()}
+
+
+def state_of(entry: dict | None, record: dict) -> str:
+    """The witness's word on one reading: `clean`, `marked`, `turned` (its image and layer share no grid, so not
+    witnessed), or `not witnessed` (the witness saw another text of the page, or none)."""
+    same = entry is not None and (entry['reading_key'] == record['reading_key']
+                                  or (entry.get('text_sha256') and entry['text_sha256'] == record.get('text_sha256')))
+    if not same:
+        return 'not witnessed'
+    return 'turned' if entry['turned'] else 'marked' if entry['marked'] else 'clean'
+
+
+def word_on(entry: dict | None, record: dict) -> dict:
+    """The witness's word on one reading as the export carries it: its state and the blocks it marked."""
+    state = state_of(entry, record)
+    return {'state': state, 'marked': list(entry['marked']) if state == 'marked' else []}
+
+
 def measure(knowledge_base: str, cell: str) -> dict:
     """Every page the cell read, its latest valid reading against the PDF's text layer; the report by work."""
     from backend.configuration import data_paths
@@ -264,14 +296,19 @@ def measure(knowledge_base: str, cell: str) -> dict:
             page = document[number - 1]
             if not record.get('image_size'):
                 continue
-            work = works.setdefault(file, {'pages': 0, 'turned_pages': [], 'by_class': {}, 'blocks': []})
+            work = works.setdefault(file, {'pages': 0, 'turned_pages': [], 'by_class': {}, 'blocks': [], 'witnessed': {}})
+            seen = work['witnessed'][str(number)] = {'reading_key': record['reading_key'],
+                                                     'text_sha256': record.get('text_sha256'), 'marked': [], 'turned': False}
             if page.rotation or turned(page):
                 work['turned_pages'].append(number)  # its image and its layer do not share a grid: not witnessed
+                seen['turned'] = True
                 continue
             work['pages'] += 1
             for witness in witness_page(parsed[(file, number)], page, record['image_size'], rendered, number):
                 if not witness.printed:
                     continue  # nothing of the layer in the box: a scan's page, or a box beside the text
+                if witness.marked or witness.read is None:
+                    seen['marked'].append(witness.block)
                 counts = work['by_class'].setdefault(witness.cls, {'blocks': 0, 'marked': 0, 'unrendered': 0})
                 counts['blocks'] += 1
                 counts['marked'] += witness.marked
@@ -284,7 +321,7 @@ def measure(knowledge_base: str, cell: str) -> dict:
         for document in documents.values():
             document.close()
     report = {'knowledge_base': knowledge_base, 'cell': cell, 'pad_pt': PAD, 'works': works}
-    store.write_report(f'glyph_witness_{cell}.json', report)
+    store.write_report(report_name(cell), report)
     return report
 
 

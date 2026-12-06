@@ -7,6 +7,7 @@ import pymupdf
 import pytest
 
 from backend.conversion.checks import check_run
+from backend.conversion.measurement import glyph_witness
 from backend.conversion.reading import vision_batches
 from backend.conversion.store import reading_export, reading_store, served_readings
 from backend.ingestion.clean_sections import pdf_sections
@@ -392,11 +393,22 @@ def a_judgement(outcome: str, key: str, counts: bool = True, at: str = '2026-12-
             'findings': [], 'reader_rules': []}
 
 
+def witnessed(store, entries: list[tuple[dict, list[str], bool]]) -> None:
+    """A glyph witness report over the given readings: each with the blocks it marked and whether its page is turned."""
+    works: dict = {}
+    for reading, marked, turned in entries:
+        works.setdefault(reading['file'], {'witnessed': {}})['witnessed'][str(reading['pdf_page'])] = {
+            'reading_key': reading['reading_key'], 'text_sha256': reading.get('text_sha256'), 'marked': marked, 'turned': turned}
+    store.write_report(glyph_witness.report_name(LW1), {'works': works})
+
+
 def test_a_local_reading_serves_a_page_no_pipeline_reading_stands_for_only_where_the_judge_passed_its_latest(licensed, monkeypatch):
     """21.b (the operator, 6 Dec 2026): a page read only by a cell that serves when judged joins with its latest valid
     reading where that reading's own latest counted judgement is ok. Unjudged, judged bad, judged by a verdict that does not
     count, or a newer reading the judge has not seen yet: the page keeps its text layer. A page a pipeline reading stands
-    for is never touched; an older valid reading stands where a newer one fails the validator."""
+    for is never touched; an older valid reading stands where a newer one fails the validator. 29.a: and only where the
+    glyph witness saw that text and marked nothing in it, or cannot see the page (turned); a text it never saw, or one
+    it marked a block in, keeps the text layer whatever the judge said."""
     base, store = licensed
     def lab(key: str, pdf_page: int, at: str, result_class: str = 'ok') -> dict:
         return record(key, pdf_page=pdf_page, cell=LW1, model='paddleocr-vl-1.6', stored_at=at, result_class=result_class)
@@ -405,16 +417,24 @@ def test_a_local_reading_serves_a_page_no_pipeline_reading_stands_for_only_where
                 lab('old6', 6, '2026-12-05'), lab('new6', 6, '2026-12-06'),  # re-assembled, not judged yet
                 lab('ok7', 7, '2026-12-05'), lab('broken7', 7, '2026-12-06', result_class='malformed'),
                 lab('quiet8', 8, '2026-12-05'),
-                {**lab('first9', 9, '2026-12-05'), 'text_sha256': 's9'}, {**lab('again9', 9, '2026-12-06'), 'text_sha256': 's9'}]
+                {**lab('first9', 9, '2026-12-05'), 'text_sha256': 's9'}, {**lab('again9', 9, '2026-12-06'), 'text_sha256': 's9'},
+                lab('marked10', 10, '2026-12-05'), lab('unseen11', 11, '2026-12-05'), lab('turned12', 12, '2026-12-05')]
     judgements = {'h2': [a_judgement('ok', 'j2')], 'ok3': [a_judgement('issue', 'j3a'), a_judgement('ok', 'j3')],
                   'bad4': [a_judgement('issue', 'j4')], 'old6': [a_judgement('ok', 'j6')], 'ok7': [a_judgement('ok', 'j7')],
-                  'quiet8': [a_judgement('ok', 'j8', counts=False)], 'first9': [a_judgement('ok', 'j9')]}
+                  'quiet8': [a_judgement('ok', 'j8', counts=False)], 'first9': [a_judgement('ok', 'j9')],
+                  'marked10': [a_judgement('ok', 'j10')], 'unseen11': [a_judgement('ok', 'j11')], 'turned12': [a_judgement('ok', 'j12')]}
+    by_key = {reading['reading_key']: reading for reading in readings}
+    # the witness saw page 9's first reading, whose text the newer one repeats byte for byte: its word is the text's
+    witnessed(store, [(by_key[key], [], False) for key in ('ok3', 'ok7', 'first9')]
+              + [(by_key['marked10'], ['b06'], False), (by_key['turned12'], [], True)])
     monkeypatch.setattr(vision_batches, 'readings_of', lambda cells, store: readings if cells == (LW1,) else [])
     out = reading_export.judged_lab_pages(base, store, [record(KEY_READ)], lambda r: r['result_class'] == 'ok', judgements)
-    assert [(row['pdf_page'], row['reading_key']) for row in out] == [(2, KEY_READ), (3, 'ok3'), (7, 'ok7'), (9, 'again9')]
+    assert [(row['pdf_page'], row['reading_key']) for row in out] == [(2, KEY_READ), (3, 'ok3'), (7, 'ok7'), (9, 'again9'),
+                                                                      (12, 'turned12')]
+    assert out[4]['served_from_lab']['witness'] == 'turned'  # the witness cannot see it: the judge's word stands alone
     assert out[3]['served_from_lab']['same_text_as'] == 'first9' and 'same_text_as' not in out[1]['served_from_lab']  # the text's verdict
     assert out[1]['served_from_lab'] == {'cell': LW1, 'judgement_key': 'j3', 'judge': 'judge/1',
-                                         'judged_at': '2026-12-06T01:00:00+00:00'}
+                                         'judged_at': '2026-12-06T01:00:00+00:00', 'witness': 'clean'}
     assert out[1]['deviation'] == reading_export.LAB_SERVED_WHY
     assert reading_export.judged_lab_pages(dataclasses.replace(base, name='free'), store, [], lambda r: True, judgements) == []
 
@@ -427,6 +447,7 @@ def test_the_export_serves_a_judged_local_reading_and_counts_its_judgement(licen
     faulted = record('d' * 64, pdf_page=5, cell=LW1, model='paddleocr-vl-1.6', stored_at='2026-12-05T23:00:00+00:00')
     for lab in (served, faulted):
         store.save_reading(lab['reading_key'], lab, page('::: {#b01 .paragraph bbox="10 50 900 120"}\nA local sentence.\n:::'))
+    witnessed(store, [(served, [], False)])  # 29.a: the witness saw the served text and marked nothing
     pipeline = vision_batches.readings_of(None, None)  # the fixture's two pipeline readings
     monkeypatch.setattr(vision_batches, 'readings_of', lambda cells, store: pipeline + [served, faulted] if LW1 in cells else pipeline)
     monkeypatch.setattr(reading_export, 'prototypes_beside', lambda base: (LW1,))
@@ -441,5 +462,7 @@ def test_the_export_serves_a_judged_local_reading_and_counts_its_judgement(licen
     (attempt,) = four['attempts']
     assert attempt['served_from_lab'] == four['served_from_lab'] and attempt['judgements'][-1]['standing'] is True
     assert attempt['purpose'] == attempt['deviation'] == 'a local reading by paddleocr-vl-1.6, served only where the judge passed it'
+    assert attempt['glyph_witness'] == {'state': 'clean', 'marked': []}
+    assert rows[5]['attempts'][0]['glyph_witness'] == {'state': 'not witnessed', 'marked': []}
     assert rows[5]['lab_only'] is True and rows[5]['reading_key'] is None
     assert rows[5]['attempts'][0]['judgements'][-1]['standing'] is False  # a Lab reading the page does not serve counts nothing

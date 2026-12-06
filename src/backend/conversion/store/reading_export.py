@@ -32,6 +32,7 @@ from backend.configuration import data_paths
 from backend.constants.reading_constants import DIRECT_DEVIATION
 from backend.conversion.checks import check_flow, check_run
 from backend.conversion.judge import page_judge
+from backend.conversion.measurement import glyph_witness
 from backend.conversion.reading import parameter_sets, reader_requests, reading_cells, vision_batches
 from backend.conversion.store import reading_store
 from backend.conversion.store.reading_store import REPO, open_store
@@ -447,6 +448,8 @@ def attempts_of(store, cells: tuple[str, ...]) -> dict[tuple[str, int], list[dic
     # an earlier one's is stored once, under the earlier cell's label
     from backend.conversion.store import pipeline_db
     produced = pipeline_db.cells_of_readings(store.mirror) if getattr(store, 'mirror', None) else {}
+    serving = [cell for cell in cells if reading_cells.serves_when_judged(cell)]
+    seen = {cell: glyph_witness.seen_pages(store, cell) for cell in serving}
     for record in sorted(vision_batches.readings_of(cells, store), key=lambda record: record.get('stored_at') or ''):
         prototype = lab_cell_of(record)
         agent = agent_prompt_of(record, backfill)
@@ -466,6 +469,9 @@ def attempts_of(store, cells: tuple[str, ...]) -> dict[tuple[str, int], list[dic
             'provider': record.get('provider', 'anthropic'), 'upstream': record.get('response_provider'),  # who served a 2nd reader
             'cost_usd': cost_of(record), 'format_errors': format_errors(record, store),
             'text_sha256': record.get('text_sha256'),  # equal texts share a verdict (`with_same_text`)
+            # 29.a: the glyph witness's word on a reading that may serve when judged, with the blocks it marked
+            **({'glyph_witness': glyph_witness.word_on(seen[record['cell']].get((record['file'], record['pdf_page'])), record)}
+               if record.get('cell') in seen else {}),
             **({'cells': cells} if len(cells := list(dict.fromkeys([record.get('cell'), *produced.get(record['reading_key'], [])])))
                > 1 else {})})
     return found
@@ -490,6 +496,7 @@ def lab_only_pages(records: list[dict], attempts: dict[tuple[str, int], list[dic
 
 
 LAB_SERVED_WHY = 'a local reading: served because the judge passed it (21.b)'
+WITNESS_SERVES = ('clean', 'turned')  # 29.a: the glyph witness's words a served local reading may carry
 
 
 def judged_lab_pages(base: KnowledgeBase, store, records: list[dict], valid: Callable[[dict], bool],
@@ -500,7 +507,11 @@ def judged_lab_pages(base: KnowledgeBase, store, records: list[dict], valid: Cal
     not seen or found bad keeps its text layer, and so does every page a pipeline reading stands for: an API reading always
     comes first. A reading the judge never saw whose text is byte for byte that of a judged reading of the same page takes
     that reading's verdict, as the views show it (`with_same_text`): the verdict is the text's. The record carries
-    `served_from_lab`, the judgement it stands on."""
+    `served_from_lab`, the judgement it stands on.
+
+    29.a (the operator, 6 Dec 2026): and only where the glyph witness saw that very text and marked no block in it
+    (`glyph_witness.state_of`: clean, or turned, which it cannot see); a text it never saw keeps the text layer as one it
+    marked does. Found the same day: the judge had passed seven pages whose faults the witness marks."""
     cells = reading_cells.judged_serving_cells(base.name)
     if not cells:
         return records
@@ -511,6 +522,7 @@ def judged_lab_pages(base: KnowledgeBase, store, records: list[dict], valid: Cal
         if page not in held and valid(record):
             by_page.setdefault(page, []).append(record)
     counted = lambda record: [judgement for judgement in judgements.get(record['reading_key'], []) if judgement['counts']]  # noqa: E731
+    seen = {cell: glyph_witness.seen_pages(store, cell) for cell in cells}
     joined = []
     for _, listed in sorted(by_page.items()):
         latest = max(listed, key=lambda record: record.get('stored_at') or '')
@@ -520,11 +532,12 @@ def judged_lab_pages(base: KnowledgeBase, store, records: list[dict], valid: Cal
                      and counted(record)]
             twin = max(twins, key=lambda record: counted(record)[-1]['stored_at'] or '', default=None)
             own = counted(twin) if twin is not None else []
-        if own and own[-1]['outcome'] == 'ok':
+        witness = glyph_witness.state_of(seen.get(latest.get('cell'), {}).get((latest['file'], latest['pdf_page'])), latest)
+        if own and own[-1]['outcome'] == 'ok' and witness in WITNESS_SERVES:
             last = own[-1]
             joined.append({**latest, 'deviation': LAB_SERVED_WHY,  # the import named it "never served"; here it is
                            'served_from_lab': {'cell': latest.get('cell'), 'judgement_key': last.get('judgement_key'),
-                                               'judge': last['version'], 'judged_at': last['stored_at'],
+                                               'judge': last['version'], 'judged_at': last['stored_at'], 'witness': witness,
                                                **({'same_text_as': twin['reading_key']} if twin is not None else {})}})
     return records + joined
 

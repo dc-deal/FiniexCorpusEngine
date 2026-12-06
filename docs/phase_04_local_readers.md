@@ -569,6 +569,11 @@ only where the judge passed the page's latest valid reading, or a reading of the
 reading always comes first. The route says it ("vision reading, local (…): read on the local machine, served because the
 judge passed it"), a noted route. On this book that is about a third of its pages. With a fifth of the judged rule pages
 bad, a page no judge saw is not served, and the rule's pages left unjudged stay on the text layer.
+**→ now (29.a, the operator, 6 Dec):** and only where the glyph witness (26.a, below) saw that very text and marked no
+block in it; a page whose text runs sideways, which it cannot see, stands on the judge alone, and a text it never saw
+keeps the text layer as a marked one does. The export carries its word on every reading of such a cell
+(`glyph_witness`: clean, marked with the blocks, turned, or not witnessed). It took back about one in fifteen of the
+pages the judge had passed, each holding a fault the judge missed.
 
 **Can a formula be cut out of its page? (22.a, 6 Dec)** The judge's bad pages are mostly formulas, so the next step would
 read a formula again from its own crop; that only works if the layout model's boxes hold their formulas. Measured with no

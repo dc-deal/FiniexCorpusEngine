@@ -93,3 +93,15 @@ def test_a_page_whose_text_runs_across_it_is_turned(tmp_path):
         document.save(path)
     with pymupdf.open(path) as document:
         assert not gw.turned(document[0]) and gw.turned(document[1])
+
+
+def test_the_witness_s_word_holds_for_the_text_it_saw_and_for_nothing_else():
+    entry = {'reading_key': 'k1', 'text_sha256': 's1', 'marked': ['b06'], 'turned': False}
+    assert gw.state_of(entry, {'reading_key': 'k1', 'text_sha256': 's1'}) == 'marked'
+    assert gw.state_of(entry, {'reading_key': 'k2', 'text_sha256': 's1'}) == 'marked'  # the same text read again
+    assert gw.state_of(entry, {'reading_key': 'k3', 'text_sha256': 's3'}) == 'not witnessed'  # a newer text
+    assert gw.state_of(None, {'reading_key': 'k1', 'text_sha256': 's1'}) == 'not witnessed'
+    assert gw.state_of({**entry, 'text_sha256': None}, {'reading_key': 'k2', 'text_sha256': None}) == 'not witnessed'
+    assert gw.state_of({**entry, 'marked': []}, {'reading_key': 'k1'}) == 'clean'
+    assert gw.state_of({**entry, 'marked': [], 'turned': True}, {'reading_key': 'k1'}) == 'turned'
+    assert gw.word_on(entry, {'reading_key': 'k1'}) == {'state': 'marked', 'marked': ['b06']}
