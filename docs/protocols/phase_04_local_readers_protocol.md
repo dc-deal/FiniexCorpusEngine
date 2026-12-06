@@ -239,3 +239,10 @@ The record of how this phase came about, mistakes included.
   reading with byte-identical text the judge had not seen, so the rule now takes a twin's verdict as the views already
   showed it; two pages the judge passed fail today's validator and stay on the text layer. The two sessions' counts
   differed by exactly those pages until each was named.
+- **22.a (6 Dec, the same word):** the formula-box measure's first run called 68 boxes cut and 701 display formulas
+  unboxed. Neither was believed before the pages were looked at with the boxes drawn on them: the cut signs were large
+  brackets whose font box reaches above their ink (glyph-accurate boxes since), the unboxed formulas were references with
+  years, then the pieces a text layer cuts a sentence into around an inline fraction (pieces joined into rows since), then
+  equation numbers wrapped below their boxed formula or cited at a line's end (numbers count only for two-in-one since).
+  Each refinement removed a false alarm on pages looked at; none was made to lower a count on a page not looked at. What
+  stays counted as unboxed includes short numbered conditions the reader wrote as paragraphs, said beside the number.

@@ -570,6 +570,17 @@ reading always comes first. The route says it ("vision reading, local (…): rea
 judge passed it"), a noted route. On this book that is about a third of its pages. With a fifth of the judged rule pages
 bad, a page no judge saw is not served, and the rule's pages left unjudged stay on the text layer.
 
+**Can a formula be cut out of its page? (22.a, 6 Dec)** The judge's bad pages are mostly formulas, so the next step would
+read a formula again from its own crop; that only works if the layout model's boxes hold their formulas. Measured with no
+model against the born-digital text layer, whose math fonts say where every sign stands
+(`conversion/measurement/formula_boxes.py`): on the licensed book read whole, 96 % of the formula boxes enclose their
+formula cleanly; 2 % leave a sign outside, most by touching the box's edge; under 1 % hold two numbered formulas; 2 % hold
+prose, mostly a payoff table the layout model took for a formula; and about one display formula in forty has no box of its
+own, written into a paragraph. The crops are good enough to read a formula again by itself. The measure was refined four
+times by looking at its worst pages before this result, each time against a false alarm, never against a fault: a large
+bracket's font box reaching a line above its ink, a year in a reference taken for an equation's number, a sentence's
+inline fraction taken for a display formula, and a reference "(10.12)" at a line's end.
+
 **A work's free facts, before any local read (14.a, 5 Dec).** The pilot round's first step (12.a) counts what a PDF's
 own objects say about how its pages must be read, per work, with no model (`conversion/reading/work_facts.py`, kept
 by the file's name, time and size; the shelf gives each PDF's row its `facts`): pages a `/Rotate` turns, scans (a page
