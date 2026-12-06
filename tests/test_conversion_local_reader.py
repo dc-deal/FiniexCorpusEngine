@@ -116,7 +116,9 @@ def test_test_cells_are_never_bought_and_stand_in_the_lab():
     free_cells = {name: cell for name, cell in reading_cells.TEST_READING_CELLS.items()
                   if reading_cells.knowledge_base_of(cell) == 'free'}
     licensed_cells = {name: cell for name, cell in reading_cells.TEST_READING_CELLS.items() if name not in free_cells}
-    assert set(licensed_cells) == {'LAB-PADDLE-LW1'}  # 18.a: its page list lies with the licensed data, never tracked
+    # 18.a and 30.a: their page lists lie with the licensed data, never tracked
+    assert set(licensed_cells) == {'LAB-PADDLE-LW1', 'LAB-PADDLE-HOL1'}
+    assert not reading_cells.serves_when_judged('LAB-PADDLE-HOL1')  # 30.a: a held-out set never serves, judged or not
     assert all(len(reading_cells.pages_for(cell)) == (83 if cell.page_source == reading_cells.PILOT_7A else 20)
                for cell in free_cells.values())  # the sets 20 pages each, pilot 7.a one whole work
     assert all(cell.mode == reading_cells.LOCAL for cell in reading_cells.TEST_READING_CELLS.values())
