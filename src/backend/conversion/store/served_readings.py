@@ -17,6 +17,7 @@ from backend.constants.reading_constants import AUTOMATED_REVIEW, DELEGATED_MARK
 
 EXPORT = data_paths.FREE_READINGS
 READING_ROUTE = 'vision reading'
+LOCAL_ROUTE_KIND = 'local'  # a page read by a local model on the bench machine, served where its judge passed it (21.b)
 TEXT_LAYER_WHY = {  # why a page's text came from its PDF's text layer and not from its reading
     'blocked': 'text layer: the provider blocked the reading',
     'malformed': 'text layer: the reading stayed malformed after its one format retry',
@@ -107,6 +108,9 @@ def route_of(row: dict | None) -> str:
         who = 'a person' if by_a_person(person) else AUTOMATED_REVIEW
         return (f"{READING_ROUTE} ({row['model']}, {row['contract']}, validator {row['validator']}): "
                 f"{who} accepted the reading: {reason}")
+    if why is None and row.get('served_from_lab'):  # a local reading the judge passed (21.b): where it was read, and why it stands
+        return (f"{READING_ROUTE}, {LOCAL_ROUTE_KIND} ({row['model']}, {row['contract']}, validator {row['validator']}): "
+                "read on the local machine, served because the judge passed it")
     if why is None and (row.get('check') or {}).get('state') in ('issue', 'bin'):  # served by 133.b, and the route says so
         return (f"{READING_ROUTE} ({row['model']}, {row['contract']}, validator {row['validator']}): "
                 "the judge's findings lie on blocks never quoted")
@@ -125,8 +129,8 @@ def route_of(row: dict | None) -> str:
 
 ROUTE_LEVELS = {  # how good a page's route is, for a person reading the routes (the operator, 10 Nov: "is this route a faulty one?")
     'checked': 'the checked reading of the page image',
-    'noted': ('the checked reading, with a note: a void or unquoted finding, a second reader, or a person or an automated review '
-              'accepted it'),
+    'noted': ('the checked reading, with a note: a void or unquoted finding, a second reader, a local reading the judge passed, '
+              'or a person or an automated review accepted it'),
     'fallback': ("the PDF's own text layer, or a licensed work's legacy Markdown where it has one, because the reading could not "
                  "be served: formulas and tables may be garbled there"),
 }

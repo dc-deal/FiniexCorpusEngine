@@ -167,6 +167,19 @@ def test_a_route_says_how_good_it_is_checked_noted_or_a_fallback():
     assert set(served_readings.ROUTE_LEVELS) == {'checked', 'noted', 'fallback'}
 
 
+def test_a_local_reading_the_judge_passed_says_where_it_was_read_and_why_it_stands():
+    """21.b (the operator, 6 Dec 2026): a local reading serves only where its judge passed it, and its route says both, a
+    noted route, never a plain checked one; a person's reject still sends the page to its text layer."""
+    row = {'text_file': 'w/p1.md', 'class_now': 'ok', 'check': {'state': 'ok'}, 'model': 'paddleocr-vl-1.6', 'contract': 'page/1',
+           'validator': 'page/1.2', 'deviation': 'a local reading: served because the judge passed it (21.b)',
+           'served_from_lab': {'cell': 'LAB-PADDLE-LW1', 'judgement_key': 'j1', 'judge': 'judge/1', 'judged_at': '2026-12-06'}}
+    assert served_readings.text_layer_why(row) is None
+    assert served_readings.route_of(row) == ('vision reading, local (paddleocr-vl-1.6, page/1, validator page/1.2): '
+                                             'read on the local machine, served because the judge passed it')
+    assert served_readings.route_level(row) == 'noted'
+    assert served_readings.route_of({**row, 'human': [a_person('reject')]}) == 'text layer: a person rejected the reading'
+
+
 def test_a_reading_a_person_reset_is_never_served():
     row = {'text_file': 'w/p1.md', 'class_now': 'ok', 'check': {'state': 'ok'}, 'model': 'm', 'contract': 'page/1',
            'validator': 'page/1.2', 'reset': {'reason': 'read it again', 'given_by': 'maintainer', 'given_at': '2026-11-10'}}

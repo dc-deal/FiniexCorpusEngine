@@ -390,6 +390,8 @@ def purpose_of(record: dict) -> str:
     """What a reading was, in words, from the fields it was stored with, so a view never has to guess it (line 2's finding of
     10 Nov: four readings of accounting p. 524 read "attempt 2, attempt 0, attempt 1, attempt 0")."""
     test = reading_cells.TEST_READING_CELLS.get(record.get('cell') or '')
+    if test is not None and reading_cells.serves_when_judged(test.name):  # 21.b
+        return f'a local reading by {test.model}, served only where the judge passed it'
     if test is not None:
         return f'a test reading by {test.model} ({test.mode}), never served'
     prototype = reading_cells.READER_PROTOTYPE_CELLS.get(record.get('cell') or '')
@@ -458,7 +460,9 @@ def attempts_of(store, cells: tuple[str, ...]) -> dict[tuple[str, int], list[dic
             **({'test_reading': True} if reading_cells.is_test_cell(record.get('cell')) else {}),  # #17: a local model's
             'attempt': record.get('attempt', 0), 'purpose': purpose_of(record), 'cell': record.get('cell'),
             'retry_of': record.get('retry_of'), 'class_now': vision_batches.current_class(record, store),
-            'stored_at': record.get('stored_at'), 'deviation': record.get('deviation'),
+            'stored_at': record.get('stored_at'),
+            # a cell that serves when judged (21.b) is no longer "never served", whatever its import wrote
+            'deviation': purpose_of(record) if reading_cells.serves_when_judged(record.get('cell')) else record.get('deviation'),
             'provider': record.get('provider', 'anthropic'), 'upstream': record.get('response_provider'),  # who served a 2nd reader
             'cost_usd': cost_of(record), 'format_errors': format_errors(record, store),
             'text_sha256': record.get('text_sha256'),  # equal texts share a verdict (`with_same_text`)
@@ -483,6 +487,46 @@ def lab_only_pages(records: list[dict], attempts: dict[tuple[str, int], list[dic
         pages.append({'work': work, 'file': file, 'pdf_page': pdf_page, 'reading_key': None, 'model': None, 'form': None,
                       'result_class': None, 'result_type': None, 'lab_only': True})
     return pages
+
+
+LAB_SERVED_WHY = 'a local reading: served because the judge passed it (21.b)'
+
+
+def judged_lab_pages(base: KnowledgeBase, store, records: list[dict], valid: Callable[[dict], bool],
+                     judgements: dict[str, list[dict]]) -> list[dict]:
+    """21.b (the operator, 6 Dec 2026): a page no pipeline reading stands for joins with its local reading where the judge
+    passed it: the latest valid reading, by when it was stored, of a cell that serves when judged
+    (`reading_cells.SERVES_WHEN_JUDGED`), whose own latest counted judgement is ok. A page whose latest reading the judge has
+    not seen or found bad keeps its text layer, and so does every page a pipeline reading stands for: an API reading always
+    comes first. A reading the judge never saw whose text is byte for byte that of a judged reading of the same page takes
+    that reading's verdict, as the views show it (`with_same_text`): the verdict is the text's. The record carries
+    `served_from_lab`, the judgement it stands on."""
+    cells = reading_cells.judged_serving_cells(base.name)
+    if not cells:
+        return records
+    held = {(record['file'], record['pdf_page']) for record in records}
+    by_page: dict[tuple[str, int], list[dict]] = {}
+    for record in vision_batches.readings_of(cells, store):
+        page = (record['file'], record['pdf_page'])
+        if page not in held and valid(record):
+            by_page.setdefault(page, []).append(record)
+    counted = lambda record: [judgement for judgement in judgements.get(record['reading_key'], []) if judgement['counts']]  # noqa: E731
+    joined = []
+    for _, listed in sorted(by_page.items()):
+        latest = max(listed, key=lambda record: record.get('stored_at') or '')
+        own, twin = counted(latest), None
+        if not own and latest.get('text_sha256'):
+            twins = [record for record in listed if record is not latest and record.get('text_sha256') == latest['text_sha256']
+                     and counted(record)]
+            twin = max(twins, key=lambda record: counted(record)[-1]['stored_at'] or '', default=None)
+            own = counted(twin) if twin is not None else []
+        if own and own[-1]['outcome'] == 'ok':
+            last = own[-1]
+            joined.append({**latest, 'deviation': LAB_SERVED_WHY,  # the import named it "never served"; here it is
+                           'served_from_lab': {'cell': latest.get('cell'), 'judgement_key': last.get('judgement_key'),
+                                               'judge': last['version'], 'judged_at': last['stored_at'],
+                                               **({'same_text_as': twin['reading_key']} if twin is not None else {})}})
+    return records + joined
 
 
 def with_same_text(attempts: list[dict]) -> list[dict]:
@@ -836,15 +880,16 @@ def export(base: KnowledgeBase = FREE, store=None) -> dict:
     if refusal:
         raise RuntimeError(refusal)
     standing = with_session_pages(base, store, standing, valid)
-    records = with_people(base, store, with_choices(base, store, standing))
-    states = check_states(store, cells + cells_beside(base))
-    attempts = attempts_of(store, cells + cells_beside(base) + prototypes_beside(base))  # a prototype is listed, never chosen
     judgements = check_run.judgements_by_target(store)  # every verdict of every reading, any version or purpose
     backfill = backfilled_agent_prompts(store)  # an older session verdict's agent prompt, tied afterwards (#17)
     judgements = {target: [{**judgement, 'agent_prompt': judgement.get('agent_prompt')
                             or agent_prompt_of({'reading_key': judgement.get('judgement_key')}, backfill)}
                            if judgement.get('mode') == 'session' else judgement for judgement in listed]
                   for target, listed in judgements.items()}
+    standing = judged_lab_pages(base, store, standing, valid, judgements)  # 21.b: a local reading the judge passed
+    records = with_people(base, store, with_choices(base, store, standing))
+    states = check_states(store, cells + cells_beside(base))
+    attempts = attempts_of(store, cells + cells_beside(base) + prototypes_beside(base))  # a prototype is listed, never chosen
     from backend.conversion.store import pipeline_db
 
     people = pipeline_db.human_verdicts(base.name)
@@ -856,7 +901,10 @@ def export(base: KnowledgeBase = FREE, store=None) -> dict:
     stopped = stopped_works(store, cells + cells_beside(base))
     for record in records:  # a chosen reading no current report holds keeps the state of its own verdict
         if record['reading_key'] not in states:
-            earlier = earlier_state(record, judgements.get(record['reading_key']), stopped)
+            lab = record.get('served_from_lab')  # 21.b: a local reading's own verdict, or its twin's of the same text
+            earlier = earlier_state(record, judgements.get((lab or {}).get('same_text_as') or record['reading_key']), stopped)
+            if earlier is not None and lab:
+                earlier = {**earlier, 'why_judged': LAB_SERVED_WHY}
             if earlier is not None:
                 states[record['reading_key']] = earlier
     records = records + lab_only_pages(records, attempts)  # a page read only by the Lab still shows its Lab readings (6 Dec)
@@ -893,7 +941,11 @@ def export(base: KnowledgeBase = FREE, store=None) -> dict:
                              'judgements': judgements_with_standing(
                                  judgements.get(attempt['reading_key'], []), attempt['reading_key'] == record['reading_key'],
                                  lab=bool(attempt.get('prototype')) and attempt['reading_key'] not in
-                                 promotions.get((record['file'], record['pdf_page']), {})),
+                                 promotions.get((record['file'], record['pdf_page']), {})
+                                 and not (record.get('served_from_lab') and attempt['reading_key'] == record['reading_key'])),
+                             # the local reading the page serves because its judge passed it (21.b)
+                             **({'served_from_lab': record['served_from_lab']} if record.get('served_from_lab')
+                                and attempt['reading_key'] == record['reading_key'] else {}),
                              # a Lab reading a person promoted says so, wherever it stands now (#17)
                              **({'promoted': promotions[(record['file'], record['pdf_page'])][attempt['reading_key']]}
                                 if attempt['reading_key'] in promotions.get((record['file'], record['pdf_page']), {}) else {}),
@@ -911,6 +963,7 @@ def export(base: KnowledgeBase = FREE, store=None) -> dict:
                             or bool(promotions.get((record['file'], record['pdf_page']))),  # a promotion is a person's act
                'reset': record.get('reset'), 'pinned_by_a_person': record.get('pinned_by_a_person'),
                'promoted': record.get('promoted'),
+               **({'served_from_lab': record['served_from_lab']} if record.get('served_from_lab') else {}),  # 21.b
                **({'lab_only': True} if record.get('lab_only') else {})}  # read by the Lab alone: no reading of its own
         if succeeded and not facts['empty']:
             relative = f"{record['work']}/p{record['pdf_page']:04d}.md"

@@ -227,3 +227,15 @@ The record of how this phase came about, mistakes included.
   title rule had named held works as examples in a test and a docstring, and today's chapters had given counts of the
   private holdings; the release check caught the first, a reading of rule 251.a the second. The example titles reached the
   public history in one commit; whether to rewrite it is the operator's.
+- **18.a, 1.a, 2.a and 21.b (5–6 Dec, the operator: "deine Empfehlung", then "baue eigenorchestriert"):** the first whole
+  licensed book was read by the local chain and judged in the session; its control failed the criterion written before
+  the run. Its cause was found by code, not by the judge: the book's text layer drops accented letters, /12 had copied the
+  shortened word over the reader's right one, and stage 2, checking against the same layer, could not see it. Assembly /14
+  refuses such a swap; to keep the judge's verdicts, only the pages whose text /14 changes were stored again and judged
+  again, which made the rest keep their /13 readings and verdicts. Judging the rule's remaining pages was stopped (2.a).
+  What a local reading serves was decided after this result, not before: the first recommendation (serve where the judge
+  passed or the rule never sent the page to it) was withdrawn once a fifth of the judged rule pages proved bad, for judged
+  pages only (21.b). Counting it, the first export served fewer pages than the judged-ok readings: three pages held a newer
+  reading with byte-identical text the judge had not seen, so the rule now takes a twin's verdict as the views already
+  showed it; two pages the judge passed fail today's validator and stay on the text layer. The two sessions' counts
+  differed by exactly those pages until each was named.

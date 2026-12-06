@@ -161,6 +161,21 @@ def is_test_cell(name: str | None) -> bool:
     return (name or '') in TEST_READING_CELLS
 
 
+# 21.b (the operator, 6 Dec 2026): the local cells whose readings may serve a page no pipeline reading stands for, and only
+# where the judge passed the page's latest valid reading of the cell; every other Lab reading stays never served (147.a, #17).
+# A born-digital work read whole whose judged pages were 22 % bad is why a page the judge never saw is not served.
+SERVES_WHEN_JUDGED = ('LAB-PADDLE-LW1',)
+
+
+def serves_when_judged(name: str | None) -> bool:
+    return (name or '') in SERVES_WHEN_JUDGED
+
+
+def judged_serving_cells(base_name: str) -> tuple[str, ...]:
+    """The cells of a knowledge base whose judge-passed readings may serve (21.b)."""
+    return tuple(name for name in SERVES_WHEN_JUDGED if knowledge_base_of(TEST_READING_CELLS[name]) == base_name)
+
+
 ROLLOUT = data_paths.LICENSED_WORKING / 'rollout'  # the licensed rounds, written by backend.conversion.reading.rollout
 
 

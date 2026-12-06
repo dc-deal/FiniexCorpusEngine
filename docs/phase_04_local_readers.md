@@ -563,6 +563,12 @@ page in forty, and the judge passes all of them: every bad page of this kind, th
 rule had left unjudged where /13 had taken such a word. The control now holds no bad page, and 20 % of the judged rule
 pages are bad, mostly formulas and inline math, then tables and contents pages, which no text layer mends. The guard was
 built after the measurement, from its own failure, so this second result is not the pre-registered one.
+**What a local reading serves (21.b, the operator, 6 Dec):** a page no pipeline reading stands for serves its local reading
+only where the judge passed the page's latest valid reading, or a reading of the same page with byte-identical text
+(`reading_cells.SERVES_WHEN_JUDGED`, `reading_export.judged_lab_pages`); every other page keeps its text layer, and an API
+reading always comes first. The route says it ("vision reading, local (…): read on the local machine, served because the
+judge passed it"), a noted route. On this book that is about a third of its pages. With a fifth of the judged rule pages
+bad, a page no judge saw is not served, and the rule's pages left unjudged stay on the text layer.
 
 **A work's free facts, before any local read (14.a, 5 Dec).** The pilot round's first step (12.a) counts what a PDF's
 own objects say about how its pages must be read, per work, with no model (`conversion/reading/work_facts.py`, kept
