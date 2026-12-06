@@ -189,3 +189,80 @@ def test_a_table_cell_s_word_cut_at_a_letter_outside_ascii_stays_as_read():
     assert said == prose_from_layer.LOST_LETTER
     content, said = prose_from_layer.mend_table(table, BOX, _layer(*layer), keep_letters=False)  # /13 as it was
     assert said == [{'read': 'Vösterling', 'layer': 'Vsterling'}, {'read': 'Articles', 'layer': 'Article'}]
+
+
+# 31.a (assembly /15): a block with inline math has its text's words mended one for one, its math blanked and never
+# touched. The words are invented; the case is a licensed book's paragraph whose layer was right where the reader read a
+# zero as a letter O beside a formula.
+MATH = ('the order book holds \\(k = 1\\) levels of KOV depth for the firm today and keeps every record of the orders '
+        'it receives')
+MATH_WORDS = ('the', 'order', 'book', 'holds', '~k', '~=', '~1', 'levels', 'of', 'K0V', 'depth', 'for', 'the', 'firm',
+              'today', 'and', 'keeps', 'every', 'record', 'of', 'the', 'orders', 'it', 'receives')
+
+
+def _math_layer(*tokens: str) -> Layer:
+    """A layer whose tokens starting with '~' are math or garbled words (untrusted), as a math font's are."""
+    words = tuple(LayerWord(token.lstrip('~'), (10.0 + 40 * at, 40.0, 40.0 + 40 * at, 60.0), 'Times', 1,
+                            trusted=not token.startswith('~')) for at, token in enumerate(tokens))
+    return Layer(words, 1.0, 1.0)
+
+
+def test_inline_math_is_blanked_and_the_text_s_words_are_mended_around_it():
+    body, attrs, said = mend(MATH, [], BOX, _math_layer(*MATH_WORDS), math_text=True)
+    assert body == MATH.replace('KOV', 'K0V') and '\\(k = 1\\)' in body
+    assert said == [{'read': 'KOV', 'layer': 'K0V'}] and attrs == []
+    # /14 and before keep the block whole, so their stored readings are built again byte for byte
+    assert mend(MATH, [], BOX, _math_layer(*MATH_WORDS)) == (MATH, [], 'kept: inline math or markup')
+
+
+def test_around_blanked_math_an_insertion_or_a_deletion_is_never_made():
+    """The layer's math word printed in a text font, a word the reader added beside the math: no fault of the text."""
+    layer = _math_layer(*MATH_WORDS[:4], '~k', '~=', '1', *MATH_WORDS[7:])
+    body, _, said = mend(MATH.replace('levels of', 'levels in of'), [], BOX, layer, math_text=True)
+    assert body == MATH.replace('levels of', 'levels in of').replace('KOV', 'K0V')
+    assert said == [{'read': 'KOV', 'layer': 'K0V'}]
+    agrees = MATH.replace('KOV', 'K0V')
+    assert mend(agrees, [], BOX, layer, math_text=True) == (agrees, [], 'kept: agrees with the layer')
+
+
+def test_beside_math_a_raised_mark_stuck_to_a_word_or_a_math_letter_s_tail_is_never_taken():
+    """32.a: the layer cuts words at spaces only, so a footnote's mark or an index printed raised without a space sticks to
+    a word ('depth7', 'aand'), and a math letter in its own font leaves its text-font tail ('-period' of 'T-period')."""
+    tail = ' while the firm trades its own account across the venues of the market each day under the rules it keeps'
+    read = MATH.replace('depth for', 'depth for T-period') + tail
+    layer = _math_layer(*MATH_WORDS[:9], 'K0V', 'depth7', 'for', '~T', '-period', '3the', 'firm', 'today', 'and',
+                        *MATH_WORDS[16:], *tail.split())
+    body, _, said = mend(read, [], [0.0, 0.0, 2000.0, 100.0], layer, math_text=True)
+    assert body == read.replace('KOV', 'K0V') and said == [{'read': 'KOV', 'layer': 'K0V'}]
+    assert not prose_from_layer._beside_math_differs('Where', 'aWhere')  # a raised 'a' before a word: first letter differs
+    assert not prose_from_layer._beside_math_differs('returns', 'returns1')  # digits alone
+    assert prose_from_layer._beside_math_differs('represent', 'represents')  # a dropped 's' is still mended
+    # the rule's limit, as built: a raised 'a' before a word that begins with an 'a' is not told from a misread word
+    assert prose_from_layer._beside_math_differs('and', 'aand')
+
+
+def test_display_math_a_dollar_code_or_a_link_still_keep_a_block_with_inline_math_whole():
+    for markup in (' at $5', ' in `code`', ' see [the rule](https://example.org)', ' \\[x\\]', ' as [it]{.smallcaps}'):
+        read = MATH + markup
+        assert mend(read, [], BOX, _math_layer(*MATH_WORDS), math_text=True) == (read, [], 'kept: inline math or markup')
+
+
+def test_a_block_with_math_and_too_few_trusted_layer_words_is_kept():
+    read = 'with \\(x + y\\) we'
+    assert mend(read, [], BOX, _math_layer('with', '~x', '~+', '~y', 'we'), math_text=True) \
+        == (read, [], 'kept: too few words')
+
+
+REPEATED = ('the KOV model sets the KOV price of every order in the book and the KOV rule keeps the KOV depth while the '
+            'firm trades its own account across the venues of the market each day under the rules of the exchange for '
+            'every client it serves')
+
+
+def test_one_change_repeated_counts_once_against_the_bound():
+    words = REPEATED.replace('KOV', 'K0V').split()
+    wide = [0.0, 0.0, 10.0 + 40 * len(words), 100.0]
+    body, _, said = mend(REPEATED, [], wide, _math_layer(*words), math_text=True)
+    assert body == REPEATED.replace('KOV', 'K0V') and said == [{'read': 'KOV', 'layer': 'K0V'}] * 4
+    # /14 counts each: four words differ, over the bound of three
+    body, _, said = mend(REPEATED, [], wide, _math_layer(*words))
+    assert body == REPEATED and said.startswith('kept: 4 words differ')

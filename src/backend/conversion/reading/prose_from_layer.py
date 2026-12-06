@@ -29,6 +29,21 @@ the cut word over the reader's right one, and stage 2, comparing with the same l
 left such a page unjudged. A layer that brings an accent the reader missed is still taken. /12 and /13 keep their
 behaviour (`keep_letters=False`), so their stored readings are built again byte for byte.
 
+The operator's 31.a (6 Dec 2026, assembly /15, `math_text`): a block with inline math is no longer kept whole. Its math
+is blanked for the comparison (the same length of spaces, so every word keeps its place), the layer's math and garbled
+words are left out instead of keeping the block, and only one word for one is taken, never an insertion, a deletion or
+words merged or split, which around blanked math would be a misalignment rather than a fault; the math itself is never
+touched. Display math, a dollar, code, a link or a span's attributes still keep a block whole. With `math_text` the same
+change repeated counts once against `MAX_DIFFERING`, in every prose block (a misread term the paragraph uses four
+times is one fault). Found by the glyph witness (26.a): a zero read as a letter O, a dropped "s", a printed typo
+silently corrected, in paragraphs the layer had right and /14 never mended because they hold a formula. The operator's
+32.a (6 Dec 2026, before /15 stored anything): beside blanked math a pair is taken only where its letters differ and its
+first letter agrees as printed (`_beside_math_differs`). Assembled over the first licensed book without it, /15 changed
+230 words, 219 wrongly: a footnote's mark or a formula's index printed raised in the text's own font, without a space,
+sticks to a word in the layer (the layer's words are cut at spaces only), and a math letter's text-font tail lost its
+letter. With it, 11 words on 8 pages. The layer knows the raised glyphs by their size and baseline; cutting a word there
+would serve stage 2 as well, and is its own question.
+
 No maintained library does this: an OCR post-correction such as a spell checker corrects towards a dictionary, not
 towards the page's own text layer; difflib (the standard library) does the alignment.
 """
@@ -52,6 +67,8 @@ MIN_TOKENS = 3
 MIN_LAYER_WORDS = 5  # as stage 2's: fewer than this on a page that has words is a scan, or as good as one
 BOX_PAD_PT = 4.0  # a reader's box is approximate, as stage 2 allows (`page_checks.BOX_PAD_PT`)
 KEPT = re.compile(r'\\\(|\\\[|\$|`|\]\(|\]\{|\{\.')  # inline math, code, a link, a span's attributes
+INLINE_MATH = re.compile(r'\\\(.*?\\\)', re.S)
+KEPT_BESIDE_MATH = re.compile(r'\\\[|\$|`|\]\(|\]\{|\{\.')  # what keeps a block whole under /15: all but inline math
 MARKER = re.compile(r'^marker="([^"]*)"$')
 LOST_LETTER = 'kept: the layer lacks a letter outside ASCII the reader has'
 
@@ -140,22 +157,67 @@ def _swap(read: str, taken: str) -> str:
     return read[:lead] + taken + read[len(read) - trail:]
 
 
+def _with_math(body: str, math_text: bool) -> bool | None:
+    """None where the block is kept whole for its markup; else whether it holds inline math to be blanked (/15)."""
+    if not KEPT.search(body):
+        return False
+    if math_text and INLINE_MATH.search(body) and not KEPT_BESIDE_MATH.search(INLINE_MATH.sub(' ', body)):
+        return True
+    return None
+
+
+def _letters(text: str) -> str:
+    """A word's letters as printed: compatibility forms folded (NFKC), digits, marks and punctuation gone, case kept."""
+    return ''.join(ch for ch in unicodedata.normalize('NFKC', text) if ch.isalpha())
+
+
+def _beside_math_differs(read: str, layer: str) -> bool:
+    """Whether a pair beside blanked math is a fault of the text's word (32.a, /15): its letters differ, case aside, and
+    its first letter agrees as printed. The layer's words beside math are cut and joined by its producer: a raised marker
+    or index printed without a space sticks to a word ('returns7', 'aWhere', where the 'a' is a footnote's mark), and a
+    math letter's text-font tail loses its letter ('-period' of 'T-period'); a word's first letter or its digits alone are
+    no evidence there."""
+    read_letters, layer_letters = _letters(read), _letters(layer)
+    return read_letters.casefold() != layer_letters.casefold() and read_letters[:1] == layer_letters[:1]
+
+
+def _distinct(changes: list[tuple], reader_keys: list[str], layer_keys: list[str]) -> int:
+    """The changes' size with one substitution repeated counted once (/15): 'KOV' for 'K0V' four times is one."""
+    seen, size = set(), 0
+    for tag, i1, i2, j1, j2 in changes:
+        if tag == 'replace' and i2 - i1 == j2 - j1:
+            fresh = {(reader_keys[i], layer_keys[j]) for i, j in zip(range(i1, i2), range(j1, j2))} - seen
+            seen |= fresh
+            size += len(fresh)
+        else:
+            size += max(i2 - i1, j2 - j1)
+    return size
+
+
 def mend(body: str, attrs: list[str], box: list[float], layer: Layer,
-         keep_letters: bool = True) -> tuple[str, list[str], list[dict] | str]:
+         keep_letters: bool = True, math_text: bool = False) -> tuple[str, list[str], list[dict] | str]:
     """A prose block's body and attributes with its words taken from the layer inside the bound; the changes made, or why
     the block was kept as read. With `keep_letters` (/14) a change whose layer side lacks a letter outside ASCII that the
-    reader's side has is not made, each pair of a one-for-one stretch on its own; the block's other changes still are."""
-    if KEPT.search(body):
+    reader's side has is not made, each pair of a one-for-one stretch on its own; the block's other changes still are.
+    With `math_text` (/15) a block with inline math has its text's words mended one for one, its math blanked and never
+    touched, and a change repeated counts once against the bound."""
+    with_math = _with_math(body, math_text)
+    if with_math is None:
         return body, attrs, 'kept: inline math or markup'
     marker_at = next((at for at, attr in enumerate(attrs) if MARKER.match(attr)), None)
-    words = _reader_words(body)
+    # the math blanked with spaces of its own length: every word outside it keeps its offsets in the body
+    words = _reader_words(INLINE_MATH.sub(lambda found: ' ' * len(found.group(0)), body) if with_math else body)
     reader = ([(MARKER.match(attrs[marker_at]).group(1), -1, -1)] if marker_at is not None else []) + words
     keyed = [(word, _key(word[0])) for word in reader]
     keyed = [(word, key) for word, key in keyed if key]
     inside = _in_box(layer, box)
     if len(keyed) < MIN_TOKENS or len(inside) < MIN_TOKENS:
         return body, attrs, 'kept: too few words'
-    if any(not word.trusted for word in inside):
+    if with_math:  # the layer's math words stand for the blanked math: left out, never compared
+        inside = [word for word in inside if word.trusted]
+        if len(inside) < MIN_TOKENS:
+            return body, attrs, 'kept: too few words'
+    elif any(not word.trusted for word in inside):
         return body, attrs, 'kept: math or garbled words in the layer'
     reader_keys = [key for _, key in keyed]
     layer_keys = [word.token.casefold() for word in inside]
@@ -180,10 +242,17 @@ def mend(body: str, attrs: list[str], box: list[float], layer: Layer,
         if ''.join(page_checks._loose(keyed[i][0][0]) for i in range(i1, i2)) \
                 == ''.join(page_checks._loose(inside[j].token) for j in range(j1, j2)):
             continue
+        if with_math and (tag != 'replace' or i2 - i1 != j2 - j1):
+            continue  # around blanked math only one word for one: anything else is the math's own place
+        if with_math:  # 32.a: each pair on its own, taken only where its letters differ and the first one agrees
+            changes.extend(('replace', i, i + 1, j, j + 1) for i, j in zip(range(i1, i2), range(j1, j2))
+                           if _beside_math_differs(keyed[i][0][0], inside[j].token))
+            continue
         changes.append((tag, i1, i2, j1, j2))
     if not changes:
         return body, attrs, 'kept: agrees with the layer'
-    differing = sum(max(i2 - i1, j2 - j1) for _, i1, i2, j1, j2 in changes)
+    differing = (_distinct(changes, reader_keys, layer_keys) if math_text
+                 else sum(max(i2 - i1, j2 - j1) for _, i1, i2, j1, j2 in changes))
     first_layer, last_layer = opcodes[0][3], opcodes[-1][4]
     similarity = difflib.SequenceMatcher(None, reader_keys, layer_keys[first_layer:last_layer], autojunk=False).ratio()
     if differing > MAX_DIFFERING or similarity < MIN_SIMILARITY:

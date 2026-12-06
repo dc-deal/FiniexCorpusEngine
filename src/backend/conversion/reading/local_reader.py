@@ -164,6 +164,11 @@ MODELS = {
     'paddleocr-vl-hol1': {'cell': 'LAB-PADDLE-HOL1', 'answer': 'blocks', 'prompt': None,
                           'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V (llama.cpp)',
                           'parameter_set': 'paddleocr-vl-glm45v/23', 'assembly': 14},
+    # 31.a (6 Dec): LW1's same answers with /15, the words of a paragraph with inline math mended from the layer one for
+    # one, its math never touched; stored only where the text changes, as /14's were
+    'paddleocr-vl-lw1-math-text': {'cell': 'LAB-PADDLE-LW1', 'folder': 'paddleocr-vl-lw1', 'answer': 'blocks', 'prompt': None,
+                                   'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V (llama.cpp)',
+                                   'parameter_set': 'paddleocr-vl-glm45v/24', 'assembly': 15, 'only_changed': True},
 }
 STOP_REASONS = {'stop': 'end_turn', 'length': 'max_tokens', None: 'end_turn'}
 BOX = re.compile(r'bbox="(\d+) (\d+) (\d+) (\d+)"')
@@ -298,7 +303,10 @@ BLOCKS_CONVERTER = 'paddle-blocks-to-page1/2'  # /1 on 28 Nov: equation numbers 
 # one inside a cell, never a number, the grid or the order (`prose_from_layer.mend_table`).
 # /14 (1.a, 6 Dec): no layer word taken that lacks a letter outside ASCII the reader's word has, in prose and in cells
 # (`prose_from_layer.loses_a_letter`): a licensed book's layer cut words at an accented letter.
-ASSEMBLIES = {number: f'paddle-blocks-to-page1/{number}' for number in (2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)}
+# /15 (31.a, 6 Dec): a prose block with inline math has its text's words mended one for one, its math blanked and never
+# touched; one change repeated counts once (`prose_from_layer.mend`, `math_text`). Found by the glyph witness (26.a).
+# 32.a: beside the math a pair only where its letters differ and its first letter agrees (a raised mark sticks to a word).
+ASSEMBLIES = {number: f'paddle-blocks-to-page1/{number}' for number in (2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)}
 # The layout model's labels as page/1 classes. Read as text: every label the vendor reads with "OCR:". A label not listed
 # becomes `other`, its label said in why=, so nothing is dropped unseen.
 PROSE_LABELS = {'text', 'content', 'abstract', 'reference', 'reference_content', 'algorithm', 'vertical_text', 'aside_text',
@@ -666,7 +674,8 @@ def blocks_page(result: dict, page: dict, assembly: int = 2) -> tuple[str, dict]
         said = None
         if layer is not None and body and (cls in prose_from_layer.PROSE_CLASSES  # /12: 16.a
                                            or (assembly >= 13 and cls == 'other' and label == 'footnote')):  # /13: 20.a
-            body, attrs, said = prose_from_layer.mend(body, attrs, block['box'], layer, keep_letters=assembly >= 14)
+            body, attrs, said = prose_from_layer.mend(body, attrs, block['box'], layer, keep_letters=assembly >= 14,
+                                                      math_text=assembly >= 15)  # /15: 31.a
         elif layer is not None and body and assembly >= 13 and cls == 'table':  # /13: a table's words (20.a)
             body, said = prose_from_layer.mend_table(body, block['box'], layer, keep_letters=assembly >= 14)  # /14: 1.a
         if said is not None:

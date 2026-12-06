@@ -266,3 +266,21 @@ The record of how this phase came about, mistakes included.
   pages taken back are exactly the marked ones; no work left or joined the shelf. 30.a fixes how the loop of 27.a is
   measured before it is adopted: the marked blocks of this book as the exercise set, a held-out set of formula pages of a
   second born-digital book read by the same chain, the criterion written before that run.
+- **31.a, 32.a, 33.a (6 Dec, the operator; 32.a and 33.a on "ok deine entscheidung"):** /15 mends the text words of a
+  prose block with inline math, which /14 kept whole. Its first form was assembled over the book before anything was
+  stored, and it would have changed 107 pages: of its 230 word changes 219 were wrong. A footnote's mark or a formula's
+  index is printed raised in the text's own font without a space (the same Times, about two thirds of its size, its
+  baseline a third of a line higher, read from the PDF's characters), and the layer cuts words at spaces only, so the
+  mark sticks to its word; three more were a math letter's text-font tail ("-period" of "T-period" with the T in math
+  italic). 32.a takes a pair beside math only where its letters differ and its first letter agrees as printed: 11 changes
+  on 8 pages remain, none of the wrong ones. Cutting the layer's words at a raised glyph was simulated as well: it removed
+  every stuck mark, but added one word to /15, and it would change stage 2 on every page, so it stays its own question.
+  Two simulations went wrong first, each found by its counts (a distance measured across overlapping boxes, object ids
+  reused across pages in the script). The rule's known limit: a raised "a" before a word beginning with "a" passes it,
+  pinned by a test. 33.a: the operator asked for "never correct on your own, always the original" in the reader's
+  instructions; it stands there already (page/1, the second text reader, the formula re-reader, the judge's 147.a), and
+  the local reader takes only its vendor's task prompt, so the code enforces it on born-digital pages through the layer,
+  and the loop's prompts (27.a) carry the sentence.
+  Then stored (only the 8 changed pages), witnessed (47 marked blocks before, 42 after, none newly marked), judged by
+  one Sonnet agent (6 ok, 2 bad, both still marked by the witness) and rebuilt: 5 more pages serve their local
+  reading; one changed page stays withheld for a block the witness still marks. No work left or joined the shelf.

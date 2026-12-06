@@ -574,6 +574,16 @@ block in it; a page whose text runs sideways, which it cannot see, stands on the
 keeps the text layer as a marked one does. The export carries its word on every reading of such a cell
 (`glyph_witness`: clean, marked with the blocks, turned, or not witnessed). It took back about one in fifteen of the
 pages the judge had passed, each holding a fault the judge missed.
+**→ now (31.a, 32.a, the operator, 6 Dec): assembly /15** also mends the text words of a prose block that holds inline
+math, which /14 kept whole: the math is blanked for the comparison and never touched, only one word is taken for one,
+and a change repeated in a block counts once. Its first form, assembled over the book before anything was stored, would
+have changed about a quarter of the pages, and nineteen of twenty of its changes were wrong: a footnote's mark or a
+formula's index is printed raised in the text's own font without a space, and a text layer cuts words at spaces only, so
+the mark sticks to its word. Beside math a pair is now taken only where its letters differ and its first letter agrees
+as printed. It changes one page in fifty; the glyph witness marks about a ninth fewer blocks and no block newly; the
+judge passes three in four of the changed pages, and five more pages serve their local reading. Half of the faults it
+mends are a printed misspelling the local reader had set right (33.a): its instructions cannot say "as printed", since it
+takes only its vendor's task prompt, so the layer says it on born-digital pages.
 
 **Can a formula be cut out of its page? (22.a, 6 Dec)** The judge's bad pages are mostly formulas, so the next step would
 read a formula again from its own crop; that only works if the layout model's boxes hold their formulas. Measured with no
