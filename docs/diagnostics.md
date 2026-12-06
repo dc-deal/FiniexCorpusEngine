@@ -2669,3 +2669,38 @@ stays the Lab, never to be taken for the standard reader.
 - A probe of a licensed work's pages, structure only: a served page and a page served by a twin stand as above, and two
   pages read in the Lab alone as before.
 443 unit tests, 113 checks in the browser (2 skipped on today's data), 1,951 Python tests.
+
+**The glyph witness's word (the operator's 29.a, 6 Dec; the core's `glyph_witness`).** The core counts the letters, digits
+and accents the PDF's text layer prints inside each block's box against what a local reading says there; a glyph printed
+more often than read marks the block. A local reading the judge passed now serves only where this witness saw it clean, or
+could not see a page whose text runs sideways. So a person should see why a reading the judge passed is not served.
+- **The API passes it through:** `Attempt.glyph_witness` (`state`, `marked`) and `ServedFromLab.witness`. The state is a
+  string, as the core says it, so a state it adds is said as it comes rather than failing a page.
+- **The reading's row says it** beside the judge's word (`FormReading.witness`), in the view's own four states, each its
+  own glyph, an eye for the witness's voice:
+  - "witness clean", quiet, in the secondary ink;
+  - "witness marked" and the blocks it marked, in the warning role;
+  - "witness: text turned", and "not witnessed" (the core's "not witnessed", or a state it adds), said plainly.
+  Its card holds the core's state and the blocks.
+- **"not served".** A reading the judge passed that serves nothing for the witness's word alone says so in the same place:
+  "not served: witness marked b04, b09", its card saying why. That is a reading on a page no reading serves, the latest
+  valid reading of its cell (the one the core weighs), its judge's latest verdict ok, its witness neither clean nor turned.
+- **A block it marked is a link.** It shows the block on the reading the witness marked: on the page as it stands where
+  that reading is shown already (it, or one of its judges, recalled; the served one standing), else the reading recalled,
+  or the standing view for the served one. Then the block is shown as any block link shows it (43.a).
+
+**Measured:**
+- Python tests: each state's words and blocks, a state the core adds, the card, none on a pipeline reading; "not served"
+  where the witness alone holds a reading back, and not where its judge found fault, another reading serves the page, a
+  later reading of the cell is the one weighed, or the witness saw it clean or turned; over an invented export, the
+  fields read and the served reading's word.
+- Unit tests: each state's look and words, the blocks as links, the card; the reading a block link is sent to show it on,
+  in each of the three cases; on a page with no reading of its own, a block link recalling the Lab reading and the block
+  shown on it (first shown failing with the block's showing taken out).
+- A browser check on Kelly p. 5, its own form served with invented words on three Lab readings (the free mirror holds no
+  witness yet, and licensed pages stay out of the checks): the glyphs and words, the warning role and the secondary ink
+  measured against the tokens. The block link, clicked twice, recalls the reading and shows the block, the Lab stays open,
+  and neither the link nor the tabs move. It ends on its failing case: the word made wider while its reading is recalled.
+- A probe of a licensed work's pages, structure only: the readings said "not served" stand on exactly the pages the core
+  named as held back by the witness, and on no other.
+446 unit tests, 114 checks in the browser (2 skipped on today's data), 1,961 Python tests.

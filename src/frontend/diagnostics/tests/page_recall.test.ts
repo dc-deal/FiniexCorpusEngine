@@ -113,6 +113,24 @@ describe('PageView, a judgement recalled on the page (181.a)', () => {
     expect(view.find('[data-part="analysis"] [data-block="b01"]').exists()).toBe(true)
   })
 
+  // 29.a: on a page with no reading of its own, a block the glyph witness marked on a Lab reading recalls that reading and
+  // shows the block on it, as a block link does
+  it('recalls the Lab reading a witness\'s block link names and shows the block on it (29.a)', async () => {
+    const lab = aFormReading({ key: KEY, shown: false, recall: KEY, verdicts: [], witness: { state: 'marked', said: 'not served: witness marked',
+      blocks: ['b01'], not_served: true, hover: [] } })
+    vi.mocked(getPage).mockResolvedValue({ ...aPage(), read: false, trace: null, reading: null, raw: null, integrity: 'no reading',
+      said: "No reading of its own · served from the PDF's text layer.", form: aPageForm({ readings: [], lab: [lab] }) })
+    vi.mocked(getRecall).mockResolvedValue({ ...aRecall(), recall: KEY, said: 'reading 1, read by an-invented-ocr (test reading), never served' })
+    const view = mountView()
+    await flushPromises()
+    expect(view.find('[data-part="analysis"]').exists()).toBe(false)
+    await view.find('[data-part="page-form"] [data-witness-block="b01"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.judgement).toBe(KEY)
+    expect(getRecall).toHaveBeenCalledTimes(1)
+    expect(view.find('[data-part="analysis"] [data-block="b01"]').classes()).toContain('highlighted')
+  })
+
   it('says so where the recalled reading\'s text is not on this machine', async () => {
     vi.mocked(getRecall).mockResolvedValue({ ...aRecall(), reading: null, raw: null,
       why_not: "reading 1's text is not on this machine: only the reading a page shows is exported" })

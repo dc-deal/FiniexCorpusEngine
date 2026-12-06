@@ -3142,6 +3142,81 @@ test('a tab picked stays open from page to page while it holds rows, an empty on
   expect(Math.abs((await tab('lab').boundingBox())!.width - at[1]!.width)).toBeGreaterThan(1)
 })
 
+// 29.a (the operator, 6 Dec: a person should see why a Lab reading the judge passed is not served): a local reading says the
+// glyph witness's word beside the judge's, its glyph and words, the warning role where it marked blocks, each block a link
+// that recalls the reading and shows the block; quiet where clean. The free mirror holds no witness yet and licensed pages
+// stay out of the checks, so Kelly p. 5's own form is served with invented words on three of its Lab readings, and the block
+// link recalls a real free reading. The link and the tabs stay under the pointer. Ends on its failing case: the word made
+// wider while its reading is recalled
+test('a local reading says the glyph witness\'s word, and a block it marked recalls the reading and shows the block (29.a)', async ({ page, request }) => {
+  const form = await formOf(request, KELLY, 5)
+  const lab = form.lab.filter(one => one.recall && !one.shown).slice(0, 3)
+  test.skip(lab.length < 3, 'Kelly p. 5 holds fewer than three Lab readings today')
+  const [marked, clean, unseen] = lab as [FormReadingJson, FormReadingJson, FormReadingJson]
+  const recalled = await recallOf(request, KELLY, 5, marked.recall!) as unknown as { reading: { blocks: { id: string }[] } | null }
+  const block = recalled.reading?.blocks[Math.floor(recalled.reading.blocks.length / 2)]?.id
+  test.skip(!block, 'the Lab reading on Kelly p. 5 holds no block today')
+  const words: Record<string, object> = {
+    [marked.key]: { state: 'marked', said: 'not served: witness marked', blocks: [block], not_served: true,
+      hover: [{ label: 'state', value: 'marked' }, { label: 'marked', value: block }] },
+    [clean.key]: { state: 'clean', said: 'witness clean', blocks: [], not_served: false, hover: [{ label: 'state', value: 'clean' }] },
+    [unseen.key]: { state: 'unseen', said: 'not witnessed', blocks: [], not_served: false, hover: [{ label: 'state', value: 'not witnessed' }] },
+  }
+  await page.route(new RegExp(`/api/free/works/${KELLY}/pages/5(\\?.*)?$`), async route => {
+    const response = await route.fetch()
+    const body = await response.json() as { form: { lab: { key: string }[] } }
+    body.form.lab = body.form.lab.map(one => ({ ...one, witness: words[one.key] ?? null }))
+    await route.fulfill({ response, json: body })
+  })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(`/#/free/sources/${KELLY}/page/5`)
+  await settled(page)
+  const tabs = ['readings', 'lab', 'verdicts']
+  const tab = (name: string) => page.locator(`[data-part="page-form"] [data-tab="${name}"]`)
+  await tab('lab').click()
+  const witness = (key: string) => page.locator(`[data-part="page-form"] tbody[data-reading="${key}"] [data-part="witness"]`)
+  // each its glyph first and its words; the blocks it marked after them, each a link
+  await expect(witness(marked.key)).toHaveText(`not served: witness marked ${block}`)
+  await expect(witness(clean.key)).toHaveText('witness clean')
+  await expect(witness(unseen.key)).toHaveText('not witnessed')
+  for (const key of [marked.key, clean.key, unseen.key]) {
+    expect(await witness(key).evaluate(element => element.firstElementChild?.tagName.toLowerCase())).toBe('svg')
+  }
+  // the warning's role on the word that marked, the secondary ink on the clean one, measured against the tokens
+  const ink = (key: string, token: string) => witness(key).evaluate((element, role) => {
+    const probe = document.createElement('span')
+    probe.style.color = `var(${role})`
+    element.parentElement!.appendChild(probe)
+    const wanted = getComputedStyle(probe).color
+    probe.remove()
+    return getComputedStyle(element).color === wanted
+  }, token)
+  expect([await ink(marked.key, '--color-warning'), await ink(clean.key, '--color-text-secondary'), await ink(clean.key, '--color-warning')])
+    .toEqual([true, true, false])
+  // the block link: the reading recalled, the block shown on it, the Lab still open; nothing moved, in the page's coordinates
+  const inPage = (locator: Locator) => locator.evaluate(element => {
+    const box = element.getBoundingClientRect()
+    return { x: box.x + window.scrollX, y: box.y + window.scrollY, width: box.width, height: box.height }
+  })
+  const link = witness(marked.key).locator(`[data-witness-block="${block}"]`)
+  const controls = () => Promise.all([...tabs.map(name => inPage(tab(name))), inPage(link)])
+  const before = await controls()
+  for (let time = 1; time <= 2; time++) {
+    await link.click()
+    await expect.poll(() => decodeURIComponent(page.url())).toContain(`judgement=${marked.recall}`)
+    await settled(page)
+    await expect(page.locator('[data-part="analysis-recalled"]')).toBeVisible()
+    await expect(page.locator(`[data-part="analysis"] [data-block="${block}"]`).first()).toHaveClass(/highlighted/)
+    await expect(tab('lab')).toHaveAttribute('aria-selected', 'true')
+    const after = await controls()
+    after.forEach((box, index) => inPlace(box, before[index]!, `control ${index} after click ${time}`))
+  }
+  await page.screenshot({ path: `${SHOTS}/page_glyph_witness.png` })
+  // and the check sees a word that moves: made wider while its reading is recalled, a moment
+  await page.addStyleTag({ content: '[data-part="page-form"] tr.recalled-source .witness { padding-left: 3rem !important; }' })
+  expect((await inPage(link)).x - before[3]!.x).toBeGreaterThan(1)
+})
+
 // 43.a (the operator on finance p. 5: b12 clicked "did nothing": it was framed and at the reading's top already, and the window
 // stood still): a click on a block link always answers where it is seen. The window goes to the analysis, as show does; the
 // block stands in view in the reading and in the image; and its frame flashes once, in the accent, again on a second click,

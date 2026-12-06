@@ -597,6 +597,19 @@ class ServedFromLab(BaseModel):
     judge: str | None = None
     judged_at: str | None = None
     same_text_as: str | None = None
+    # the glyph witness's state when it served (29.a): "clean", or "turned" where the page's text runs sideways
+    witness: str | None = None
+
+
+class GlyphWitness(BaseModel):
+    """The glyph witness on a local reading (the operator's 29.a, 6 Dec; the core's `glyph_witness`): it counts the letters,
+    digits and accents the PDF's text layer prints inside a block's box against what the reading says there, and a glyph
+    printed more often than read marks the block. Its state in the core's words: "clean", "marked" (then `marked` names the
+    blocks), "turned" (the page's text runs sideways, which it cannot see) or "not witnessed" (it saw another text of the
+    page, or none). A str, not a closed set: a state the core adds is said as it comes, never a page that fails to load."""
+
+    state: str
+    marked: list[str] = []
 
 
 class SameText(BaseModel):
@@ -636,6 +649,8 @@ class Attempt(BaseModel):
     # a Lab reading that serves the page because the judge passed it (21.b): the page's reading, as a promoted one is, and
     # still a Lab reading in its words ("lab stays lab")
     served_from_lab: ServedFromLab | None = None
+    # the glyph witness's word on a reading of a cell that serves when judged (29.a); None on every other reading
+    glyph_witness: GlyphWitness | None = None
     agent_prompt: AgentPrompt | None = None  # a session's reading: its agent's prompt (#17), a hover, never a column
     retry_of: str | None = None  # the reading a re-read with the judge's findings re-read, by its key
     retry_of_number: int | None = None  # and by its number among the page's readings

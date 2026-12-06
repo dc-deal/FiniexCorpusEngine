@@ -267,7 +267,7 @@ def test_a_promoted_reading_stands_among_the_readings_saying_where_it_came_from(
 def a_lab_reading(key, **fields):
     """A local Lab reading, as 21.b's cell reads one: a test reading, a prototype, its judgements not counting."""
     given = {'prototype': True, 'test_reading': True, 'cell': 'AN-INVENTED-LOCAL-CELL', 'reader_version': 'an-invented-ocr/pipeline',
-             'served_from_lab': None, 'same_text_as': None}
+             'served_from_lab': None, 'same_text_as': None, 'glyph_witness': None}
     return an_attempt(key, **{**given, **fields})
 
 
@@ -308,6 +308,58 @@ def test_a_lab_reading_served_for_its_twin_s_verdict_names_the_twin_and_the_verd
     # a served reading with no verdict and no twin keeps the tab as before: empty, no word of its own
     alone = page_form.form_of([an_attempt('k1', shown=True)], [])
     assert (alone.verdicts.count, alone.verdicts.why_not) == (0, None)
+
+
+def seen(state, *marked):
+    return SimpleNamespace(state=state, marked=list(marked))
+
+
+def test_the_glyph_witness_s_word_stands_on_a_local_reading_s_row_in_each_of_its_states():
+    """29.a: the witness's state in the view's own set, its words, the blocks it marked (only where it marked them) and its
+    card; none on a reading it did not witness; a state the core adds is said as it comes."""
+    def word(state, *marked):
+        reading = a_lab_reading('k8', glyph_witness=seen(state, *marked))
+        [row] = page_form.form_of([an_attempt('k1', shown=True), reading], []).lab
+        return (row.witness.state, row.witness.said, row.witness.blocks, row.witness.not_served)
+
+    assert word('clean') == ('clean', 'witness clean', [], False)
+    assert word('marked', 'b06', 'b14') == ('marked', 'witness marked', ['b06', 'b14'], False)
+    assert word('turned') == ('turned', 'witness: text turned', [], False)
+    assert word('not witnessed') == ('unseen', 'not witnessed', [], False)
+    assert word('a state the core adds') == ('unseen', 'witness: a state the core adds', [], False)
+    reading = a_lab_reading('k8', glyph_witness=seen('marked', 'b06'))
+    [row] = page_form.form_of([an_attempt('k1', shown=True), reading], []).lab
+    assert [(one.label, one.value) for one in row.witness.hover] == [('state', 'marked'), ('marked', 'b06')]
+    # a pipeline reading carries no witness, and says none
+    assert page_form.form_of([an_attempt('k1', shown=True)], []).readings[0].witness is None
+
+
+def test_a_reading_the_judge_passed_says_not_served_where_the_witness_alone_holds_it_back():
+    """29.a: on a page no reading serves, the latest valid reading of its cell, passed by its judge, marked or not witnessed:
+    "not served", its card saying why. Not where the judge did not pass it, another reading serves the page, a later reading
+    of the cell is the one the core weighs, or the witness saw it clean or turned."""
+    passed = [a_judgement(recall='k8:judge/1:0', counts=False, standing=False)]
+
+    def held(*others, **fields):
+        reading = a_lab_reading('k8', stored_at='2026-12-05T20:00:00+00:00', **{'judgements': passed, **fields})
+        row = next(one for one in page_form.form_of([reading, *others], []).lab if one.key == 'k8')
+        return (row.witness.not_served, row.witness.said)
+
+    assert held(glyph_witness=seen('marked', 'b06')) == (True, 'not served: witness marked')
+    assert held(glyph_witness=seen('not witnessed')) == (True, 'not served: not witnessed')
+    reading = a_lab_reading('k8', judgements=passed, glyph_witness=seen('marked', 'b06'))
+    [row] = page_form.form_of([reading], []).lab
+    assert row.witness.hover[-1].label == 'served'
+    assert held(glyph_witness=seen('clean')) == (False, 'witness clean')
+    assert held(glyph_witness=seen('turned')) == (False, 'witness: text turned')
+    # its judge found fault: the judge holds it back, not the witness
+    bad = [a_judgement(recall='k8:judge/1:0', counts=False, standing=False, verdict='bad', outcome='bad')]
+    assert held(glyph_witness=seen('marked', 'b06'), judgements=bad)[0] is False
+    # a reading serves the page: nothing waits on the witness
+    assert held(an_attempt('k1', shown=True), glyph_witness=seen('marked', 'b06'))[0] is False
+    # a later valid reading of the same cell is the one the core weighs
+    later = a_lab_reading('k9', stored_at='2026-12-06T20:00:00+00:00', glyph_witness=seen('clean'))
+    assert held(later, glyph_witness=seen('marked', 'b06'))[0] is False
 
 
 def test_a_promotion_goes_to_the_core_behind_the_verdicts_switch_and_its_refusal_is_said(monkeypatch):

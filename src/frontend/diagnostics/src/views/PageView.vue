@@ -284,6 +284,25 @@ async function showBlock(id: string): Promise<void> {
   flashEnd = setTimeout(() => { flashing.value = false }, FLASH_MS)
 }
 onBeforeUnmount(() => clearTimeout(flashEnd))
+// a block the glyph witness marked (29.a): the reading it marked on the page first, recalled where the page does not show
+// it (a Lab reading), the standing view for the served one; then the block, as any block link shows it (43.a)
+async function showWitnessBlock(recall: string | null, id: string): Promise<void> {
+  if (recall !== recallId.value) {
+    await router.push(recall ? recallLink(recall) : standing.value)
+    if (recall) await recallSettled()
+  }
+  await showBlock(id)
+}
+// resolves once the recall the address names stands loaded, or has failed; the page's own watch asks for it
+function recallSettled(): Promise<void> {
+  return new Promise(resolve => {
+    const stop = watch([recalled, recallError], ([now, error]) => {
+      if (!now && !error) return
+      resolve()
+      queueMicrotask(() => stop())
+    }, { immediate: true })
+  })
+}
 
 /**
  * The frame of the block on show: the one under the pointer, else the one chosen. Its box is the reader's claim in pixels
@@ -613,6 +632,7 @@ watch(box, async () => {
           :recalled-verdicts="recallId ? recalled?.verdicts ?? null : null"
           :knowledge-base="kb"
           @block="showBlock"
+          @witness="showWitnessBlock"
         />
       </template>
     </RecordZone>

@@ -151,6 +151,53 @@ describe('PageForm, a page\'s readings and verdicts in one form (#18)', () => {
     expect(row.find('[data-part="promoted"]').exists()).toBe(false)
   })
 
+  // 29.a: the glyph witness's word beside the judge's on a local reading, its state told by its glyph, its words and its role
+  it('says the glyph witness\'s word beside the judge\'s, each state its own look, a held-back reading "not served" (29.a)', async () => {
+    const said = (state: 'clean' | 'marked' | 'turned' | 'unseen', words: string, blocks: string[] = [], notServed = false) => ({
+      state, said: words, blocks, not_served: notServed, hover: [{ label: 'state', value: state }] })
+    const served = aFormReading({ key: 'k9', witness: said('clean', 'witness clean') })
+    const held = aFormReading({ key: 'k8', shown: false, recall: 'k8', verdicts: [],
+      witness: said('marked', 'not served: witness marked', ['b06', 'b14'], true) })
+    const turned = aFormReading({ key: 'k7', shown: false, recall: 'k7', verdicts: [], witness: said('turned', 'witness: text turned') })
+    const form = mountForm(aPageForm({ readings: [served], lab: [held, turned], readings_count: 1, lab_count: 2 }))
+    const witness = () => form.findAll('[data-part="witness"]')
+    expect(witness().map(one => [one.attributes('data-witness'), one.text()])).toEqual([['clean', 'witness clean']])
+    // its glyph first, the drawing of its state
+    expect(witness()[0]!.element.firstElementChild!.tagName.toLowerCase()).toBe('svg')
+    await form.find('[data-tab="lab"]').trigger('click')
+    expect(witness().map(one => [one.attributes('data-witness'), one.text()])).toEqual([
+      ['marked', 'not served: witness marked b06, b14'], ['turned', 'witness: text turned']])
+    // each block it marked a link, the warning's role on the word, never on a clean one
+    expect(witness()[0]!.findAll('[data-witness-block]').map(one => one.text())).toEqual(['b06', 'b14'])
+    expect(witness()[0]!.classes()).toContain('marked')
+    // its card holds the API's rows
+    await witness()[0]!.element.closest('.hover-card-host')!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+    await form.vm.$nextTick()
+    expect(form.find('[data-part="hover-card"] [data-row="state"] .card-value').text()).toBe('marked')
+  })
+
+  // 29.a: a block the witness marked is shown on the reading it marked: recalled where the page does not show it, kept where it does
+  it('sends a witness\'s block with the reading to show it on: recalled, already on the page, or the standing view (29.a)', async () => {
+    const marked = { state: 'marked' as const, said: 'witness marked', blocks: ['b06'], not_served: false, hover: [] }
+    const judge = aFormVerdict({ recall: 'k8:judge/1:0', show_why_not: null })
+    const lab = aFormReading({ key: 'k8', shown: false, recall: 'k8', verdicts: [judge], show_judge_recall: 'k8:judge/1:0',
+      show_judge_said: 'show judge', witness: marked })
+    const served = aFormReading({ key: 'k9', witness: { ...marked, blocks: ['b02'] } })
+    const page = aPageForm({ readings: [served], lab: [lab], readings_count: 1, lab_count: 1 })
+    const clicked = async (recallId: string | null, tab: 'readings' | 'lab') => {
+      const form = mountForm(page, recallId)
+      await form.find(`[data-tab="${tab}"]`).trigger('click')
+      await form.find('[data-witness-block]').trigger('click')
+      return form.emitted('witness')
+    }
+    // the Lab reading, not on the page: recalled; its judge on the page: kept there
+    expect(await clicked(null, 'lab')).toEqual([['k8', 'b06']])
+    expect(await clicked('k8:judge/1:0', 'lab')).toEqual([['k8:judge/1:0', 'b06']])
+    // the served reading: the standing view, from wherever the page stands
+    expect(await clicked(null, 'readings')).toEqual([[null, 'b02']])
+    expect(await clicked('k8', 'readings')).toEqual([[null, 'b02']])
+  })
+
   it('shows the verdicts as shown, its caption saying on which reading, each standing or not in the API\'s words (26)', async () => {
     const form = mountForm(aForm())
     await form.find('[data-tab="verdicts"]').trigger('click')

@@ -13,7 +13,11 @@ import {
   IconCircleX,
   IconCode,
   IconDatabaseCog,
+  IconEyeCancel,
+  IconEyeCheck,
+  IconEyeExclamation,
   IconEyeOff,
+  IconEyeQuestion,
   IconFileText,
   IconFlag,
   IconGavel,
@@ -101,6 +105,12 @@ export const ICONS = {
   'format-html': IconBrowser,
   'format-code': IconCode,
   'format-book': IconBook,
+  // the glyph witness's word on a local reading (29.a), an eye for its voice, its state in the drawing, always with words:
+  // it saw the reading clean, it marked blocks, the page's text turned so it could not see, or it saw another text or none
+  'witness-clean': IconEyeCheck,
+  'witness-marked': IconEyeExclamation,
+  'witness-turned': IconEyeCancel,
+  'witness-unseen': IconEyeQuestion,
 } satisfies Record<string, Component>
 
 export type IconName = keyof typeof ICONS

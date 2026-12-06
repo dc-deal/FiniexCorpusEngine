@@ -36,6 +36,10 @@ import type { KnowledgeBase } from '@/types/api/source_types'
  * to page while it holds rows (`personPick`, kept by the page view, as this form is drawn anew for each page); one the form
  * chose itself is chosen anew. A recall opens the tab that holds it, before either. A reading with one judge showing it
  * takes that judge's show as its own, "show judge" (23.a), so the person need not open the row.
+ *
+ * A local reading says the glyph witness's word beside the judge's (the operator's 29.a, 6 Dec): its glyph and words, the
+ * warning role where it marked blocks, each block a way to that block on the page, quiet where it saw the reading clean.
+ * A reading the judge passed that the witness held back says "not served" in the same words, so a person sees why.
  */
 const props = defineProps<{
   form: PageForm
@@ -48,7 +52,8 @@ const props = defineProps<{
   recalledVerdicts?: ShownVerdicts | null
 }>()
 
-const emit = defineEmits<{ block: [id: string] }>()
+// `witness`: a block the glyph witness marked (29.a), on the reading the recall names, or on the standing view where null
+const emit = defineEmits<{ block: [id: string], witness: [recall: string | null, id: string] }>()
 
 type Tab = 'readings' | 'lab' | 'verdicts'
 // the tab the person picked last, kept by the page view from page to page (24.a); null where the form chose
@@ -124,6 +129,15 @@ const KIND_ICON: Record<'reading' | 'judge' | 'person' | 'review', IconName> = {
   person: 'kind-person', review: 'kind-review' }
 const ICON: Record<'ok' | 'issue' | 'none' | 'note', IconName> = { ok: 'status-ok', issue: 'status-error', none: 'status-unknown',
   note: 'status-unknown' }
+const WITNESS_ICON: Record<'clean' | 'marked' | 'turned' | 'unseen', IconName> = { clean: 'witness-clean', marked: 'witness-marked',
+  turned: 'witness-turned', unseen: 'witness-unseen' }
+// where a block the witness marked is shown (29.a): on the page as it is, where it shows this reading already (the reading
+// or one of its judges recalled, or the served one standing); else the reading recalled, or the standing view for the served
+function witnessTarget(reading: PageForm['readings'][number]): string | null {
+  const shows = [reading.recall, reading.show_judge_recall, ...reading.verdicts.map(verdict => verdict.recall)]
+  if (props.recallId && shows.includes(props.recallId)) return props.recallId
+  return reading.recall ?? null
+}
 </script>
 
 <template>
@@ -216,6 +230,19 @@ const ICON: Record<'ok' | 'issue' | 'none' | 'note', IconName> = { ok: 'status-o
           </td>
           <td class="reason" data-part="reason">
             {{ reading.reason_said ?? '' }}
+            <!-- the glyph witness's word beside the judge's (29.a), its card the core's state and the blocks it marked -->
+            <HoverCard v-if="reading.witness" title="Glyph witness" :rows="reading.witness.hover">
+              <span class="witness" :class="reading.witness.state" :data-witness="reading.witness.state" data-part="witness">
+                <AppIcon :name="WITNESS_ICON[reading.witness.state]" /> {{ reading.witness.said }}<template
+                  v-for="(block, at) in reading.witness.blocks"
+                  :key="block"
+                >{{ at ? ',' : '' }} <AppButton
+                  variant="link"
+                  :data-witness-block="block"
+                  @click="emit('witness', witnessTarget(reading), block)"
+                >{{ block }}</AppButton></template>
+              </span>
+            </HoverCard>
             <span v-if="reading.promoted_said" class="promoted" data-part="promoted">· {{ reading.promoted_said }}</span>
             <!-- a Lab reading serving the page because the judge passed it (21.b): among the readings, its words keep it the Lab's -->
             <span v-if="reading.served_from_lab_said" class="promoted" data-part="served-from-lab">· {{ reading.served_from_lab_said }}</span>
@@ -371,6 +398,18 @@ const ICON: Record<'ok' | 'issue' | 'none' | 'note', IconName> = { ok: 'status-o
 
 .promoted {
   color: var(--color-text-secondary);
+}
+
+/* the glyph witness's word (29.a): its glyph first, in the ink of its state: quiet where clean, plain where it could not
+   see, the warning role where it marked blocks, whose links keep the accent's role */
+.witness {
+  margin-inline-end: var(--space-xs);
+}
+.witness.clean {
+  color: var(--color-text-secondary);
+}
+.witness.marked {
+  color: var(--color-warning);
 }
 
 /* the row a recall came from (181.a): the overlay's role, always dashed, its "on the page" in that role with its glyph */

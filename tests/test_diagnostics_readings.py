@@ -1078,16 +1078,20 @@ def test_a_lab_reading_the_judge_passed_serves_its_page_in_readings_and_its_reca
     row = copy.deepcopy(next(row for row in kelly_rows() if row.get('text_file') and row['check']['state'] == 'ok'))
     judge1 = {'version': 'judge/1', 'version_state': 'active', 'counts': True, 'standing': True, 'again': 0,
               'stored_at': '2026-12-05T22:57:18+00:00', 'verdict': 'ok', 'outcome': 'ok', 'findings': []}
-    passed = {'cell': 'AN-INVENTED-LOCAL-CELL', 'judgement_key': 'j9', 'judge': 'judge/1', 'judged_at': '2026-12-05T22:57:18+00:00'}
+    passed = {'cell': 'AN-INVENTED-LOCAL-CELL', 'judgement_key': 'j9', 'judge': 'judge/1', 'judged_at': '2026-12-05T22:57:18+00:00',
+              'witness': 'clean'}
     row['attempts'] = [{'reading_key': row['reading_key'], 'model': 'an-invented-ocr', 'mode': 'local', 'attempt': 0,
                         'class_now': 'ok', 'stored_at': '2026-12-05T20:00:00+00:00', 'reader_version': 'an-invented-ocr/pipeline',
                         'prototype': True, 'test_reading': True, 'cell': 'AN-INVENTED-LOCAL-CELL', 'served_from_lab': passed,
-                        'judgements': [judge1]}]
+                        'glyph_witness': {'state': 'clean', 'marked': []}, 'judgements': [judge1]}]
     row['served_from_lab'] = passed
     corpus = a_corpus(tmp_path, [row])
     attempts = corpus.page(KELLY, row['pdf_page'], 'Kelly').attempts
     assert [(one.shown, one.served_from_lab.judge, one.served_from_lab.same_text_as) for one in attempts] == [(True, 'judge/1', None)]
+    # the glyph witness passed through (29.a): its state on the reading, and on what served it
+    assert [(one.glyph_witness.state, one.glyph_witness.marked, one.served_from_lab.witness) for one in attempts] == [('clean', [], 'clean')]
     form = page_form.form_of(attempts, [])
+    assert [(one.witness.state, one.witness.said) for one in form.readings] == [('clean', 'witness clean')]
     assert ([one.served_from_lab_said for one in form.readings], form.lab, form.verdicts.count) == (
         ['served from the Lab: judge/1 passed it'], [], 1)
     recalled = corpus.recall(KELLY, row['pdf_page'], readings.recall_id(row['reading_key'], judge1))

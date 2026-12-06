@@ -847,6 +847,7 @@ export interface components {
             test_reading?: boolean | null;
             promoted?: components["schemas"]["Promotion"] | null;
             served_from_lab?: components["schemas"]["ServedFromLab"] | null;
+            glyph_witness?: components["schemas"]["GlyphWitness"] | null;
             agent_prompt?: components["schemas"]["AgentPrompt"] | null;
             /** Retry Of */
             retry_of?: string | null;
@@ -1926,6 +1927,7 @@ export interface components {
             promoted_said?: string | null;
             /** Served From Lab Said */
             served_from_lab_said?: string | null;
+            witness?: components["schemas"]["Witness"] | null;
             /**
              * Promotable
              * @default false
@@ -2063,6 +2065,23 @@ export interface components {
              * @default []
              */
             best_sections: components["schemas"]["SectionHit"][];
+        };
+        /**
+         * GlyphWitness
+         * @description The glyph witness on a local reading (the operator's 29.a, 6 Dec; the core's `glyph_witness`): it counts the letters,
+         *     digits and accents the PDF's text layer prints inside a block's box against what the reading says there, and a glyph
+         *     printed more often than read marks the block. Its state in the core's words: "clean", "marked" (then `marked` names the
+         *     blocks), "turned" (the page's text runs sideways, which it cannot see) or "not witnessed" (it saw another text of the
+         *     page, or none). A str, not a closed set: a state the core adds is said as it comes, never a page that fails to load.
+         */
+        GlyphWitness: {
+            /** State */
+            state: string;
+            /**
+             * Marked
+             * @default []
+             */
+            marked: string[];
         };
         /**
          * GroupLink
@@ -4010,6 +4029,8 @@ export interface components {
             judged_at?: string | null;
             /** Same Text As */
             same_text_as?: string | null;
+            /** Witness */
+            witness?: string | null;
         };
         /**
          * Shares
@@ -4535,6 +4556,33 @@ export interface components {
              * @default true
              */
             by_a_person: boolean;
+        };
+        /**
+         * Witness
+         * @description The glyph witness's word on a local reading's row (the operator's 29.a, 6 Dec), beside the judge's: its state in the
+         *     view's own closed set (`unseen` for the core's "not witnessed" and any state it adds), its words, the blocks it marked,
+         *     each a way to that block on the page, and whether it is why a reading the judge passed is not served.
+         */
+        Witness: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "clean" | "marked" | "turned" | "unseen";
+            /** Said */
+            said: string;
+            /**
+             * Blocks
+             * @default []
+             */
+            blocks: string[];
+            /**
+             * Not Served
+             * @default false
+             */
+            not_served: boolean;
+            /** Hover */
+            hover: components["schemas"]["HoverRow"][];
         };
         /**
          * Work

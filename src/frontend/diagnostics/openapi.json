@@ -2150,6 +2150,16 @@
               }
             ]
           },
+          "glyph_witness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GlyphWitness"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "agent_prompt": {
             "anyOf": [
               {
@@ -5378,6 +5388,16 @@
             ],
             "title": "Served From Lab Said"
           },
+          "witness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Witness"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "promotable": {
             "type": "boolean",
             "title": "Promotable",
@@ -5870,6 +5890,28 @@
           "work"
         ],
         "title": "FoundWork"
+      },
+      "GlyphWitness": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "marked": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Marked",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "state"
+        ],
+        "title": "GlyphWitness",
+        "description": "The glyph witness on a local reading (the operator's 29.a, 6 Dec; the core's `glyph_witness`): it counts the letters,\ndigits and accents the PDF's text layer prints inside a block's box against what the reading says there, and a glyph\nprinted more often than read marks the block. Its state in the core's words: \"clean\", \"marked\" (then `marked` names the\nblocks), \"turned\" (the page's text runs sideways, which it cannot see) or \"not witnessed\" (it saw another text of the\npage, or none). A str, not a closed set: a state the core adds is said as it comes, never a page that fails to load."
       },
       "GroupLink": {
         "properties": {
@@ -12198,6 +12240,17 @@
               }
             ],
             "title": "Same Text As"
+          },
+          "witness": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Witness"
           }
         },
         "type": "object",
@@ -13725,6 +13778,52 @@
         ],
         "title": "WaitingVerdict",
         "description": "A verdict the pipeline database holds and the export does not hold yet (the operator's E1.a, 21 Nov: a verdict recorded\nwas taken for \"nothing saved\" while its export ran unseen): it waits for the export, and is served once that is done."
+      },
+      "Witness": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "clean",
+              "marked",
+              "turned",
+              "unseen"
+            ],
+            "title": "State"
+          },
+          "said": {
+            "type": "string",
+            "title": "Said"
+          },
+          "blocks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Blocks",
+            "default": []
+          },
+          "not_served": {
+            "type": "boolean",
+            "title": "Not Served",
+            "default": false
+          },
+          "hover": {
+            "items": {
+              "$ref": "#/components/schemas/HoverRow"
+            },
+            "type": "array",
+            "title": "Hover"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "said",
+          "hover"
+        ],
+        "title": "Witness",
+        "description": "The glyph witness's word on a local reading's row (the operator's 29.a, 6 Dec), beside the judge's: its state in the\nview's own closed set (`unseen` for the core's \"not witnessed\" and any state it adds), its words, the blocks it marked,\neach a way to that block on the page, and whether it is why a reading the judge passed is not served."
       },
       "Work": {
         "properties": {

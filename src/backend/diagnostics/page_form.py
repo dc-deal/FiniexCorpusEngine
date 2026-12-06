@@ -83,6 +83,18 @@ class GroupLink(BaseModel):
     name: str
 
 
+class Witness(BaseModel):
+    """The glyph witness's word on a local reading's row (the operator's 29.a, 6 Dec), beside the judge's: its state in the
+    view's own closed set (`unseen` for the core's "not witnessed" and any state it adds), its words, the blocks it marked,
+    each a way to that block on the page, and whether it is why a reading the judge passed is not served."""
+
+    state: Literal['clean', 'marked', 'turned', 'unseen']
+    said: str  # "witness clean", "witness marked", "witness: text turned", "not witnessed"; "not served: …" where held back
+    blocks: list[str] = []  # the blocks it marked, said after its words, each a link
+    not_served: bool = False  # a reading the judge passed that serves nothing for the witness's word alone
+    hover: list[HoverRow]
+
+
 class FormReading(BaseModel):
     """One reading of the page, in the Readings or the Lab tab: time · model · cost · version · result · show."""
 
@@ -103,6 +115,7 @@ class FormReading(BaseModel):
     # where a Lab reading serves the page because the judge passed it (21.b), that in words: "served from the Lab: judge/1
     # passed it", or the reading of the same text it passed; it stands in Readings, and its words keep it a Lab reading
     served_from_lab_said: str | None = None
+    witness: Witness | None = None  # the glyph witness's word (29.a), on a reading of a cell that serves when judged
     promotable: bool = False  # a page/1 Lab reading nobody promoted: the one kind the core promotes
     recall: str | None = None  # its own "show": the reading alone on the page, by its key; None for the reading shown
     # where judges beneath it in the same tab show the same reading with their findings (42.a), why its own show is greyed, in
@@ -396,6 +409,41 @@ def served_from_lab_said(attempt: Any, by_key: dict[str, Any] | None = None) -> 
     return f"served from the Lab: {judge} passed {f'reading {twin.number}' if twin is not None else 'a reading'}, the same text"
 
 
+# where a local reading the judge passed serves (29.a): the witness saw it clean, or could not see a page turned sideways
+SERVES_WHEN_SEEN = ('clean', 'turned')
+WITNESS_WORDS = {'clean': 'witness clean', 'marked': 'witness marked', 'turned': 'witness: text turned', 'unseen': 'not witnessed'}
+
+
+def held_back(attempt: Any, attempts: list[Any]) -> bool:
+    """Whether a local reading the judge passed serves nothing for the witness's word alone (29.a): its witness's state is
+    neither clean nor turned, no reading serves the page, it is the latest valid reading of its cell on the page (the one
+    the core would serve), and its judge passed it."""
+    seen = getattr(attempt, 'glyph_witness', None)
+    if seen is None or seen.state in SERVES_WHEN_SEEN or attempt.shown or getattr(attempt, 'served_from_lab', None) is not None:
+        return False
+    if any(one.shown for one in attempts):
+        return False
+    valid = [one for one in attempts if one.cell == attempt.cell and (one.class_now or 'ok') == 'ok']
+    if not valid or max(valid, key=lambda one: one.stored_at or '') is not attempt:
+        return False
+    return result_of(attempt, True)[0] == 'ok'
+
+
+def witness_of(attempt: Any, attempts: list[Any]) -> Witness | None:
+    """The glyph witness's word on a reading's row (29.a); None on a reading it did not witness."""
+    seen = getattr(attempt, 'glyph_witness', None)
+    if seen is None:
+        return None
+    state = seen.state if seen.state in ('clean', 'marked', 'turned') else 'unseen'
+    said = WITNESS_WORDS[state] if state != 'unseen' or seen.state == 'not witnessed' else f'witness: {seen.state}'
+    blocked = held_back(attempt, attempts)
+    rows = [('state', seen.state), ('marked', ', '.join(seen.marked) if seen.marked else None),
+            ('served', 'no: its judge passed it, but a local reading serves only where the witness saw it clean or turned'
+             if blocked else None)]
+    return Witness(state=state, said=f'not served: {said}' if blocked else said, blocks=list(seen.marked) if state == 'marked' else [],
+                   not_served=blocked, hover=[HoverRow(label=label, value=value) for label, value in rows if value])
+
+
 def set_hover(reference: Any, entry: dict | None) -> list[HoverRow]:
     """A parameter set in a card (53.a): its state, model, host and runtime, each stage with its model and what it does,
     its limits, and how the core named it where it derived it; the registry's words."""
@@ -447,6 +495,7 @@ def reading_row(attempt: Any, people: list[Any], chosen: Any = None, trials: boo
                        test_reading=bool(getattr(attempt, 'test_reading', False)),
                        promoted_said=promoted_said(attempt),
                        served_from_lab_said=served_from_lab_said(attempt, by_key),
+                       witness=witness_of(attempt, list((by_key or {}).values())),
                        promotable=in_lab(attempt) and attempt.reader_version == 'page/1',
                        recall=None if attempt.shown else attempt.reading_key,
                        served_said='served' if attempt.shown else None,

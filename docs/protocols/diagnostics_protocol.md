@@ -1411,3 +1411,19 @@ The record of how the diagnostics frontend came about, mistakes included.
   - Seen in the export before building: on a page served by a twin, the served reading has no judgement of its own, so its
     Verdicts tab would have been empty with the card "no verdict on the page as served", while its head says the page was
     judged ok. The tab's card says where the verdict stands instead.
+- **29.a** (6 Dec), on line 1's 0ccfc6e (`glyph_witness`).
+  - API:
+    - `readings.GlyphWitness`, `Attempt.glyph_witness`, `ServedFromLab.witness`;
+    - `page_form.Witness`, `witness_of`, `held_back` and `FormReading.witness`.
+  - View:
+    - `PageForm` says the word in the reason cell, its card the core's rows, the blocks as links;
+    - `PageView.showWitnessBlock` recalls the reading where needed, waits for the page's own watch to load it, then shows
+      the block;
+    - icons `witness-clean`, `witness-marked`, `witness-turned` and `witness-unseen`.
+  - "not served" follows the core's rule from the export's fields, not a field the core writes. A probe over a licensed
+    work matched the core's list of held-back pages exactly. If the core ever writes why a page is not served, the view
+    takes that instead.
+  - What went wrong:
+    - A Python test passed `judgements` twice to the helper; it now lets the test's own override.
+    - The browser check first looked for the block under a `.reading` class the analysis does not have.
+    - The type check found `recall` may be undefined in the fixtures' type; the link sends null for it.
