@@ -581,6 +581,23 @@ times by looking at its worst pages before this result, each time against a fals
 bracket's font box reaching a line above its ink, a year in a reference taken for an equation's number, a sentence's
 inline fraction taken for a display formula, and a reference "(10.12)" at a line's end.
 
+**A glyph witness per block (26.a, the operator, 6 Dec).** Stage 2 aligns a reading with the text layer in order, and so
+leaves every formula body unverified: a fraction, a subscript or a matrix stands in the layer in another order than in
+LaTeX. Found on a payoff table the layout model took for a formula: the reader wrote it as an array and lost the last
+entry of three rows, and only a judge would have seen it. The witness counts without order
+(`conversion/measurement/glyph_witness.py`): per block, the letters, digits and accents the layer prints inside its box
+against those of the block's text, inline math and formula as KaTeX renders them; a glyph printed more often than read
+is a deficit, the block's mark. Measured on the licensed book read whole, against the page judge's verdicts on the very
+texts, the pages whose text runs sideways set aside (3 %): it marks 77 % of the pages the judge calls bad, and the rest
+are what it does not count by design (a punctuation mark changed, a letter or a page number added: a surplus, which a
+layer's own losses make too noisy to mark). Every page it marks was looked at: of the marked pages the judge passed, all
+but one hold a real fault the judge missed (a zero read as the letter O, a dropped "s", a printed typo silently
+corrected, a number left out), the last a glyph the eye cannot tell (l or I); of the marked pages no judge has seen,
+most are real faults, a few unclear; no clear false alarm is left. Four refinements came before this result, each
+against a false alarm found by looking: small capitals in running heads, TeX's dotless i under an accent, a math-italic
+font whose Greek capitals the layer names as digits, and an accent raised over a line's first letter, counted in the
+block above until an accent was given the letter it stands over. It runs over a whole book in under half a minute.
+
 **A work's free facts, before any local read (14.a, 5 Dec).** The pilot round's first step (12.a) counts what a PDF's
 own objects say about how its pages must be read, per work, with no model (`conversion/reading/work_facts.py`, kept
 by the file's name, time and size; the shelf gives each PDF's row its `facts`): pages a `/Rotate` turns, scans (a page

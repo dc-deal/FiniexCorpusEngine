@@ -246,3 +246,16 @@ The record of how this phase came about, mistakes included.
   equation numbers wrapped below their boxed formula or cited at a line's end (numbers count only for two-in-one since).
   Each refinement removed a false alarm on pages looked at; none was made to lower a count on a page not looked at. What
   stays counted as unboxed includes short numbered conditions the reader wrote as paragraphs, said beside the number.
+- **26.a, 27.a, 28.a (6 Dec, the operator, after a payoff table read as a formula):** a glyph witness per block first,
+  then a loop that reads a marked formula again (at most three rounds, a second local reader with more context from the
+  second round), an outside model only as a comparison where the local ones fail; the loop is adopted only if a held-out
+  set improves. Before the witness was built, the case it was built for turned out to be flagged already: stage 2 had
+  called the page suspicious, the second witness had not confirmed the two tables, and the rule had sent the page to the
+  judge, which had not reached it before the plan ended. Said in the chat as "the chain missed it" and corrected there.
+  What the chain lacked is narrower: stage 2 never checks a formula body. The witness's first run marked 45 paragraphs;
+  each refinement came from a marked block looked at (small capitals, a dotless i, a math-italic font naming Greek
+  capitals as digits, an accent raised into the block above, then one fix of that fix: a composed letter's accent had
+  been moved too, and a text font's full-height glyph boxes sent a lone accent one line down, so an accent now counts on
+  the character that follows it in its line, and only an accent alone in its line is placed by geometry). Two of the
+  judge's bad pages the witness first missed were turned pages, now set aside as not witnessed. The judge itself missed
+  real faults on pages it passed, which the local reading now serves (21.b): the question goes to the operator.
