@@ -1373,3 +1373,11 @@ The record of how the diagnostics frontend came about, mistakes included.
     narrowed, before the original's pane took its phone height, and read the reading as standing above the figure's old
     bottom. It now waits until the reading stands beneath the original, and passed six repeats. It was first seen after line
     1's change that turns scans, which may have moved that timing.
+- **Lab-only export rows** (6 Dec), on line 1's contract; the core's side lands in the same merge.
+  - `readings`:
+    - `rows()` leaves out `lab_only` rows; `lab_row` and `lab_counts` find them.
+    - `unread_page` takes a lab row's attempts, its form and its people, and says "No reading of its own".
+    - `recall` falls back to the lab row; `PageRow.lab_said` is new.
+  - View: `RouteWhy` says a page's Lab readings; `PageView` shows the analysis on a recall even where the page is not read.
+  - Before this, the core's first try at the contract answered 500 on the work's pages (`PageRow` refused the null fields)
+    and on the page (`Trace` refused them). A probe through every route found both, and nothing else.

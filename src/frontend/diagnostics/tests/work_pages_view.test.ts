@@ -142,6 +142,19 @@ describe('WorkPagesView', () => {
     expect(view.find('[data-page="4"] a').attributes('href')).toBe(`#/free/sources/${KELLY}/page/4`)
   })
 
+  it('says beside a page\'s why how many Lab readings it holds where it has none of its own (lab_only, 6 Dec)', async () => {
+    const page = (pdfPage: number, labSaid: string | null) => aPageRow({ pdf_page: pdfPage, route: 'text layer', route_level: 'not read',
+      route_why: "served from the PDF's text layer", listed_state: 'not_read', class_when_collected: '', class_now: '', cost_usd: null,
+      read: false, planned: true, lab_said: labSaid,
+      check: aCheck({ state: 'not_read', judged: false, why_judged: 'not read: no reader has read this page yet', verdict: null }) })
+    vi.mocked(getWorkPages).mockResolvedValue(aWorkPages([page(1, '1 Lab reading'), page(2, null)]))
+    const view = mountView()
+    await flushPromises()
+    // a text-layer page all the same, never a read one; its Lab readings said in the API's words
+    expect(view.find('[data-page="1"] .why').text()).toBe("served from the PDF's text layer · 1 Lab reading")
+    expect(view.find('[data-page="2"] [data-part="lab-said"]').exists()).toBe(false)
+  })
+
   it('lists every PDF page, one no reader has read quiet in its own state, what serves it said, no cost (V1.b, V2.a)', async () => {
     const unread = (pdfPage: number, route: string, why: string, planned: boolean) => aPageRow({
       pdf_page: pdfPage, route, route_level: 'not read', route_why: why, listed_state: 'not_read', class_when_collected: '',

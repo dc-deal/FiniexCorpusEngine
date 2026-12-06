@@ -615,12 +615,14 @@ watch(box, async () => {
     </RecordZone>
 
     <!-- a page no reader has read (V2.a): its own image below the record, in the wide container where a read page's
-         analysis stands, as wide as its image column and centred (the operator, 23 Nov); nothing of a reading, which it has not -->
-    <UnreadPage v-if="shown && !detailError && !shown.read" :page="shown" :image-url="imageUrl" />
+         analysis stands, as wide as its image column and centred (the operator, 23 Nov); nothing of a reading, which it has not.
+         A page with Lab readings and none of its own (lab_only, 6 Dec) shows a Lab reading recalled from its form in the
+         analysis, as any page does -->
+    <UnreadPage v-if="shown && !detailError && !shown.read && !recallId" :page="shown" :image-url="imageUrl" />
 
     <!-- the analysis (181.a): the original beside its reading, under its own heading, the one part that takes the wide
          container (183); framed as an overlay while a judgement is recalled -->
-    <AnalysisSection v-if="shown && !detailError && shown.read" ref="analysis" :overlay="!!recallId">
+    <AnalysisSection v-if="shown && !detailError && (shown.read || recallId)" ref="analysis" :overlay="!!recallId">
       <!-- the way back from a recall (27.a): at the head line's start, before words whose length varies, so it stays under
            the pointer from one recall to the next -->
       <template v-if="recallId" #lead>

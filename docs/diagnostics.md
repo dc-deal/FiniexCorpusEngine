@@ -2580,3 +2580,28 @@ formula signs".
   carrying their facts and a web page none.
 - A unit test: the facts' row right under the extent in the card, no column of its own, and none for a web page.
 437 unit tests, 112 checks in the browser (2 skipped on today's data), 1,910 Python tests.
+
+**A page read in the Lab alone (line 1's export contract of 6 Dec; the operator: "is there no reading layer I can check?").** A
+book can be read whole by the local chain and have no API reading. Its pages then stand in the export with `lab_only`: no
+reading of their own (key, form, check and the rest null), and their Lab readings as attempts, as on any page.
+- **Never a read page.** The API keeps these rows out of the pages that count as read (`Readings.rows`). In every list and
+  count such a page stands as a page of its text layer, served from its text layer as before, and the work counts its
+  read pages without it.
+- **The page list says its Lab readings** beside its why ("1 Lab reading").
+- **The page view** says "No reading of its own" and what serves it. Its record holds the form with the Lab readings
+  (`Readings.lab_row`), each shown as on any page: recalled from the form, the reading stands in the analysis with its boxes
+  on the image, its judge's verdict and its findings, and the page's own image gives way to it.
+- **Refused as before.** A row that lacks a reading without saying `lab_only` still fails, so a broken export never stands
+  as a Lab page.
+
+**Measured:**
+- Python tests over an invented export, a free paper's Lab reading on a page with no reading of its own:
+  - the work's count of read pages unchanged; the page not read in its list, its Lab readings said, and no other page
+    saying any;
+  - its view: no reading of its own, its form's Lab holding the reading, no trace, and the reading recalled on it;
+  - a row without a reading that does not say `lab_only`, still refused.
+- Unit tests:
+  - the page's own image and its form standing; the analysis appearing with the recalled reading and its finding, the own
+    image giving way;
+  - the page list saying a page's Lab readings beside its why, and nothing beside a page with none.
+439 unit tests, 112 checks in the browser (2 skipped on today's data), 1,931 Python tests.
