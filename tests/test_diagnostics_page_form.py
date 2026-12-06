@@ -264,6 +264,52 @@ def test_a_promoted_reading_stands_among_the_readings_saying_where_it_came_from(
     assert page_form.form_of(None, []) is None
 
 
+def a_lab_reading(key, **fields):
+    """A local Lab reading, as 21.b's cell reads one: a test reading, a prototype, its judgements not counting."""
+    given = {'prototype': True, 'test_reading': True, 'cell': 'AN-INVENTED-LOCAL-CELL', 'reader_version': 'an-invented-ocr/pipeline',
+             'served_from_lab': None, 'same_text_as': None}
+    return an_attempt(key, **{**given, **fields})
+
+
+def passed_by(judge='judge/1', twin=None):
+    return SimpleNamespace(cell='AN-INVENTED-LOCAL-CELL', judgement_key='j9', judge=judge,
+                           judged_at='2026-12-05T22:57:18+00:00', same_text_as=twin)
+
+
+def test_a_lab_reading_the_judge_passed_serves_the_page_among_the_readings_saying_so():
+    """21.b: a Lab reading serving the page stands in Readings as the page's reading and is gone from the Lab; its judgement
+    counts and is the Verdicts tab's; its row says where it came from; it is never offered for promotion."""
+    served = a_lab_reading('k9', shown=True, served_from_lab=passed_by(),
+                           judgements=[a_judgement(recall='k9:judge/1:0', judgement_key='j9')])
+    form = page_form.form_of([served], [])
+    assert ([one.key for one in form.readings], form.lab, form.readings_count, form.lab_count) == (['k9'], [], 1, 0)
+    [row] = form.readings
+    assert (row.served_said, row.served_from_lab_said, row.promoted_said, row.promotable) == (
+        'served', 'served from the Lab: judge/1 passed it', None, False)
+    assert ([verdict.version_said for verdict in row.verdicts], row.result_said) == (['counts'], 'ok')
+    assert (form.verdicts.count, form.verdicts.why_not, form.shown_judgement) == (1, None, 'j9')
+    # a Lab reading not serving the page stays in the Lab, as before, and says nothing of the kind
+    trial = a_lab_reading('k8', stored_at='2026-11-01T09:00:00+00:00')
+    form = page_form.form_of([served, trial], [])
+    assert ([one.key for one in form.readings], [one.key for one in form.lab]) == (['k9'], ['k8'])
+    assert form.lab[0].served_from_lab_said is None
+
+
+def test_a_lab_reading_served_for_its_twin_s_verdict_names_the_twin_and_the_verdicts_tab_says_where_it_stands():
+    """21.b: where the judge passed a reading of the same text, the served reading has no verdict of its own: its row names
+    the reading the judge passed, by its number, and the Verdicts tab, empty, says where the verdict stands."""
+    twin = a_lab_reading('k7', number=1, judgements=[a_judgement(recall='k7:judge/1:0', counts=False, standing=False)])
+    served = a_lab_reading('k9', number=2, shown=True, stored_at='2026-11-03T09:00:00+00:00', served_from_lab=passed_by(twin='k7'),
+                           same_text_as=SimpleNamespace(reading_key='k7', cell='AN-INVENTED-LOCAL-CELL'))
+    form = page_form.form_of([twin, served], [])
+    assert ([one.key for one in form.readings], [one.key for one in form.lab]) == (['k9'], ['k7'])
+    assert form.readings[0].served_from_lab_said == 'served from the Lab: judge/1 passed reading 1, the same text'
+    assert (form.verdicts.count, form.verdicts.rows, form.verdicts.why_not) == (0, [], 'its verdict stands on reading 1, the same text')
+    # a served reading with no verdict and no twin keeps the tab as before: empty, no word of its own
+    alone = page_form.form_of([an_attempt('k1', shown=True)], [])
+    assert (alone.verdicts.count, alone.verdicts.why_not) == (0, None)
+
+
 def test_a_promotion_goes_to_the_core_behind_the_verdicts_switch_and_its_refusal_is_said(monkeypatch):
     from backend.conversion.checks import human_verdict
 

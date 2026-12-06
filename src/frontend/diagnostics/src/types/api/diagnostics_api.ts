@@ -846,6 +846,7 @@ export interface components {
             /** Test Reading */
             test_reading?: boolean | null;
             promoted?: components["schemas"]["Promotion"] | null;
+            served_from_lab?: components["schemas"]["ServedFromLab"] | null;
             agent_prompt?: components["schemas"]["AgentPrompt"] | null;
             /** Retry Of */
             retry_of?: string | null;
@@ -1923,6 +1924,8 @@ export interface components {
             test_reading: boolean;
             /** Promoted Said */
             promoted_said?: string | null;
+            /** Served From Lab Said */
+            served_from_lab_said?: string | null;
             /**
              * Promotable
              * @default false
@@ -3989,6 +3992,24 @@ export interface components {
             by_route: {
                 [key: string]: number;
             };
+        };
+        /**
+         * ServedFromLab
+         * @description A local Lab reading that serves a page with no pipeline reading, because the judge passed it (the operator's 21.b,
+         *     6 Dec): the cell that read it, the judgement that passed it, by which judge and when, and where that judgement stands on
+         *     a reading of the same text, byte for byte, that reading's key (the core's `served_from_lab`).
+         */
+        ServedFromLab: {
+            /** Cell */
+            cell?: string | null;
+            /** Judgement Key */
+            judgement_key?: string | null;
+            /** Judge */
+            judge?: string | null;
+            /** Judged At */
+            judged_at?: string | null;
+            /** Same Text As */
+            same_text_as?: string | null;
         };
         /**
          * Shares

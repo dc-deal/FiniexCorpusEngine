@@ -2643,3 +2643,29 @@ seeing it took one more action ("unfolding always costs one more action").
   - the older checks of a reading's own show take a reading whose show is its own, or go by its address; the older checks
     that click tabs click only the ones with rows.
 442 unit tests, 113 checks in the browser (2 skipped on today's data), 1,933 Python tests.
+
+**A Lab reading the judge passed serves its page (the operator's 21.b, 6 Dec; line 1's export contract).** A page with no
+pipeline reading is now served by a local Lab reading where the judge passed the latest valid reading of a cell the core
+names for it. The export says so on the row and on the served attempt (`served_from_lab`: the cell, the judgement, the
+judge, when, and where the judge passed a reading of the same text, byte for byte, that reading). The operator: the Lab
+stays the Lab, never to be taken for the standard reader.
+- **Among the readings.** Such a reading is the page's reading, as a promoted one is (#18): it stands in Readings, served,
+  so the page opens on Readings (24.a), and it is gone from the Lab. Its judgement counts and is the Verdicts tab's.
+- **Its words keep it the Lab's.** Its row says "served from the Lab: judge/1 passed it" beside its result, in the place a
+  promoted reading says where it came from (`FormReading.served_from_lab_said`). Where the judge passed a reading of the
+  same text, it names that reading by its number ("judge/1 passed reading 1, the same text"), and the Verdicts tab, which
+  holds no verdict of the served reading's own, says in its card where the verdict stands ("its verdict stands on reading
+  1, the same text"). It is never offered for promotion.
+- **Never "never served".** A recall names it "served from the Lab" (`readings.reading_said`), its judge "(counts)". A
+  Lab reading that serves nothing says "never served" as before, the twin whose verdict a served reading took among them.
+- Pages read in the Lab alone are as before.
+
+**Measured:**
+- Python tests: a served Lab reading in Readings and gone from the Lab, its judgement counting and the Verdicts tab's, its
+  words, not promotable, a Lab reading beside it still in the Lab; the twin's case, its number in the words and the
+  Verdicts tab's card, and a served reading with neither keeping the tab as before; the recall's words for a served Lab
+  reading, shown and replaced, and its judge's; over an invented export, the field read from the row and the recall said.
+- A unit test: the words beside the result, "● served", the page opening on Readings.
+- A probe of a licensed work's pages, structure only: a served page and a page served by a twin stand as above, and two
+  pages read in the Lab alone as before.
+443 unit tests, 113 checks in the browser (2 skipped on today's data), 1,951 Python tests.

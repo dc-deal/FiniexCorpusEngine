@@ -217,6 +217,8 @@ const ICON: Record<'ok' | 'issue' | 'none' | 'note', IconName> = { ok: 'status-o
           <td class="reason" data-part="reason">
             {{ reading.reason_said ?? '' }}
             <span v-if="reading.promoted_said" class="promoted" data-part="promoted">· {{ reading.promoted_said }}</span>
+            <!-- a Lab reading serving the page because the judge passed it (21.b): among the readings, its words keep it the Lab's -->
+            <span v-if="reading.served_from_lab_said" class="promoted" data-part="served-from-lab">· {{ reading.served_from_lab_said }}</span>
           </td>
           <td>
             <span v-if="reading.served_said" class="shown-mark" data-part="shown">● {{ reading.served_said }}</span>

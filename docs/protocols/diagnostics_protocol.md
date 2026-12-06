@@ -1399,3 +1399,15 @@ The record of how the diagnostics frontend came about, mistakes included.
       a reading's show, or an empty tab, by another path (the 181.a and 46.a checks).
     - A hand probe of the three Lab-only pages found the greyed Verdicts tab saying "no verdict applies to the reading
       shown" on a page that shows no reading. It now says "no verdict on the page as served", true on both kinds of page.
+- **21.b** (6 Dec), on line 1's export contract; the core's side lands in the same merge.
+  - API: `readings.ServedFromLab` and `Attempt.served_from_lab`; `reading_said` says "served from the Lab".
+  - `page_form`:
+    - `in_lab` leaves out a reading serving the page, so the readings, the Lab, the counting judgements, a recall's verdicts
+      and `promotable` all follow from one test;
+    - `served_from_lab_said`;
+    - `shown_verdicts` says where a twin's verdict stands.
+  - View: `PageForm` shows the words in the place of a promotion's.
+  - A served page's twin keeps "never served" in its recall, as it never served; only the reading that serves does not.
+  - Seen in the export before building: on a page served by a twin, the served reading has no judgement of its own, so its
+    Verdicts tab would have been empty with the card "no verdict on the page as served", while its head says the page was
+    judged ok. The tab's card says where the verdict stands instead.

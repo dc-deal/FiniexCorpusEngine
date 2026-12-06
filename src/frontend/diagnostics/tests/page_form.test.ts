@@ -139,6 +139,18 @@ describe('PageForm, a page\'s readings and verdicts in one form (#18)', () => {
     expect(form.find('[data-part="promoted"]').text()).toBe('· promoted from the Lab: better tables')
   })
 
+  // 21.b: a Lab reading the judge passed serves the page; it stands among the readings, served, its words keeping it the Lab's
+  it('says a Lab reading serving the page so beside its result, served, the page opening on Readings (21.b)', () => {
+    const served = aFormReading({ key: 'k9', shown: true, served_said: 'served', recall: null,
+      served_from_lab_said: 'served from the Lab: judge/1 passed it' })
+    const form = mountForm(aPageForm({ readings: [served], readings_count: 1, lab_count: 0 }))
+    expect(form.find('[data-tab="readings"]').attributes('aria-selected')).toBe('true')
+    const row = form.find('tbody[data-reading="k9"] .reading-row')
+    expect(row.find('[data-part="served-from-lab"]').text()).toBe('· served from the Lab: judge/1 passed it')
+    expect(row.find('[data-part="shown"]').text()).toBe('● served')
+    expect(row.find('[data-part="promoted"]').exists()).toBe(false)
+  })
+
   it('shows the verdicts as shown, its caption saying on which reading, each standing or not in the API\'s words (26)', async () => {
     const form = mountForm(aForm())
     await form.find('[data-tab="verdicts"]').trigger('click')
