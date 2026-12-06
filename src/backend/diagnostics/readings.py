@@ -343,6 +343,8 @@ class PageRow(BaseModel):
     # image; its Why says what serves it, and `planned` whether a plan holds it (None for a page with a reading)
     read: bool = True
     planned: bool | None = None
+    # a page with no reading of its own but Lab readings (lab_only, 6 Dec): how many, in words, "1 Lab reading"; None otherwise
+    lab_said: str | None = None
 
 
 class RouteRow(BaseModel):
@@ -1725,7 +1727,21 @@ class Readings:
         return self._data
 
     def rows(self) -> list[dict]:
-        return self._index().get('pages', [])
+        """The export's pages with a reading of their own. A page whose every reading is a Lab reading (`lab_only`, line 1's
+        contract of 6 Dec) is no read page: it stands as a page of its text layer, with its Lab readings beside it
+        (`lab_row`), in every list, count and page view."""
+        return [row for row in self._index().get('pages', []) if not row.get('lab_only')]
+
+    def lab_row(self, source_id: str, pdf_page: int) -> dict | None:
+        """A page's row whose every reading is a Lab reading: its attempts, as on any page, and no reading of its own (its
+        reading key, form, check and the rest null); None for any other page."""
+        return next((row for row in self._index().get('pages', []) if row.get('lab_only') and row.get('source_id') == source_id
+                     and row.get('pdf_page') == pdf_page), None)
+
+    def lab_counts(self, source_id: str) -> dict[int, int]:
+        """How many Lab readings each lab-only page of a work holds, by its PDF page."""
+        return {row['pdf_page']: len(row.get('attempts') or []) for row in self._index().get('pages', [])
+                if row.get('lab_only') and row.get('source_id') == source_id}
 
     def lab_context(self) -> dict:
         """What a page's form names its Lab readings by (52.a, 53.a): the registry's parameter sets and this export's
@@ -1888,6 +1904,7 @@ class Readings:
         unread = self.unread_of(work, read)
         rows = sorted([*read, *unread[0]], key=lambda row: row['pdf_page']) if unread else read
         routes = routes_of(rows)
+        labs = self.lab_counts(source_id)
         return WorkPages(knowledge_base=work['knowledge_base'] if work else knowledge_base, source_id=source_id,
                          title=title, summary=readings_of(rows), routes=routes, route_levels=levels_of(routes),
                          outline=outline_of(work, rows),
@@ -1903,7 +1920,9 @@ class Readings:
                                         person=person_mark(row), category=row.get('category'),
                                         page_kind=row.get('page_kind'), category_said=category_said(row),
                                         listed_state=listed_state(row), read='unread' not in row,
-                                        planned=row['unread']['planned'] if 'unread' in row else None)
+                                        planned=row['unread']['planned'] if 'unread' in row else None,
+                                        lab_said=counted_as(labs[row['pdf_page']], 'Lab reading')
+                                        if 'unread' in row and labs.get(row['pdf_page']) else None)
                                 for row in rows],
                          coverage=unread[1] if unread else None)
 
@@ -1966,13 +1985,20 @@ class Readings:
             return None
         count = unread[1].pdf_pages
         source, _, _ = route_parts(row['route'])
+        # a page with Lab readings and none of its own (lab_only, 6 Dec): its text layer serves it, its Lab section holds them
+        lab = self.lab_row(source_id, pdf_page)
+        attempts = attempts_of(lab) if lab else None
+        people = [PersonVerdict.model_validate({**person, 'assessed': assessed_judge(person, lab.get('attempts') or [])})
+                  for person in lab.get('human') or []] if lab else []
+        said = f"No reading of its own · {row['unread']['said']}." if lab else f"Not read: {row['unread']['said']}."
         return PageDetail(knowledge_base=work['knowledge_base'], source_id=source_id, title=title, pdf_page=pdf_page,
                           printed_label=None, previous_page=pdf_page - 1 if pdf_page > 1 else None,
                           next_page=pdf_page + 1 if pdf_page < count else None, route=row['route'],
-                          from_fallback=row['route'] in NOT_SERVED_ROUTES, said=f"Not read: {row['unread']['said']}.",
+                          from_fallback=row['route'] in NOT_SERVED_ROUTES, said=said,
                           route_level=row['route_level'], route_source=source, route_why=row['unread']['said'],
                           listed_state=listed_state(row), trace=None, check=check_of(row), page_findings=[], reading=None, raw=None,
-                          integrity='no reading', image=self.image(source_id, pdf_page)[0], attempts=None, chosen=None, read=False)
+                          integrity='no reading', image=self.image(source_id, pdf_page)[0], attempts=attempts, chosen=None, read=False,
+                          form=page_form.form_of(attempts, people, None, self.lab_context()) if attempts else None, human=people)
 
     def quoted(self, source_id: str, pdf_page: int) -> QuotedText | None:
         row = self.row(source_id, pdf_page)
@@ -2058,8 +2084,9 @@ class Readings:
         return text.read_text(encoding='utf-8'), form
 
     def recall(self, source_id: str, pdf_page: int, recall: str) -> Recalled | None:
-        """One judgement of the page shown as it judged (181.a): None where the page has no judgement by that id."""
-        row = self.row(source_id, pdf_page)
+        """One judgement of the page shown as it judged (181.a): None where the page has no judgement by that id. A page with
+        Lab readings alone (lab_only) recalls them as any page does."""
+        row = self.row(source_id, pdf_page) or self.lab_row(source_id, pdf_page)
         reading_key, colon, rest = recall.partition(':')
         version, _, again = rest.rpartition(':')
         attempts = (row or {}).get('attempts') or []

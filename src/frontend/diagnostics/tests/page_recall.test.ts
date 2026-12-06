@@ -94,6 +94,25 @@ describe('PageView, a judgement recalled on the page (181.a)', () => {
     expect(view.find('[data-tab="verdicts"]').attributes('data-overlay')).toBeUndefined()
   })
 
+  it('shows a Lab reading recalled on a page with none of its own in the analysis, its own image giving way (lab_only, 6 Dec)', async () => {
+    // a page the core read in the Lab alone: no reading of its own, its text layer serving it, the Lab reading in its form
+    const lab = aFormReading({ key: KEY, verdicts: [aFormVerdict({ version: 'judge/3', version_said: 'prototype', verdict_said: 'bad',
+      reason_said: 'void, major', state: 'issue', standing: false, recall: PROTOTYPE, show_why_not: null })] })
+    vi.mocked(getPage).mockResolvedValue({ ...aPage(), read: false, trace: null, reading: null, raw: null, integrity: 'no reading',
+      said: "No reading of its own · served from the PDF's text layer.", form: aPageForm({ readings: [], lab: [lab] }) })
+    const view = mountView()
+    await flushPromises()
+    // standing: its own image and its Lab, no analysis, which a page shows of a reading it has
+    expect([view.find('[data-part="own-image"]').exists(), view.find('[data-part="analysis"]').exists()]).toEqual([true, false])
+    expect(view.find('[data-part="page-form"]').exists()).toBe(true)
+    // the Lab reading recalled: the analysis stands with it and its finding, framed as not the standing view
+    await router.push({ name: 'page', params: { kb: 'free', work: KELLY, page: 4 }, query: { judgement: PROTOTYPE } })
+    await flushPromises()
+    expect([view.find('[data-part="own-image"]').exists(), view.find('[data-part="analysis"]').exists()]).toEqual([false, true])
+    expect(view.find('[data-part="analysis-recalled"]').text()).toContain('judge/3 (prototype) on reading 1')
+    expect(view.find('[data-part="analysis"] [data-block="b01"]').exists()).toBe(true)
+  })
+
   it('says so where the recalled reading\'s text is not on this machine', async () => {
     vi.mocked(getRecall).mockResolvedValue({ ...aRecall(), reading: null, raw: null,
       why_not: "reading 1's text is not on this machine: only the reading a page shows is exported" })

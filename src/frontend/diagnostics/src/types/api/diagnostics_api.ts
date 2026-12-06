@@ -3186,6 +3186,8 @@ export interface components {
             read: boolean;
             /** Planned */
             planned?: boolean | null;
+            /** Lab Said */
+            lab_said?: string | null;
         };
         /**
          * PageRung

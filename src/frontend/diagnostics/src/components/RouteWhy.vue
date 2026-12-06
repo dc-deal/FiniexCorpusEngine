@@ -11,6 +11,7 @@ interface Served {
   route_why?: string | null
   from_fallback: boolean
   check: { state: string }
+  lab_said?: string | null
 }
 
 /**
@@ -18,7 +19,8 @@ interface Served {
  * route that is not served as checked, its level and why as the API parts them, the fallback with its glyph. The whole
  * route stands in the card under the pointer (203.a, the library's card where a browser tooltip stood), never repeated in
  * full on every row. A row of an export written before route levels says its whole route where it is worth saying, as
- * before (the operator's 25.a). A row that says nothing has no card.
+ * before (the operator's 25.a). A row that says nothing has no card. A page with no reading of its own but Lab readings
+ * (lab_only, 6 Dec) says how many beside its why, in the API's words.
  */
 const props = defineProps<{
   row: Served
@@ -40,10 +42,12 @@ function showsWhy(): boolean {
     </span>
   </HoverCard>
   <span v-else class="route-why" :data-level="row.route_level ?? undefined" />
+  <span v-if="row.lab_said" class="lab-said" data-part="lab-said">{{ ` · ${row.lab_said}` }}</span>
 </template>
 
 <style scoped>
-.route-why {
+.route-why,
+.lab-said {
   color: var(--color-text-secondary);
 }
 

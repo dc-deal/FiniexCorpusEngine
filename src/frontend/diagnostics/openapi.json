@@ -9598,6 +9598,17 @@
               }
             ],
             "title": "Planned"
+          },
+          "lab_said": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lab Said"
           }
         },
         "type": "object",
