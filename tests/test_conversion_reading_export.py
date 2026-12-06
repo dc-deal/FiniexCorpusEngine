@@ -367,3 +367,17 @@ def test_an_attempt_with_a_judged_twins_text_names_it_and_never_gets_a_verdict_o
     found = reading_export.with_same_text([judged, twin, other])
     assert found[1]['same_text_as'] == {'reading_key': 'k13', 'cell': 'LAB-PADDLE-V13-MP'} and found[1]['judgements'] == []
     assert 'same_text_as' not in found[0] and 'same_text_as' not in found[2]
+
+
+def test_a_page_read_only_by_the_lab_is_listed_with_no_reading_of_its_own():
+    """6 Dec 2026: a licensed book read whole by the local chain had no API reading, so the export listed none of its pages
+    and none of its Lab readings could be looked at. A page whose every reading is the Lab's is now a record with no
+    reading of its own; a page with a pipeline reading, or with a reading that is not the Lab's, is left as it was."""
+    records = [{'work': 'heron', 'file': 'heron.pdf', 'pdf_page': 1, 'reading_key': 'k1'}]
+    attempts = {('heron.pdf', 1): [{'reading_key': 'k1', 'work': 'heron'}, {'reading_key': 'lab1', 'prototype': True, 'work': 'heron'}],
+                ('heron.pdf', 2): [{'reading_key': 'lab2', 'prototype': True, 'work': 'heron'}],
+                ('heron.pdf', 3): [{'reading_key': 'lab3', 'test_reading': True, 'work': 'heron'}],
+                ('heron.pdf', 4): [{'reading_key': 'k4', 'work': 'heron'}]}  # a pipeline reading no record stands for
+    pages = reading_export.lab_only_pages(records, attempts)
+    assert [(page['pdf_page'], page['reading_key'], page['lab_only']) for page in pages] == [(2, None, True), (3, None, True)]
+    assert all(page['work'] == 'heron' and page['result_type'] is None for page in pages)

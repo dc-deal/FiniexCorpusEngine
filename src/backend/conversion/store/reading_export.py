@@ -452,7 +452,7 @@ def attempts_of(store, cells: tuple[str, ...]) -> dict[tuple[str, int], list[dic
         found.setdefault((record['file'], record['pdf_page']), []).append({
             **({'agent_prompt': agent} if agent else {}),  # the session agent's prompt it was read under (#17, 22.a)
             **({'parameter_set': parameters} if parameters else {}),  # where and how it ran (53.a)
-            'reading_key': record['reading_key'], 'model': record.get('model'), 'mode': record.get('mode'),
+            'reading_key': record['reading_key'], 'model': record.get('model'), 'mode': record.get('mode'), 'work': record.get('work'),
             'reader_version': prototype.reader_version if prototype else reader_requests.FIRST_VERSION,
             **({'prototype': True} if prototype else {}),  # decision 210.a: shown beside the served one, never served
             **({'test_reading': True} if reading_cells.is_test_cell(record.get('cell')) else {}),  # #17: a local model's
@@ -465,6 +465,24 @@ def attempts_of(store, cells: tuple[str, ...]) -> dict[tuple[str, int], list[dic
             **({'cells': cells} if len(cells := list(dict.fromkeys([record.get('cell'), *produced.get(record['reading_key'], [])])))
                > 1 else {})})
     return found
+
+
+def lab_only_pages(records: list[dict], attempts: dict[tuple[str, int], list[dict]]) -> list[dict]:
+    """A page no pipeline reading stands for, whose every reading is the Lab's (a reader prototype's or a test reading's), as a
+    record with no reading of its own: the export lists it, so a view shows its Lab readings and their verdicts beside the
+    text layer the page is served from (the operator, 6 Dec 2026: a licensed book read whole by the local chain had no API
+    reading, so none of its 395 Lab readings could be looked at). Never served: its route stays the text layer's."""
+    held = {(record['file'], record['pdf_page']) for record in records}
+    pages = []
+    for (file, pdf_page), listed in sorted(attempts.items()):
+        if (file, pdf_page) in held or not listed or not all(a.get('prototype') or a.get('test_reading') for a in listed):
+            continue
+        work = next((a['work'] for a in listed if a.get('work')), None)
+        if work is None:
+            continue
+        pages.append({'work': work, 'file': file, 'pdf_page': pdf_page, 'reading_key': None, 'model': None, 'form': None,
+                      'result_class': None, 'result_type': None, 'lab_only': True})
+    return pages
 
 
 def with_same_text(attempts: list[dict]) -> list[dict]:
@@ -841,6 +859,7 @@ def export(base: KnowledgeBase = FREE, store=None) -> dict:
             earlier = earlier_state(record, judgements.get(record['reading_key']), stopped)
             if earlier is not None:
                 states[record['reading_key']] = earlier
+    records = records + lab_only_pages(records, attempts)  # a page read only by the Lab still shows its Lab readings (6 Dec)
     works = works_of(base, sorted({(record['work'], record['file']) for record in records}))
     source_ids = {work['file']: work['source_id'] for work in works}
     legacy_pages = legacy_fallback_pages() if base.name == 'licensed' else {}
@@ -851,7 +870,7 @@ def export(base: KnowledgeBase = FREE, store=None) -> dict:
     rows, written = [], set()
     for record in records:
         succeeded = record.get('result_type') == 'succeeded'
-        class_now = vision_batches.current_class(record, store)
+        class_now = None if record.get('lab_only') else vision_batches.current_class(record, store)
         text, facts = None, (facts_cache.get(record) if facts_cache is not None and succeeded else None)
         if succeeded and facts is None:
             text = store.reading_text(record['reading_key'])
@@ -891,7 +910,8 @@ def export(base: KnowledgeBase = FREE, store=None) -> dict:
                                                              resets.get((record['file'], record['pdf_page']), [])))
                             or bool(promotions.get((record['file'], record['pdf_page']))),  # a promotion is a person's act
                'reset': record.get('reset'), 'pinned_by_a_person': record.get('pinned_by_a_person'),
-               'promoted': record.get('promoted')}
+               'promoted': record.get('promoted'),
+               **({'lab_only': True} if record.get('lab_only') else {})}  # read by the Lab alone: no reading of its own
         if succeeded and not facts['empty']:
             relative = f"{record['work']}/p{record['pdf_page']:04d}.md"
             target = base.export / relative
