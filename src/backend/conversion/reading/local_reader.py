@@ -153,6 +153,12 @@ MODELS = {
     'paddleocr-vl-lw1': {'cell': 'LAB-PADDLE-LW1', 'answer': 'blocks', 'prompt': None,
                          'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V (llama.cpp)',
                          'parameter_set': 'paddleocr-vl-glm45v/21', 'assembly': 13},
+    # 1.a (6 Dec): the same answers with /14, no layer word that lacks a letter outside ASCII the reader's word has. Stored
+    # only where its text differs from the page's latest reading of the cell (`only_changed`): a new converter changes
+    # every key, and a page /14 leaves the same keeps its reading and that reading's verdict
+    'paddleocr-vl-lw1-letters': {'cell': 'LAB-PADDLE-LW1', 'folder': 'paddleocr-vl-lw1', 'answer': 'blocks', 'prompt': None,
+                                 'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V (llama.cpp)',
+                                 'parameter_set': 'paddleocr-vl-glm45v/22', 'assembly': 14, 'only_changed': True},
 }
 STOP_REASONS = {'stop': 'end_turn', 'length': 'max_tokens', None: 'end_turn'}
 BOX = re.compile(r'bbox="(\d+) (\d+) (\d+) (\d+)"')
@@ -285,7 +291,9 @@ BLOCKS_CONVERTER = 'paddle-blocks-to-page1/2'  # /1 on 28 Nov: equation numbers 
 # two differ in a few words (`prose_from_layer`), each change listed in the notes; structure stays as read.
 # /13 (20.a, 5 Dec): also a footnote written as `other` (layout label footnote) and the words of a table's cells, one for
 # one inside a cell, never a number, the grid or the order (`prose_from_layer.mend_table`).
-ASSEMBLIES = {number: f'paddle-blocks-to-page1/{number}' for number in (2, 5, 6, 7, 8, 9, 10, 11, 12, 13)}
+# /14 (1.a, 6 Dec): no layer word taken that lacks a letter outside ASCII the reader's word has, in prose and in cells
+# (`prose_from_layer.loses_a_letter`): a licensed book's layer cut words at an accented letter.
+ASSEMBLIES = {number: f'paddle-blocks-to-page1/{number}' for number in (2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)}
 # The layout model's labels as page/1 classes. Read as text: every label the vendor reads with "OCR:". A label not listed
 # becomes `other`, its label said in why=, so nothing is dropped unseen.
 PROSE_LABELS = {'text', 'content', 'abstract', 'reference', 'reference_content', 'algorithm', 'vertical_text', 'aside_text',
@@ -653,9 +661,9 @@ def blocks_page(result: dict, page: dict, assembly: int = 2) -> tuple[str, dict]
         said = None
         if layer is not None and body and (cls in prose_from_layer.PROSE_CLASSES  # /12: 16.a
                                            or (assembly >= 13 and cls == 'other' and label == 'footnote')):  # /13: 20.a
-            body, attrs, said = prose_from_layer.mend(body, attrs, block['box'], layer)
+            body, attrs, said = prose_from_layer.mend(body, attrs, block['box'], layer, keep_letters=assembly >= 14)
         elif layer is not None and body and assembly >= 13 and cls == 'table':  # /13: a table's words (20.a)
-            body, said = prose_from_layer.mend_table(body, block['box'], layer)
+            body, said = prose_from_layer.mend_table(body, block['box'], layer, keep_letters=assembly >= 14)  # /14: 1.a
         if said is not None:
             if isinstance(said, list):
                 from_layer[bid] = said
@@ -718,7 +726,8 @@ def mirror_of(file_name: str) -> str:
 
 def import_run(run: Path, store=None) -> Counter:
     """Every answer of a run as a test reading; an answer stored before is left as it is. The run's knowledge base comes
-    from its pages' files, so a licensed run's readings go to the licensed store and its pipeline database."""
+    from its pages' files, so a licensed run's readings go to the licensed store and its pipeline database. A model marked
+    `only_changed` (1.a) stores a reading only where its text differs from the page's latest reading of its cell."""
     gold = run / 'gold'
     manifest = {page['id']: page for page in json.loads((gold / 'manifest.json').read_text(encoding='utf-8'))['pages']}
     mirrors = {mirror_of(page['file']) for page in manifest.values()}
@@ -738,6 +747,16 @@ def import_run(run: Path, store=None) -> Counter:
         return listed_in[source]
     outcome = Counter()
     produced: dict[str, list[str]] = {}  # each cell's keys, stored now or before under another cell's label (F1)
+    standing_in: dict[str, dict] = {}  # each cell's latest reading per page, for a model stored only where changed
+
+    def standing(cell_name: str) -> dict:
+        if cell_name not in standing_in:
+            latest = {}
+            for record in sorted(vision_batches.readings_of([cell_name], store),
+                                 key=lambda found: found.get('stored_at') or ''):
+                latest[(record['work'], record['pdf_page'])] = record
+            standing_in[cell_name] = latest
+        return standing_in[cell_name]
     for folder, model in MODELS.items():
         model_dir = run / 'results' / model.get('folder', folder)  # a variant may assemble another's answers
         if not model_dir.is_dir():
@@ -769,6 +788,11 @@ def import_run(run: Path, store=None) -> Counter:
             key = reader_requests.reading_key(reading_spec(
                 image_sha=image_sha, model=cell.model, adapter=model['adapter'], system_sha=system_sha, user_sha=user_sha,
                 max_tokens=cell.max_tokens, answer_sha=answer_sha, converter=converter))
+            if model.get('only_changed') and store.reading(key) is None:  # 1.a: the same text keeps its reading and verdict
+                latest = standing(cell.name).get((listed['work'], listed['pdf_page']))
+                if latest is not None and latest.get('text_sha256') == reader_requests.sha256_text(text):
+                    outcome["the same text as the page's latest reading"] += 1
+                    continue
             produced.setdefault(cell.name, []).append(key)
             if store.reading(key) is not None:
                 outcome['already stored'] += 1

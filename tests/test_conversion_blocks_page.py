@@ -365,7 +365,7 @@ def test_a_code_blocks_dollars_stay_as_read():
 
 
 def test_every_assembly_number_is_known_and_an_unknown_one_refused():
-    assert sorted(local_reader.ASSEMBLIES) == [2, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+    assert sorted(local_reader.ASSEMBLIES) == [2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
     with pytest.raises(ValueError):
         local_reader.blocks_page(RESULT, PAGE, 4)
 

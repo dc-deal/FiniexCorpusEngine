@@ -551,6 +551,19 @@ table pages), no good page turned bad, and the witness rule judges 46 %. Assembl
 words for footnotes written as `other` and, one word for one inside a cell, for table cells (never a number, the grid
 or the order): no bad page is left of 83, against the API readings' one, and the rule judges 40 %.
 
+**A licensed book read whole (18.a, 5–6 Dec).** The same chain with /13 read every page of a licensed born-digital book of
+formulas and prose: 99 % valid; the witness rule sends 61 % to the judge; and of the rule's pages judged before the plan
+ended (half of them, in a seeded order) 22 % are bad, more than half of them formula pages, which /13 never touches. The
+criterion written before the run fails: a seeded control of the pages the rule leaves held a bad page (one in twenty).
+Its cause is new: the book's text layer loses accented letters; /12 copied the shortened word over the model's right one;
+and stage 2, checking against the same layer, saw nothing. Pages not judged are reported as not judged.
+**→ now (1.a, 6 Dec):** assembly /14 takes no layer word that lacks a letter outside ASCII the reader's word has
+(`prose_from_layer.loses_a_letter`, in prose and in a table's cells; /12 and /13 unchanged). On this book it changes one
+page in forty, and the judge passes all of them: every bad page of this kind, the control's one included, and pages the
+rule had left unjudged where /13 had taken such a word. The control now holds no bad page, and 20 % of the judged rule
+pages are bad, mostly formulas and inline math, then tables and contents pages, which no text layer mends. The guard was
+built after the measurement, from its own failure, so this second result is not the pre-registered one.
+
 **A work's free facts, before any local read (14.a, 5 Dec).** The pilot round's first step (12.a) counts what a PDF's
 own objects say about how its pages must be read, per work, with no model (`conversion/reading/work_facts.py`, kept
 by the file's name, time and size; the shelf gives each PDF's row its `facts`): pages a `/Rotate` turns, scans (a page

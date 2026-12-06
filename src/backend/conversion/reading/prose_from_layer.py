@@ -22,6 +22,13 @@ The operator's 20.a (assembly /13) widens it to a footnote the assembly writes a
 its marker not parted from its text), mended as prose is, and to the words of a table's cells (`mend_table`): words
 only, one for one inside the same cell, a token holding a digit never compared or changed, the grid and order as read.
 
+The operator's 1.a (6 Dec 2026, assembly /14): a change is not made where the layer's side lacks a letter outside ASCII
+that the reader's side has (`loses_a_letter`), in prose and in a table's cells alike, as a cell never takes a digit. A
+licensed book's text layer cut words at an accented letter (a name with a "ü" came out as its first letter), /12 copied
+the cut word over the reader's right one, and stage 2, comparing with the same layer, saw nothing, so the witness rule
+left such a page unjudged. A layer that brings an accent the reader missed is still taken. /12 and /13 keep their
+behaviour (`keep_letters=False`), so their stored readings are built again byte for byte.
+
 No maintained library does this: an OCR post-correction such as a spell checker corrects towards a dictionary, not
 towards the page's own text layer; difflib (the standard library) does the alignment.
 """
@@ -29,6 +36,8 @@ towards the page's own text layer; difflib (the standard library) does the align
 import difflib
 import html
 import re
+import unicodedata
+from collections import Counter
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -44,6 +53,7 @@ MIN_LAYER_WORDS = 5  # as stage 2's: fewer than this on a page that has words is
 BOX_PAD_PT = 4.0  # a reader's box is approximate, as stage 2 allows (`page_checks.BOX_PAD_PT`)
 KEPT = re.compile(r'\\\(|\\\[|\$|`|\]\(|\]\{|\{\.')  # inline math, code, a link, a span's attributes
 MARKER = re.compile(r'^marker="([^"]*)"$')
+LOST_LETTER = 'kept: the layer lacks a letter outside ASCII the reader has'
 
 
 @dataclass(frozen=True)
@@ -112,6 +122,17 @@ def _in_box(layer: Layer, box: list[float]) -> list:
     return found
 
 
+def _letters_outside_ascii(text: str) -> Counter:
+    """The letters outside ASCII a text holds, each counted once per occurrence: compatibility forms folded (NFKC, so a
+    'ü' written as 'u' and a combining mark is one letter, a ligature 'ﬁ' none) and lower case per letter ('ß' stays)."""
+    return Counter(ch.lower() for ch in unicodedata.normalize('NFKC', text) if ch.isalpha() and ord(ch) > 127)
+
+
+def loses_a_letter(read: str, taken: str) -> bool:
+    """Whether the layer's side lacks a letter outside ASCII that the reader's side has (1.a, /14)."""
+    return bool(_letters_outside_ascii(read) - _letters_outside_ascii(taken))
+
+
 def _swap(read: str, taken: str) -> str:
     """One word for one: the layer's letters inside the reader's own punctuation and marks ('(i)' and '1' make '(1)')."""
     lead = len(read) - len(read.lstrip('([{"\'*_'))
@@ -119,9 +140,11 @@ def _swap(read: str, taken: str) -> str:
     return read[:lead] + taken + read[len(read) - trail:]
 
 
-def mend(body: str, attrs: list[str], box: list[float], layer: Layer) -> tuple[str, list[str], list[dict] | str]:
+def mend(body: str, attrs: list[str], box: list[float], layer: Layer,
+         keep_letters: bool = True) -> tuple[str, list[str], list[dict] | str]:
     """A prose block's body and attributes with its words taken from the layer inside the bound; the changes made, or why
-    the block was kept as read."""
+    the block was kept as read. With `keep_letters` (/14) a change whose layer side lacks a letter outside ASCII that the
+    reader's side has is not made, each pair of a one-for-one stretch on its own; the block's other changes still are."""
     if KEPT.search(body):
         return body, attrs, 'kept: inline math or markup'
     marker_at = next((at for at, attr in enumerate(attrs) if MARKER.match(attr)), None)
@@ -165,10 +188,19 @@ def mend(body: str, attrs: list[str], box: list[float], layer: Layer) -> tuple[s
     similarity = difflib.SequenceMatcher(None, reader_keys, layer_keys[first_layer:last_layer], autojunk=False).ratio()
     if differing > MAX_DIFFERING or similarity < MIN_SIMILARITY:
         return body, attrs, f'kept: {differing} words differ, similarity {similarity:.2f}'
-    attrs, edits, made = list(attrs), [], []
+    attrs, edits, made, refused = list(attrs), [], [], 0
     for tag, i1, i2, j1, j2 in changes:
         read = [keyed[i][0] for i in range(i1, i2)]
         taken = [inside[j].token for j in range(j1, j2)]
+        if keep_letters and tag == 'replace' and len(read) == len(taken):  # one for one: each pair on its own (1.a)
+            pairs = [(word, new) for word, new in zip(read, taken) if not loses_a_letter(word[0], new)]
+            refused += len(read) - len(pairs)
+            if not pairs:
+                continue
+            read, taken = [word for word, _ in pairs], [new for _, new in pairs]
+        elif keep_letters and loses_a_letter(' '.join(word[0] for word in read), ' '.join(taken)):
+            refused += 1
+            continue
         made.append({'read': ' '.join(word[0] for word in read), 'layer': ' '.join(taken)})
         if read and read[0][1] == -1:  # the marker
             new = _swap(read[0][0], taken[0]) if taken else read[0][0]
@@ -188,6 +220,8 @@ def mend(body: str, attrs: list[str], box: list[float], layer: Layer) -> tuple[s
             before = keyed[i1 - 1][0] if i1 > 0 else None
             at = before[2] if before and before[2] >= 0 else 0
             edits.append((at, at, (' ' if at else '') + ' '.join(taken) + ('' if at else ' ')))
+    if not made and refused:
+        return body, attrs, LOST_LETTER
     for start, end, text in sorted(edits, reverse=True):
         body = body[:start] + text + body[end:]
     return body, attrs, made
@@ -205,11 +239,12 @@ def _has_digit(text: str) -> bool:
     return any(ch.isdigit() for ch in text)
 
 
-def mend_table(content: str, box: list[float], layer: Layer) -> tuple[str, list[dict] | str]:
+def mend_table(content: str, box: list[float], layer: Layer, keep_letters: bool = True) -> tuple[str, list[dict] | str]:
     """A table's HTML with the words of its cells taken from the layer inside the bound (20.a): words only, one for one
     inside the same cell. A token holding a digit is compared on neither side and never changed; the grid, the cells and
     their order stay as read. An insertion, a deletion or words merged or split keep the whole table as read, and so does
-    a cell with inline math, code or a tag other than a line break. Returns the content and the changes, or why kept."""
+    a cell with inline math, code or a tag other than a line break. With `keep_letters` (/14) a word whose layer word
+    lacks a letter outside ASCII it has stays as read. Returns the content and the changes, or why kept."""
     cells = list(CELL.finditer(content))
     if not cells:
         return content, 'kept: no cells'
@@ -254,6 +289,10 @@ def mend_table(content: str, box: list[float], layer: Layer) -> tuple[str, list[
     similarity = difflib.SequenceMatcher(None, reader_keys, layer_keys[first_layer:last_layer], autojunk=False).ratio()
     if len(pairs) > MAX_DIFFERING or similarity < MIN_SIMILARITY:
         return content, f'kept: {len(pairs)} words differ, similarity {similarity:.2f}'
+    if keep_letters:  # 1.a: a cut word never overwrites a reader's word that has the letter
+        pairs = [(i, j) for i, j in pairs if not loses_a_letter(html.unescape(words[i][0]), inside[j].token)]
+        if not pairs:
+            return content, LOST_LETTER
     made = []
     for i, j in sorted(pairs, reverse=True):
         read, start, end, _ = words[i]

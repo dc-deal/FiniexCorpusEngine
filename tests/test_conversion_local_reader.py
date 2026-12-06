@@ -87,6 +87,23 @@ def test_an_import_stores_a_test_reading_once_with_its_trace(tmp_path):
     assert vision_batches.readings_of(['MP-SM'], store) == []  # no pipeline cell asks its question
 
 
+def test_a_model_stored_only_where_changed_keeps_a_page_whose_text_is_the_same(tmp_path, monkeypatch):
+    # 1.a: a new converter changes every key; a page it leaves the same keeps its reading (and that reading's verdict)
+    store = reading_store.Store(tmp_path / 'vision')
+    run = _run(tmp_path, 'A plain paragraph.')
+    glm = local_reader.MODELS['glm-ocr']
+    again = {**glm, 'folder': 'glm-ocr', 'adapter': 'transformers, again', 'only_changed': True}
+    monkeypatch.setattr(local_reader, 'MODELS', {'glm-ocr': glm, 'glm-ocr-again': again})
+    assert local_reader.import_run(run, store) == {'LAB-GLMOCR-MP ok': 1, "the same text as the page's latest reading": 1}
+    other = run / 'results' / 'glm-ocr-other'
+    other.mkdir()
+    (other / 'results.jsonl').write_bytes((run / 'results' / 'glm-ocr' / 'results.jsonl').read_bytes())
+    (other / 'openstax-finance-2e_p0204.md').write_text('A plain paragraph, read otherwise.', encoding='utf-8')
+    monkeypatch.setattr(local_reader, 'MODELS', {'glm-ocr': glm, 'glm-ocr-other': {**again, 'folder': 'glm-ocr-other'}})
+    assert local_reader.import_run(run, store) == {'already stored': 1, 'LAB-GLMOCR-MP ok': 1}
+    assert len(vision_batches.readings_of(['LAB-GLMOCR-MP'], store)) == 2
+
+
 def test_an_answer_cut_at_its_token_limit_is_stored_as_truncated(tmp_path):
     store = reading_store.Store(tmp_path / 'vision')
     assert local_reader.import_run(_run(tmp_path, 'A plain paragraph.', finish='length'), store) \

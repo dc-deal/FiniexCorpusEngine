@@ -137,3 +137,55 @@ def test_a_cell_with_markup_or_math_keeps_the_table_as_read():
     with_break = TABLE.replace('Client orders', 'Client<br>orders')
     content, said = prose_from_layer.mend_table(with_break, BOX, _layer(*TABLE_LAYER))
     assert content == with_break.replace('Articles 65', 'Article 65') and said == [{'read': 'Articles', 'layer': 'Article'}]
+
+
+# 1.a (assembly /14): a layer that cuts a word at a letter outside ASCII never overwrites the reader's word. The words are
+# invented; the case is a licensed book's layer, which gave a name with a "ü" as its first letter alone.
+NAMED = ('in the study by Vösterling and his colleagues the authors find that the returns of the funds are persistent '
+         'over five years')
+
+
+def _named_layer(*name: str) -> Layer:
+    words = NAMED.split()
+    at = words.index('Vösterling')
+    return _layer(*words[:at], *name, *words[at + 1:])
+
+
+def test_a_layer_word_cut_at_a_letter_outside_ascii_never_overwrites_the_reader_s_word():
+    for cut in (('V', 'sterling'), ('Vsterling',), ('V',)):
+        assert mend(NAMED, [], BOX, _named_layer(*cut)) == (NAMED, [], prose_from_layer.LOST_LETTER), cut
+        # /12 and /13 keep their behaviour: they took the cut word, as on the book
+        body, _, said = mend(NAMED, [], BOX, _named_layer(*cut), keep_letters=False)
+        assert body == NAMED.replace('Vösterling', ' '.join(cut)) and said == [{'read': 'Vösterling', 'layer': ' '.join(cut)}]
+
+
+def test_the_block_s_other_changes_are_still_made_beside_a_refused_one():
+    read = NAMED.replace('returns', 'return')
+    body, _, said = mend(read, [], BOX, _named_layer('Vsterling'))
+    assert body == NAMED and said == [{'read': 'return', 'layer': 'returns'}]
+
+
+def test_a_layer_that_brings_the_accent_the_reader_missed_is_still_taken():
+    read = NAMED.replace('Vösterling', 'Vosterling')
+    body, _, said = mend(read, [], BOX, _named_layer('Vösterling'))
+    assert body == NAMED and said == [{'read': 'Vosterling', 'layer': 'Vösterling'}]
+
+
+def test_a_lost_letter_is_counted_after_compatibility_folding_and_per_letter_case():
+    assert prose_from_layer.loses_a_letter('Vösterling', 'V sterling')
+    assert prose_from_layer.loses_a_letter('naïve', 'naive') and not prose_from_layer.loses_a_letter('naive', 'naïve')
+    assert not prose_from_layer.loses_a_letter('Vösterling', 'Vösterling')  # a combining mark is the same letter
+    assert not prose_from_layer.loses_a_letter('VÖSTERLING', 'vösterling')  # case is no letter lost
+    assert prose_from_layer.loses_a_letter('Straße', 'Strasse')  # 'ß' is a letter of its own, not folded to 'ss'
+    assert not prose_from_layer.loses_a_letter('ﬁnance', 'finance')  # a ligature folds to plain letters
+
+
+def test_a_table_cell_s_word_cut_at_a_letter_outside_ascii_stays_as_read():
+    table = TABLE.replace('Client orders', 'Vösterling orders')
+    layer = tuple('Vsterling' if token == 'Client' else token for token in TABLE_LAYER)
+    content, said = prose_from_layer.mend_table(table, BOX, _layer(*layer))
+    assert content == table.replace('Articles 65', 'Article 65') and said == [{'read': 'Articles', 'layer': 'Article'}]
+    content, said = prose_from_layer.mend_table(table.replace('Articles', 'Article'), BOX, _layer(*layer))
+    assert said == prose_from_layer.LOST_LETTER
+    content, said = prose_from_layer.mend_table(table, BOX, _layer(*layer), keep_letters=False)  # /13 as it was
+    assert said == [{'read': 'Vösterling', 'layer': 'Vsterling'}, {'read': 'Articles', 'layer': 'Article'}]
