@@ -324,7 +324,7 @@ def test_a_reader_prototype_s_readings_are_listed_beside_a_page_never_chosen():
     assert reading_export.prototypes_beside(free) == tuple(sorted(  # #17 beside them, each with its own knowledge base
         name for name, cell in beside.items() if reading_cells.knowledge_base_of(cell) == 'free'))
     assert reading_export.prototypes_beside(reading_export.BASES['licensed']) \
-        == ('LAB-PADDLE-HOL1', 'LAB-PADDLE-LW1')  # 18.a and 30.a, licensed
+        == ('LAB-PADDLE-HOL1', 'LAB-PADDLE-LP1', 'LAB-PADDLE-LW1')  # 18.a, 30.a and a pilot round (12.a), licensed
     assert not set(reading_export.prototypes_beside(free)) & set(free.cells() + reading_export.cells_beside(free))
     assert reading_export.purpose_of({'cell': 'P2-WALK-SM'}) == 'a reader prototype (page/2), never served'
     assert reading_export.purpose_of({'cell': 'FREE-SM', 'attempt': 0}) == 'first reading'

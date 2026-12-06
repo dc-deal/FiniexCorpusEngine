@@ -33,6 +33,8 @@ PILOT_7A = Path(__file__).resolve().parent / 'pilot_pages_7a.json'  # pilot 7.a 
 LICENSED_WHOLE_1 = data_paths.LICENSED_WORKING / 'local_readers' / 'licensed_whole_1_2026-12-06' / 'pages.json'
 # 30.a (6 Dec): the formula loop's held-out set, pages of another licensed book nobody looks at while the loop is built
 LOOP_HELDOUT_1 = data_paths.LICENSED_WORKING / 'local_readers' / 'loop_heldout_1_2026-12-06' / 'cell_pages.json'
+# 12.a, 14.a (6 Dec): a new licensed work's pilot round of ten pages, its page list with the licensed data
+LICENSED_PILOT_1 = data_paths.LICENSED_WORKING / 'local_readers' / 'licensed_pilot_1_2026-12-06' / 'cell_pages.json'
 PROVENANCE = data_paths.LICENSED_WORKING / 'provenance.json'
 LICENSED_ARCHIVE = data_paths.LICENSED_ARCHIVE
 FREE_ARCHIVE = data_paths.FREE_RAW
@@ -158,6 +160,9 @@ TEST_READING_CELLS = {cell.name: cell for cell in [
          reader_version='paddleocr-vl/pipeline'),
     # 30.a (6 Dec): LW1's chain with /14 on the formula loop's held-out set, round 1 (the loop's baseline); never served
     Cell('LAB-PADDLE-HOL1', 'paddleocr-vl-1.6', 'hi', 'markdown', LOOP_HELDOUT_1, max_tokens=4096, mode=LOCAL,
+         reader_version='paddleocr-vl/pipeline'),
+    # 12.a, 14.a (6 Dec): LW1's chain with /15 on a new licensed work's ten pilot pages (a preview, 17.a); never served
+    Cell('LAB-PADDLE-LP1', 'paddleocr-vl-1.6', 'hi', 'markdown', LICENSED_PILOT_1, max_tokens=4096, mode=LOCAL,
          reader_version='paddleocr-vl/pipeline'),
 ]}
 

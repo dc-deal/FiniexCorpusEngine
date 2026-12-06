@@ -169,6 +169,11 @@ MODELS = {
     'paddleocr-vl-lw1-math-text': {'cell': 'LAB-PADDLE-LW1', 'folder': 'paddleocr-vl-lw1', 'answer': 'blocks', 'prompt': None,
                                    'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V (llama.cpp)',
                                    'parameter_set': 'paddleocr-vl-glm45v/24', 'assembly': 15, 'only_changed': True},
+    # 12.a, 14.a (6 Dec): LW1's chain with /15 on a new licensed work's ten pilot pages; its run folder under
+    # _work/licensed/local_readers/
+    'paddleocr-vl-lp1': {'cell': 'LAB-PADDLE-LP1', 'answer': 'blocks', 'prompt': None,
+                         'adapter': 'PaddleOCR 3.7 pipeline v1.6, then GLM-4.5V (llama.cpp)',
+                         'parameter_set': 'paddleocr-vl-glm45v/25', 'assembly': 15},
 }
 STOP_REASONS = {'stop': 'end_turn', 'length': 'max_tokens', None: 'end_turn'}
 BOX = re.compile(r'bbox="(\d+) (\d+) (\d+) (\d+)"')
