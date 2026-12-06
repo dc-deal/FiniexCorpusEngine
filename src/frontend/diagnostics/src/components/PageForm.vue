@@ -29,6 +29,13 @@ import type { KnowledgeBase } from '@/types/api/source_types'
  * keys and a reading's own bookkeeping stand in a row's card under the pointer, never in a column. The tabs are the
  * prompts view's own (one look, 221.a), and a tab click moves no control. The row the page shows while recalled is framed,
  * dashed, in whichever tab holds it (27.a).
+ *
+ * A tab with nothing in it stays in its place, greyed, its card saying why (the operator's 24.a, 6 Dec: a page opened on
+ * "Readings 0" and its "Lab 1" went unseen). A page opens on Readings where it holds rows, else on the Lab where it does,
+ * else on Readings, greyed, saying "none"; nothing in the Lab is chosen for it. A tab the person picked stays open from page
+ * to page while it holds rows (`personPick`, kept by the page view, as this form is drawn anew for each page); one the form
+ * chose itself is chosen anew. A recall opens the tab that holds it, before either. A reading with one judge showing it
+ * takes that judge's show as its own, "show judge" (23.a), so the person need not open the row.
  */
 const props = defineProps<{
   form: PageForm
@@ -44,13 +51,38 @@ const props = defineProps<{
 const emit = defineEmits<{ block: [id: string] }>()
 
 type Tab = 'readings' | 'lab' | 'verdicts'
+// the tab the person picked last, kept by the page view from page to page (24.a); null where the form chose
+const personPick = defineModel<Tab | null>('personPick', { default: null })
 // the verdicts as shown (decision 26): the recall's while one is shown, else the served reading's
 const verdicts = computed(() => props.recalledVerdicts ?? props.form.verdicts)
+const picked = ref<Tab>('readings')
+// how many rows a tab holds, as its count says
+const countOf = (tab: Tab): number => (tab === 'readings' ? props.form.readings_count
+  : tab === 'lab' ? props.form.lab_count : verdicts.value.count ?? 0)
+// why a tab holds nothing, for its greyed place's card (24.a; 38.a for a recalled trial's verdicts); null for a tab with rows
+function offWhy(tab: Tab): string | null {
+  if (tab === 'verdicts') return verdicts.value.why_not ?? (verdicts.value.count === 0 ? 'no verdict on the page as served' : null)
+  if (countOf(tab)) return null
+  return tab === 'readings' ? 'no reading of its own' : 'no Lab reading of this page'
+}
+// the tab a page opens on (24.a): the person's pick where it holds rows here, else Readings with rows, else the Lab with rows,
+// else Readings, greyed, "none"; a pick that holds nothing here is let go
+watch(() => props.form, () => {
+  if (personPick.value && countOf(personPick.value) > 0) {
+    picked.value = personPick.value
+    return
+  }
+  personPick.value = null
+  picked.value = props.form.readings_count ? 'readings' : props.form.lab_count ? 'lab' : 'readings'
+}, { immediate: true })
 // a recalled trial has no verdicts (38.a): the tab cannot be the one shown, so the Lab is, where its row is framed
 watch(() => verdicts.value.why_not, why => {
   if (why && picked.value === 'verdicts') picked.value = 'lab'
 }, { immediate: true })
-const picked = ref<Tab>('readings')
+function pick(tab: Tab): void {
+  picked.value = tab
+  personPick.value = tab
+}
 const tabs = computed(() => [
   { key: 'readings' as const, label: 'Readings', count: props.form.readings_count },
   { key: 'lab' as const, label: 'Lab', count: props.form.lab_count },
@@ -98,9 +130,18 @@ const ICON: Record<'ok' | 'issue' | 'none' | 'note', IconName> = { ok: 'status-o
   <section class="page-form" data-part="page-form">
     <div class="tabs" role="tablist" aria-label="The page's readings and verdicts">
       <template v-for="one in tabs" :key="one.key">
-        <!-- a recalled trial has no verdicts: the tab keeps its place, greyed, its card saying why (38.a) -->
-        <HoverCard v-if="one.key === 'verdicts' && verdicts.why_not" title="Verdicts" :rows="[{ label: 'why not', value: verdicts.why_not }]">
-          <AppButton size="compact" role="tab" aria-selected="false" disabled :data-tab="one.key" data-off="yes">
+        <!-- a tab with nothing in it keeps its place, greyed, its card saying why (24.a; a recalled trial's verdicts, 38.a); the
+             one a page opens on where every tab is empty stays marked, its panel saying "none" -->
+        <HoverCard v-if="offWhy(one.key)" :title="one.label" :rows="[{ label: 'why not', value: offWhy(one.key) }]">
+          <AppButton
+            size="compact"
+            role="tab"
+            :aria-selected="picked === one.key ? 'true' : 'false'"
+            :marked="picked === one.key"
+            disabled
+            :data-tab="one.key"
+            data-off="yes"
+          >
             {{ one.label }} <span class="tab-count">{{ one.count }}</span>
           </AppButton>
         </HoverCard>
@@ -113,7 +154,7 @@ const ICON: Record<'ok' | 'issue' | 'none' | 'note', IconName> = { ok: 'status-o
           :data-tab="one.key"
           :class="{ overlay: one.key === 'verdicts' && verdicts.recalled }"
           :data-overlay="one.key === 'verdicts' && verdicts.recalled ? 'yes' : null"
-          @click="picked = one.key"
+          @click="pick(one.key)"
         >
           {{ one.label }} <span class="tab-count">{{ one.count }}</span>
         </AppButton>
@@ -180,7 +221,12 @@ const ICON: Record<'ok' | 'issue' | 'none' | 'note', IconName> = { ok: 'status-o
           <td>
             <span v-if="reading.served_said" class="shown-mark" data-part="shown">● {{ reading.served_said }}</span>
             <span v-else-if="reading.recall && reading.recall === recallId" class="on-page" data-part="recalled-here"><AppIcon name="recalled" /> on the page</span>
-            <!-- one active way into a reading (42.a): where a judge beneath it shows it with its findings, its own show is greyed -->
+            <!-- one judge showing it (23.a): its show is the reading's own, "show judge", the same address as the judge row's; on the
+                 page while that judge is recalled -->
+            <span v-else-if="reading.show_judge_recall && reading.show_judge_recall === recallId" class="on-page" data-part="recalled-here"><AppIcon name="recalled" /> on the page</span>
+            <RouterLink v-else-if="reading.show_judge_recall" :to="recallTo(reading.show_judge_recall)" data-part="show-judge">{{ reading.show_judge_said }}</RouterLink>
+            <!-- one active way into a reading (42.a): where two or more judges beneath it show it, its own show is greyed, its card
+                 saying how many and to open the row to choose (23.a) -->
             <HoverCard v-else-if="reading.show_why_not" title="Show" :rows="[{ label: 'why not', value: reading.show_why_not }]">
               <span class="show-off" data-part="show-reading-off"><AppButton variant="link" disabled>show</AppButton></span>
             </HoverCard>

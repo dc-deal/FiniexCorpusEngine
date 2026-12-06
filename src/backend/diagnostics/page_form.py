@@ -102,9 +102,14 @@ class FormReading(BaseModel):
     promoted_said: str | None = None  # "promoted from the Lab: better", where a person made it the page's reading (#18)
     promotable: bool = False  # a page/1 Lab reading nobody promoted: the one kind the core promotes
     recall: str | None = None  # its own "show": the reading alone on the page, by its key; None for the reading shown
-    # where a judge beneath it in the same tab shows the same reading with its findings (42.a), that way in, in words: its own
-    # show then stays in place, greyed, so a reading has exactly one active way in
+    # where judges beneath it in the same tab show the same reading with their findings (42.a), why its own show is greyed, in
+    # words: two or more, to choose among by opening the row (23.a); where exactly one does, its show is that judge's
+    # (`show_judge_recall`), so it is never greyed for one way in
     show_why_not: str | None = None
+    # the one active judge's show, taken as the reading's own (the operator's 23.a, 6 Dec: "unfolding always costs one more
+    # action"): the judge's recall and the word the reading's show says; None where none or more than one judge shows it
+    show_judge_recall: str | None = None
+    show_judge_said: str | None = None
     verdicts: list[FormVerdict] = []
     hover: list[HoverRow] = []
     # what tells two readings of one model apart (52.a, 53.a): the cell that bought it, the registry's parameter set it was
@@ -435,6 +440,8 @@ def reading_row(attempt: Any, people: list[Any], chosen: Any = None, trials: boo
                                for group in getattr(attempt, 'groups', None) or []] or None,
                        same_text_as=named,
                        show_why_not=reading_why_not(verdicts) if not attempt.shown else None,
+                       show_judge_recall=(only.recall if (only := judge_shown(verdicts)) else None) if not attempt.shown else None,
+                       show_judge_said='show judge' if not attempt.shown and judge_shown(verdicts) else None,
                        verdicts=verdicts,
                        hover=reading_hover(attempt, chosen))
 
@@ -449,12 +456,23 @@ def changed_since(people: list[Any], reading_key: str, then: datetime | None) ->
                or (person.archived and (moment(getattr(person, 'archived_at', None)) or EARLIEST) > then) for person in mine)
 
 
+def active_judges(verdicts: list[FormVerdict]) -> list[FormVerdict]:
+    """The judges beneath a reading whose show is active: each shows the same reading with its findings (42.a)."""
+    return [verdict for verdict in verdicts if verdict.kind == 'judge' and verdict.recall and not verdict.show_why_not]
+
+
+def judge_shown(verdicts: list[FormVerdict]) -> FormVerdict | None:
+    """The one judge whose show the reading's own show takes (23.a): exactly one active judge beneath it, else None."""
+    active = active_judges(verdicts)
+    return active[0] if len(active) == 1 else None
+
+
 def reading_why_not(verdicts: list[FormVerdict]) -> str | None:
-    """Why a reading's own show is greyed (42.a): a judge beneath it whose show is active, its findings drawn on the same
-    reading (a finding struck by code among them, 178.a), named by its version; None where no judge beneath it has one, so
-    the judges' shows are the greyed ones (decision 25) and never both."""
-    active = next((verdict for verdict in verdicts if verdict.kind == 'judge' and verdict.recall and not verdict.show_why_not), None)
-    return f"show on {active.version or 'its judge'}: the same reading with its findings" if active else None
+    """Why a reading's own show is greyed (42.a, 23.a): two or more judges beneath it whose shows are active, each with its
+    findings on the same reading, to choose among by opening the row; None where one does, whose show the reading's takes
+    (`judge_shown`), or none does, so the judges' shows are the greyed ones (decision 25) and never both."""
+    active = active_judges(verdicts)
+    return f'{len(active)} judges show it with their findings: open the row to choose one' if len(active) > 1 else None
 
 
 def in_lab(attempt: Any) -> bool:

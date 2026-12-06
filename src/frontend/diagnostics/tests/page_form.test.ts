@@ -216,11 +216,71 @@ describe('PageForm, a page\'s readings and verdicts in one form (#18)', () => {
     expect(rows[0]!.classes()).toContain('recalled-source')
   })
 
-  it('says none in a tab that holds nothing', async () => {
-    const form = mountForm(aPageForm({ verdicts: shownVerdicts([]) }))
+  it('greys a tab that holds nothing in its place, its card saying why, and opens on Readings saying none where all are empty (24.a)', async () => {
+    const form = mountForm(aPageForm({ readings: [], lab: [], verdicts: shownVerdicts([]) }))
+    // every tab in its place, greyed and closed to a click, the one the page opens on still marked
+    expect(form.findAll('[role="tab"]').map(tab => [tab.attributes('data-tab'), tab.attributes('data-off'), tab.attributes('disabled') !== undefined]))
+      .toEqual([['readings', 'yes', true], ['lab', 'yes', true], ['verdicts', 'yes', true]])
+    expect(form.find('[data-tab="readings"]').attributes('aria-selected')).toBe('true')
+    expect(form.find('[data-panel="readings"] .none').text()).toBe('none')
+    // each card says why, never a browser tooltip
+    const why = async (tab: string) => {
+      await form.find(`[data-tab="${tab}"]`).element.closest('.hover-card-host')!.dispatchEvent(new Event('focusin'))
+      await form.vm.$nextTick()
+      return form.find(`.hover-card-host:has([data-tab="${tab}"]) [data-row="why not"] .card-value`).text()
+    }
+    expect([await why('readings'), await why('lab'), await why('verdicts')])
+      .toEqual(['no reading of its own', 'no Lab reading of this page', 'no verdict on the page as served'])
+  })
+
+  it('opens on the Lab where only the Lab holds readings, nothing in it chosen or shown (24.a)', () => {
+    const lab = aFormReading({ key: 'k3', shown: false, recall: 'k3', version: 'page/2', verdicts: [aFormVerdict({ recall: 'k3:judge/1:0', show_why_not: null })] })
+    const form = mountForm(aPageForm({ readings: [], lab: [lab] }))
+    expect([form.find('[data-tab="lab"]').attributes('aria-selected'), form.find('[data-tab="readings"]').attributes('data-off')]).toEqual(['true', 'yes'])
+    expect(form.find('[data-panel="lab"] tbody[data-reading="k3"]').exists()).toBe(true)
+    // nothing chosen: its row folded, none framed as on the page
+    expect([form.find('[data-part="fold-reading"]').attributes('aria-expanded'), form.find('.recalled-source').exists()]).toEqual(['false', false])
+  })
+
+  it('keeps a tab the person picked from page to page while it holds rows, and chooses anew one it chose itself (24.a)', async () => {
+    const page = (readings: number, lab: number) => aPageForm({
+      readings: Array.from({ length: readings }, (_, at) => aFormReading({ key: `r${at}` })),
+      lab: Array.from({ length: lab }, (_, at) => aFormReading({ key: `l${at}`, shown: false, recall: `l${at}` })) })
+    const form = mount(PageForm, {
+      props: { form: page(2, 1), recallId: null, recallTo: (recall: string) => ({ query: { judgement: recall } }), personPick: null,
+        'onUpdate:personPick': (tab: 'readings' | 'lab' | 'verdicts' | null) => form.setProps({ personPick: tab }) },
+      global: { plugins: [router] },
+    })
+    const open = () => form.find('[role="tab"][aria-selected="true"]').attributes('data-tab')
+    expect(open()).toBe('readings')
     await form.find('[data-tab="lab"]').trigger('click')
-    expect(form.find('[data-panel="lab"] .none').text()).toBe('none')
-    await form.find('[data-tab="verdicts"]').trigger('click')
-    expect(form.find('[data-panel="verdicts"] .none').text()).toBe('none')
+    // the person's Lab, kept on the next page, which holds Lab readings too
+    await form.setProps({ form: page(1, 1) })
+    expect([open(), form.props('personPick')]).toEqual(['lab', 'lab'])
+    // a page without Lab readings lets the pick go: Readings, as the page's own rule says
+    await form.setProps({ form: page(1, 0) })
+    expect([open(), form.props('personPick')]).toEqual(['readings', null])
+    // a page with only Lab readings opens on the Lab by itself, and that is never carried onto a page with readings of its own
+    await form.setProps({ form: page(0, 1) })
+    expect(open()).toBe('lab')
+    await form.setProps({ form: page(1, 1) })
+    expect(open()).toBe('readings')
+  })
+
+  it('shows a reading with one judge on it through that judge, "show judge", and keeps it greyed for two (23.a)', async () => {
+    const one = aFormReading({ key: 'k1', shown: false, recall: 'k1', show_judge_recall: 'k1:judge/1:0', show_judge_said: 'show judge',
+      verdicts: [aFormVerdict({ recall: 'k1:judge/1:0', show_why_not: null })] })
+    const two = aFormReading({ key: 'k2', shown: false, recall: 'k2', show_why_not: '2 judges show it with their findings: open the row to choose one',
+      verdicts: [aFormVerdict({ recall: 'k2:judge/1:0', show_why_not: null }), aFormVerdict({ version: 'judge/2', recall: 'k2:judge/2:0', show_why_not: null })] })
+    const form = mountForm(aPageForm({ readings: [aFormReading({ key: 'k0' }), one, two] }))
+    // one judge: the reading's show is active and goes where the judge's does, with no row to open
+    const link = form.find('tbody[data-reading="k1"] [data-part="show-judge"]')
+    expect([link.text(), link.attributes('href')]).toEqual(['show judge', '#/?judgement=k1:judge/1:0'])
+    // two judges: greyed, its card saying how many and to open the row
+    expect(form.find('tbody[data-reading="k2"] [data-part="show-reading-off"]').exists()).toBe(true)
+    // while that judge is shown, the reading says it is on the page, as the judge's row does
+    const recalled = mountForm(aPageForm({ readings: [aFormReading({ key: 'k0' }), one] }), 'k1:judge/1:0')
+    expect(recalled.find('tbody[data-reading="k1"] .reading-row [data-part="recalled-here"]').exists()).toBe(true)
+    expect(recalled.find('tbody[data-reading="k1"] .verdict-row.recalled-source').exists()).toBe(true)
   })
 })

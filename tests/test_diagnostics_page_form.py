@@ -207,13 +207,30 @@ def test_a_reading_has_one_active_way_in_its_own_show_greyed_where_a_judge_benea
     clean = an_attempt('k2', number=2, stored_at='2026-11-05T09:00:00+00:00',
                        judgements=[a_judgement(recall='k2:judge/1:0', standing=False)])
     rows = {row.key: row for row in page_form.form_of([found, clean, served], []).readings}
-    # the served one says so (41.a) and has no show of its own
+    # the served one says so (41.a) and has no show of its own, nor its judge's
     assert (rows['k1'].served_said, rows['k1'].recall, rows['k1'].show_why_not) == ('served', None, None)
-    # a struck finding is drawn when recalled, so its judge's show is the way in and the reading's own is greyed (42.a)
-    assert (rows['k0'].served_said, rows['k0'].show_why_not) == (None, 'show on judge/1: the same reading with its findings')
+    assert (rows['k1'].show_judge_recall, rows['k1'].show_judge_said) == (None, None)
+    # a struck finding is drawn when recalled, so its judge's show is the way in (42.a); the one judge's show is the reading's
+    # own too, "show judge", so a person need not open the row (23.a): one destination still, the reading with its findings
+    assert (rows['k0'].served_said, rows['k0'].show_why_not) == (None, None)
+    assert (rows['k0'].show_judge_recall, rows['k0'].show_judge_said) == ('k0:judge/1:0', 'show judge')
     assert rows['k0'].verdicts[0].show_why_not is None
     # a judge that found nothing: the reading's own show is the way in, the judge's greyed (decision 25), never both
     assert (rows['k2'].show_why_not, rows['k2'].verdicts[0].show_why_not) == (None, page_form.NOTHING_TO_SHOW)
+
+
+def test_a_reading_with_two_judges_showing_it_keeps_its_show_greyed_saying_how_many_and_to_open_the_row():
+    """23.a: two or more active judges beneath a reading are two ways in; the person chooses one in the opened row."""
+    struck = SimpleNamespace(kind='wrong_word', block='b12', severity='major', evidence=None, void=True)
+    found = an_attempt('k0', stored_at='2026-11-02T09:00:00+00:00', judgements=[
+        a_judgement(recall='k0:judge/1:0', standing=False, findings=[struck]),
+        a_judgement(version='judge/2', recall='k0:judge/2:0', standing=False, findings=[struck], stored_at='2026-11-03T09:00:00+00:00')])
+    served = an_attempt('k1', number=2, shown=True, stored_at='2026-11-09T09:00:00+00:00', judgements=[a_judgement()])
+    [row] = [one for one in page_form.form_of([found, served], []).readings if one.key == 'k0']
+    assert (row.show_judge_recall, row.show_judge_said) == (None, None)
+    assert row.show_why_not == '2 judges show it with their findings: open the row to choose one'
+    # each judge's own show stays active in the opened row
+    assert [verdict.show_why_not for verdict in row.verdicts if verdict.kind == 'judge'] == [None, None]
 
 
 def test_the_standing_judgement_s_show_is_greyed_where_its_moment_is_the_page_as_now():

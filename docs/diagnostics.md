@@ -2173,7 +2173,8 @@ one whose judge has a struck finding, one whose judge found nothing); a unit tes
 browser check on finance p. 5 that opens every reading in Readings and in the Lab and finds none without an active way in,
 reading 1's show greyed with its card, "● served" as the mark and the tabs in place. It ends on its failing case: the
 judge's way in taken out, a moment, and the check names the reading left with none. 418 unit tests, 101 checks in
-the browser (2 skipped on today's data), 1,782 Python tests.
+the browser (2 skipped on today's data), 1,782 Python tests. **→ now (23.a, 6 Dec):** where exactly one judge shows it, the
+reading's show is that judge's, "show judge", and is greyed only for two or more (below).
 
 **A block link always answers (decision 43.a, 27 Nov).** On finance p. 5 the operator clicked b12 in a person's row and
 saw nothing happen: b12 was framed already and stood at the reading's top, and the window stood still. A click on a block
@@ -2605,3 +2606,40 @@ reading of their own (key, form, check and the rest null), and their Lab reading
     image giving way;
   - the page list saying a page's Lab readings beside its why, and nothing beside a page with none.
 439 unit tests, 112 checks in the browser (2 skipped on today's data), 1,931 Python tests.
+
+**"show judge", and the empty tabs (the operator's 23.a and 24.a, 6 Dec).** On a page read in the Lab alone the operator
+saw a page open on "Readings 0" while its "Lab 1" went unseen, and a reading whose show was greyed for its one judge, so
+seeing it took one more action ("unfolding always costs one more action").
+- **"show judge" (23.a).** Where exactly one judge beneath a reading, in the same tab, has an active show (one that draws
+  its findings on that reading, 42.a), the reading's show is that judge's: an active link, "show judge", to the judge's
+  recall, the same address as the judge row's own show. The API serves the word and the target
+  (`FormReading.show_judge_said`, `show_judge_recall`). A click unfolds the reading and frames the judge's row, as any
+  recall does; while that judge is recalled, the reading's row says "on the page", as the judge's does. Where two or more
+  judges have one, the reading's show stays greyed, its card saying how many and to open the row to choose one. The served
+  reading and a reading recalled itself are as before.
+- **Empty tabs (24.a).** A tab with nothing in it keeps its place, greyed and disabled, its card saying why: "no reading of
+  its own" for Readings, "no Lab reading of this page" for the Lab, "no verdict on the page as served" for Verdicts (a
+  recalled trial's own reason as before, 38.a).
+- **The tab a page opens on (24.a).** Readings where it holds rows, else the Lab where it does, else Readings, greyed,
+  saying "none"; nothing in the Lab is chosen for the person. A tab the person picked stays open from page to page while it
+  holds rows; on a page where it holds none it is let go, and the view chooses by the rule from there. The page view keeps
+  the pick (`PageView.formPick`), as the form is drawn anew for each page. A recall still opens the tab that holds it.
+
+**Measured:**
+- Python tests: one judge (the reading's show is the judge's recall, "show judge"), two judges (greyed, its words, both
+  judges' shows active), the served reading (neither).
+- Unit tests: every tab greyed with its card and Readings marked with "none"; a page opening on the Lab where only the
+  Lab holds rows, nothing in it folded open or framed; the person's pick kept while paging and the view's own choice made
+  anew; "show judge" with its address, greyed for two judges, "on the page" while the judge is recalled.
+- Browser checks:
+  - on finance p. 5: every reading in Readings and the Lab has one active way in; reading 1's show is its judge's, the
+    judge row's address. A click on it opens the reading, frames the judge's row and says "on the page". No control
+    moves: the tabs, the fold mark and the show's cell, measured in the page, and the tabs clicked again and again while
+    recalled. It ends on two failing cases: the fold mark pushed aside while recalled, and the reading's way in taken
+    out.
+  - on Kelly pp. 4 to 8: the Lab picked on p. 4 stays open on pp. 5 and 6; on p. 7, which holds none, it is greyed in its
+    place with its card and Readings opens; on p. 8 the view chooses Readings again. On p. 7 the tabs stay in place,
+    clicked again and again. It ends on its failing case: the greyed tab made wider.
+  - the older checks of a reading's own show take a reading whose show is its own, or go by its address; the older checks
+    that click tabs click only the ones with rows.
+442 unit tests, 113 checks in the browser (2 skipped on today's data), 1,933 Python tests.

@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 import { NOT_MEASURABLE, usd } from '../src/cost_format'
 
 /**
@@ -229,8 +229,8 @@ type FormVerdictJson = { kind: string, kind_said: string, version: string | null
   reason_said?: string | null,
   overruled?: string | null, recall: string | null, show_why_not: string | null, block: string | null, rules: { rule: string | null }[] }
 type FormReadingJson = { key: string, kind_said: string, version: string | null, result_said: string, shown: boolean, test_reading: boolean,
-  recall: string | null, show_why_not?: string | null, verdicts: FormVerdictJson[], hover: { label: string, value: string }[],
-  parameter_set?: string | null, parameter_set_hover?: { label: string, value: string }[] | null, cell?: string | null,
+  recall: string | null, show_why_not?: string | null, show_judge_recall?: string | null, show_judge_said?: string | null,
+  verdicts: FormVerdictJson[], hover: { label: string, value: string }[], parameter_set?: string | null, parameter_set_hover?: { label: string, value: string }[] | null, cell?: string | null,
   cells?: string[] | null, groups?: { group_id: string, name: string }[] | null, same_text_as?: string | null, reason_said?: string | null }
 // the verdicts as shown (decision 26): the served reading's on the page, a recalled one's on its recall
 type ShownJson = { said: string, said_at?: string | null, recalled: boolean, count: number | null, why_not?: string | null,
@@ -1741,12 +1741,12 @@ test('a judgement from the page\'s form is shown on the page as it judged, marke
   await page.locator('[data-part="analysis"] [data-block="b12"]').hover()
   await expect(page.locator('.block-box.recalled')).toHaveCount(1)
   await page.screenshot({ path: `${SHOTS}/page_recalled.png` })
-  // another reading shown alone: by its own show, or by its address where its show is greyed for its judge's (42.a); no
-  // judge's findings on its blocks
+  // another reading shown alone: by its own show, or by its address where its show is greyed for its judges' (42.a) or is
+  // its one judge's (23.a); no judge's findings on its blocks
   const other = form.readings.find(reading => !reading.shown && reading.recall)
   if (other) {
     await page.locator('[data-part="page-form"] [data-tab="readings"]').click()
-    if (other.show_why_not) await page.goto(`/#/free/sources/${FINANCE}/page/5?judgement=${encodeURIComponent(other.recall!)}`)
+    if (other.show_why_not || other.show_judge_recall) await page.goto(`/#/free/sources/${FINANCE}/page/5?judgement=${encodeURIComponent(other.recall!)}`)
     else await page.locator(`[data-part="page-form"] tbody[data-reading="${other.key}"] [data-part="show-reading"]`).click()
     await expect.poll(() => decodeURIComponent(page.url())).toContain(`judgement=${other.recall}`)
     await settled(page)
@@ -2209,9 +2209,12 @@ test('a page that was read again lists its readings, the one shown marked, its b
   // the one shown marked by a glyph and a word, every other a show of its own
   const shown = form.readings.find(one => one.shown)!
   await expect(page.locator(`tbody[data-reading="${shown.key}"] [data-part="shown"]`)).toHaveText('● served')
-  // every other reading a show of its own: active, or greyed where a judge beneath it shows it with its findings (42.a)
+  // every other reading a show of its own: active; its one judge's, "show judge" (23.a); or greyed where two or more judges
+  // beneath it show it with their findings (42.a)
   const others = form.readings.filter(one => !one.shown && one.recall)
-  await expect(page.locator('[data-part="page-form"] [data-part="show-reading"]')).toHaveCount(others.filter(one => !one.show_why_not).length)
+  await expect(page.locator('[data-part="page-form"] [data-part="show-reading"]'))
+    .toHaveCount(others.filter(one => !one.show_why_not && !one.show_judge_recall).length)
+  await expect(page.locator('[data-part="page-form"] [data-part="show-judge"]')).toHaveCount(others.filter(one => one.show_judge_recall).length)
   await expect(page.locator('[data-part="page-form"] [data-part="show-reading-off"]')).toHaveCount(others.filter(one => one.show_why_not).length)
   // its card holds the API's rows, label for label and value for value
   await page.locator(`tbody[data-reading="${shown.key}"] .reading-row .time-cell .hover-card-host`).focus()
@@ -2746,7 +2749,8 @@ test('a reading read beside the pipeline stands in the Lab, never among the read
   for (const row of issues) {
     const form = await formOf(request, row.source_id, row.pdf_page)
     const pipeline = new Set(form.readings.map(one => one.key))
-    const reading = form.lab.find(one => one.recall && !one.show_why_not && !pipeline.has(one.key))
+    // its own show active: not greyed for its judges (42.a), nor taken by its one judge's (23.a)
+    const reading = form.lab.find(one => one.recall && !one.show_why_not && !one.show_judge_recall && !pipeline.has(one.key))
     if (reading) {
       found = { work: row.source_id, page: row.pdf_page, reading }
       break
@@ -2810,7 +2814,8 @@ test('a page\'s form keeps its tabs and its folds under the pointer, tab after t
 test('the way back from a recall stays under the pointer, recall after recall, and the row framed is the one shown (26, 27.a)', async ({ page, request }) => {
   const form = await formOf(request, FINANCE, 5)
   // every active way in (42.a): the judges' shows with findings, in Readings and in the Lab, and a reading's own where active
-  const other = form.readings.find(reading => !reading.shown && reading.recall && !reading.show_why_not)
+  // and its own, not its one judge's (23.a: that is the judge's recall, reached here through the judge's row)
+  const other = form.readings.find(reading => !reading.shown && reading.recall && !reading.show_why_not && !reading.show_judge_recall)
   const held = (tab: 'readings' | 'lab') => form[tab].flatMap(reading => reading.verdicts
     .filter(verdict => verdict.recall && !verdict.show_why_not).map(verdict => ({ tab, key: reading.key, verdict })))
   const judgements = [...held('readings'), ...held('lab')]
@@ -3000,43 +3005,141 @@ test('finance p. 5 as then: Verdicts 2, judge/1 recalled with 1 and no person be
   expect(Math.abs((await tab('verdicts').boundingBox())!.width - at[2]!.width)).toBeGreaterThan(1)
 })
 
-// 42.a (the operator, 27 Nov): a reading has exactly one active way in. Its own show is greyed where a judge beneath it, in the
-// same tab, shows the same reading with its findings (a finding struck by code among them, 178.a), its card naming that judge;
-// where none has, the judges' shows are the greyed ones (decision 25); never both. Finance p. 5: reading 1's show is greyed
-// for its judge/1 of 4 Nov. The served one says "served" (41.a). Ends on its failing case: a judge's way in taken out
-test('a reading has one active way in: its show greyed for a judge with findings beneath it, never both (41.a, 42.a)', async ({ page, request }) => {
+// 42.a, 23.a (the operator, 27 Nov and 6 Dec: "unfolding always costs one more action"): a reading has exactly one active way
+// in. Where one judge beneath it, in the same tab, shows the same reading with its findings (a finding struck by code among
+// them, 178.a), the reading's own show is that judge's, "show judge", its address the judge row's; where two or more do, its
+// show is greyed, its card saying how many, and the person chooses in the opened row; where none does, the judges' shows are
+// the greyed ones (decision 25). Finance p. 5: reading 1 takes its judge/1's show. A click on it opens the reading, frames the
+// judge's row, says "on the page" in the reading's row, and moves no control: the tabs, the fold mark and the show's cell,
+// measured in the page, as a show takes the window to the analysis (43.a), and the tabs clicked again and again while the
+// judge is recalled. The served one says "served" (41.a). Ends on its two failing cases: a fold mark moved while the judge is
+// recalled, and a reading's way in taken out
+test('a reading has one active way in, its one judge\'s show as its own, and a click on it moves no control (42.a, 23.a)', async ({ page, request }) => {
   const form = await formOf(request, FINANCE, 5)
-  const earlier = form.readings.find(reading => !reading.shown && reading.recall)
-  test.skip(!earlier, 'finance p. 5 holds no earlier reading today')
+  const earlier = form.readings.find(reading => !reading.shown && reading.show_judge_recall)
+  test.skip(!earlier, 'finance p. 5 holds no earlier reading with one judge showing it today')
+  const recall = earlier!.show_judge_recall!
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(`/#/free/sources/${FINANCE}/page/5`)
   await settled(page)
+  const tabs = ['readings', 'lab', 'verdicts']
   const tab = (name: string) => page.locator(`[data-part="page-form"] [data-tab="${name}"]`)
-  // every reading's way in, in every tab, its verdicts folded open: a greyed reading show beside no active judge's is two greys
-  const bothGrey = () => page.locator('[data-part="page-form"] tbody[data-reading]').evaluateAll(bodies => bodies
-    .filter(body => body.querySelector('[data-part="show-reading-off"]') && !body.querySelector('[data-part="recall"]'))
-    .map(body => body.getAttribute('data-reading')))
-  const at = await Promise.all(['readings', 'lab', 'verdicts'].map(name => tab(name).boundingBox()))
-  for (const name of ['readings', 'lab']) {
+  // a box in the page's own coordinates: a show scrolls the window, which moves every box in it but no control on the page
+  const inPage = (locator: Locator) => locator.evaluate(element => {
+    const box = element.getBoundingClientRect()
+    return { x: box.x + window.scrollX, y: box.y + window.scrollY, width: box.width, height: box.height }
+  })
+  // the readings in a tab with no active way in, its verdicts folded open: no active show of its own, no judge's as its own,
+  // and no greyed one with two or more judges' shows beneath it to choose from
+  const noWayIn = (keys: string[]) => page.locator('[data-part="page-form"] tbody[data-reading]').evaluateAll((bodies, wanted) => bodies
+    .filter(body => wanted.includes(body.getAttribute('data-reading')!))
+    .filter(body => !body.querySelector('.reading-row :is([data-part="show-reading"], [data-part="show-judge"], [data-part="recalled-here"])')
+      && !(body.querySelector('[data-part="show-reading-off"]') && body.querySelectorAll('tr.verdict-row [data-part="recall"]').length > 1))
+    .map(body => body.getAttribute('data-reading')), keys)
+  const at = await Promise.all(tabs.map(name => tab(name).boundingBox()))
+  for (const name of ['readings', 'lab'] as const) {
     await tab(name).click()
     for (const mark of await page.locator('[data-part="fold-reading"][aria-expanded="false"]:not([disabled])').all()) await mark.click()
     await expect(page.locator('[data-part="page-form"] [data-part="shown"]')).toHaveText(['● served'])
-    expect(await bothGrey(), `a reading in ${name} with no active way in`).toEqual([])
-    const now = await Promise.all(['readings', 'lab', 'verdicts'].map(one => tab(one).boundingBox()))
-    now.forEach((box, index) => inPlace(box, at[index]!, `tab ${index} after ${name}`))
+    const wanted = form[name].filter(one => !one.shown && one.recall).map(one => one.key)
+    expect(await noWayIn(wanted), `a reading in ${name} with no active way in`).toEqual([])
+    const now = await Promise.all(tabs.map(one => tab(one).boundingBox()))
+    now.forEach((box, index) => inPlace(box, at[index]!, `the ${tabs[index]} tab after ${name}`))
   }
-  // reading 1: its own show greyed, its card naming the judge whose show takes it there
+  // reading 1: its show is its judge's, the judge row's own address, and no greyed show beside it
   await tab('readings').click()
   const body = page.locator(`[data-part="page-form"] tbody[data-reading="${earlier!.key}"]`)
-  const off = body.locator('.reading-row [data-part="show-reading-off"]')
-  await expect(off.locator('button')).toBeDisabled()
-  await expect(body.locator('[data-part="recall"]')).toHaveCount(1)
-  await off.hover()
-  await expect(page.locator('[data-part="hover-card"] [data-row="why not"] .card-value')).toHaveText(earlier!.show_why_not!)
-  await page.screenshot({ path: `${SHOTS}/page_one_way_in.png` })
-  // and the check sees a reading left with no way in: its judge's show taken out, a moment
-  await body.locator('[data-part="recall"]').evaluate(element => element.remove())
-  expect(await bothGrey()).toEqual([earlier!.key])
+  const show = body.locator('.reading-row [data-part="show-judge"]')
+  await expect(show).toHaveText(earlier!.show_judge_said!)
+  await expect(body.locator('[data-part="show-reading-off"]')).toHaveCount(0)
+  const judgeRow = body.locator(`tr.verdict-row:has([data-part="recall"][href*="${recall}"])`)
+  await expect(judgeRow).toHaveCount(1)
+  expect(await show.getAttribute('href')).toBe(await judgeRow.locator('[data-part="recall"]').getAttribute('href'))
+  // folded, then shown by its judge
+  const mark = body.locator('[data-part="fold-reading"]')
+  if (await mark.getAttribute('aria-expanded') === 'true') await mark.click()
+  await expect(mark).toHaveAttribute('aria-expanded', 'false')
+  const controls = () => Promise.all([...tabs.map(name => inPage(tab(name))), inPage(mark), inPage(body.locator('.reading-row > td:last-child'))])
+  const before = await controls()
+  await show.click()
+  await expect.poll(() => decodeURIComponent(page.url())).toContain(`judgement=${recall}`)
+  await settled(page)
+  await expect(page.locator('[data-part="analysis-recalled"]')).toBeVisible()
+  await expect(mark).toHaveAttribute('aria-expanded', 'true')
+  // the judge's row framed, the one framed on the page, its own show now "on the page" as the reading's is
+  await expect(page.locator('[data-part="page-form"] tr.recalled-source')).toHaveCount(1)
+  await expect(body.locator('tr.verdict-row.recalled-source [data-part="recalled-here"]')).toHaveCount(1)
+  await expect(body.locator('.reading-row [data-part="recalled-here"]')).toContainText('on the page')
+  const after = await controls()
+  after.forEach((box, index) => inPlace(box, before[index]!, `control ${index} after show judge`))
+  // the tabs clicked again and again while the judge is recalled stay under the pointer
+  for (const name of ['lab', 'verdicts', 'readings', 'lab', 'readings']) {
+    await tab(name).click()
+    const now = await Promise.all(tabs.map(one => inPage(tab(one))))
+    now.forEach((box, index) => inPlace(box, before[index]!, `the ${tabs[index]} tab after ${name}, recalled`))
+  }
+  await page.screenshot({ path: `${SHOTS}/page_show_judge.png` })
+  // and the check sees a control that moves: the fold mark of the reading on the page pushed aside, a moment
+  await page.addStyleTag({ content: '[data-part="page-form"] .reading-row:has([data-part="recalled-here"]) .fold-mark { margin-left: 3rem !important; }' })
+  expect((await inPage(mark)).x - before[3]!.x).toBeGreaterThan(1)
+  // and a reading left with no way in: back on the standing view, its judge's show taken out, a moment
+  await page.locator('[data-part="analysis"] h2 [data-part="show-standing"]').click()
+  await expect(show).toHaveCount(1)
+  await show.evaluate(element => element.remove())
+  expect(await noWayIn([earlier!.key])).toEqual([earlier!.key])
+})
+
+// 24.a (the operator, 6 Dec: a page opened on "Readings 0", and its "Lab 1" went unseen): a tab with nothing in it keeps its
+// place, greyed, its card saying why; a page opens on Readings where it holds rows; a tab the person picked stays open from
+// page to page while it holds rows, and is let go on a page where it holds none, the view choosing again from there. Kelly
+// pp. 4 to 8 hold Lab readings, more, more, none, some. On a page with the Lab greyed, the tabs stay under the pointer, clicked
+// again and again. Ends on its failing case: the greyed tab made wider
+test('a tab picked stays open from page to page while it holds rows, an empty one greyed in its place with its card (24.a)', async ({ page, request }) => {
+  const forms = await Promise.all([4, 5, 6, 7, 8].map(at => formOf(request, KELLY, at)))
+  test.skip(forms.some(form => !form.readings_count) || forms.map(form => form.lab_count > 0).join() !== 'true,true,true,false,true',
+    'Kelly pp. 4 to 8 no longer hold Lab readings, then none, then some')
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(`/#/free/sources/${KELLY}/page/4`)
+  await settled(page)
+  const tabs = ['readings', 'lab', 'verdicts']
+  const tab = (name: string) => page.locator(`[data-part="page-form"] [data-tab="${name}"]`)
+  const open = page.locator('[data-part="page-form"] [role="tab"][aria-selected="true"]')
+  const turn = async (side: 'next' | 'previous', to: number) => {
+    await page.locator(`[data-part="${side}"]`).click()
+    await expect.poll(() => page.url()).toContain(`/page/${to}`)
+    await settled(page)
+  }
+  // p. 4: the view's own choice, Readings, as it holds rows
+  await expect(open).toHaveAttribute('data-tab', 'readings')
+  // the person picks the Lab: it stays open on pp. 5 and 6, which hold Lab readings too
+  await tab('lab').click()
+  for (const to of [5, 6]) {
+    await turn('next', to)
+    await expect(open).toHaveAttribute('data-tab', 'lab')
+  }
+  // p. 7 holds none: the Lab greyed in its place, its card saying why, and Readings open
+  await turn('next', 7)
+  await expect(open).toHaveAttribute('data-tab', 'readings')
+  await expect(tab('lab')).toHaveText('Lab 0')
+  await expect(tab('lab')).toBeDisabled()
+  await tab('lab').locator('xpath=..').hover()
+  await expect(page.locator('[data-part="hover-card"] [data-row="why not"]')).toContainText('no Lab reading of this page')
+  await page.mouse.move(0, 0)
+  // p. 8 holds Lab readings again, but the pick was let go on p. 7: the view chooses, Readings
+  await turn('next', 8)
+  await expect(open).toHaveAttribute('data-tab', 'readings')
+  // back on p. 7: the tabs, greyed or not, stay under the pointer, clicked again and again
+  await turn('previous', 7)
+  const at = await Promise.all(tabs.map(name => tab(name).boundingBox()))
+  for (const name of ['verdicts', 'readings', 'verdicts', 'readings']) {
+    await tab(name).click()
+    const now = await Promise.all(tabs.map(one => tab(one).boundingBox()))
+    now.forEach((box, index) => inPlace(box, at[index]!, `the ${tabs[index]} tab after ${name}`))
+  }
+  await page.screenshot({ path: `${SHOTS}/page_tab_greyed.png` })
+  // and the check sees a greyed tab that moves: made wider, a moment
+  await page.addStyleTag({ content: '[data-part="page-form"] [data-off="yes"] { padding-left: 3rem !important; }' })
+  expect(Math.abs((await tab('lab').boundingBox())!.width - at[1]!.width)).toBeGreaterThan(1)
 })
 
 // 43.a (the operator on finance p. 5: b12 clicked "did nothing": it was framed and at the reading's top already, and the window
@@ -3161,8 +3264,9 @@ test('a block\'s verdicts by people say their moment, newest first, a replaced o
   await off.hover()
   await expect(page.locator('[data-part="hover-card"] [data-row="why not"] .card-value')).toHaveText(SAME)
   await page.mouse.move(0, 0)
+  // a tab with nothing in it is greyed and cannot be clicked (24.a): the ones with rows are clicked, every one held in place
   for (const name of ['lab', 'verdicts', 'readings', 'lab', 'readings']) {
-    await tab(name).click()
+    if (await tab(name).isEnabled()) await tab(name).click()
     const boxes = await Promise.all(['readings', 'lab', 'verdicts'].map(one => tab(one).boundingBox()))
     boxes.forEach((box, index) => inPlace(box, at[index]!, `tab ${index} after ${name}`))
   }
